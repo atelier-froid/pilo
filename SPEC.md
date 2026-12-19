@@ -192,7 +192,3 @@ The base case models Paris productivity only. Avoiding 15% of 1,606 matched part
 Lyon’s matched invoices total €875,215.27 including VAT. Moving each issue date up to seven days earlier, never earlier than two days after service, could release roughly €16,088 in working capital if payment dates shift equally. Sum invoice value times days saved and divide by 365. Exclude this timing benefit from annual profit.
 
 **Submission.** Two teammates, a publicly testable guest URL, public repository, demo link and workflow diagram. Include the team name and links at the top of the README and submit the chart separately. Verify in a signed-out browser before the 17:30 Paris deadline. Follow the [submission rules](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/docs/04-rules-and-submission.md) and [judging criteria](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/docs/05-judging-and-scoring.md).
-
-## Archived concepts
-
-The [billing and collections architecture](pilo-architecture.png) and [invoice dispute walkthrough](pilo-invoice-dispute.png) document the earlier collections proposal. The active demo follows the dispatch and field workflow above.
