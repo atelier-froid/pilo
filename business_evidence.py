@@ -33,11 +33,12 @@ RECOVERY_WARRANTY = (Decimal(1),)  # A1
 TRAVEL_CUT = 0.03  # A4 better assignment of the nearest eligible technician
 REPORT_MIN_SAVED, REPORT_SHARE = 2, 0.70  # A5 prefilled report
 DRAFT_CUT = 0.50  # A8 share of invoice preparation removed by automatic drafts
-SMS_PER_VISIT, EUR_PER_SMS = 3, 0.045  # unit economics
+SMS_PER_VISIT, EUR_PER_SMS = 2, 0.045  # unit economics: booking confirmed and technician on the way
 LEAK_ACCEPT = (Decimal('0.50'),)  # A2 share of dated cases converted during planned visits
 LOST_CALLS_RECOVERED = Decimal(1)  # A6 lost breakdown calls captured by self-booking and the job link
 VAT = Decimal('1.2')  # rate observed on every Sage and EBP invoice
 PRICE_MONTH = 790
+SETUP_FEE = 500  # one-time connection of Sage, EBP, Sellsy, Aircall and the installed base
 CUT = {  # A8 share of each office task removed
     "create_request": 0.30,
     "contract_check": 1.0,
@@ -591,14 +592,15 @@ def main() -> None:
             "van km": Decimal(str((avoided * KM_PER_VISIT + route_km) * EUR_PER_KM)),
             "absence travel billed": Decimal(len(no_bill) * 79),
             "leak checks accepted": offer_value * LEAK_ACCEPT[idx],
-            "subscription": Decimal(-PRICE_MONTH * 12),
+            "subscription and setup": Decimal(-PRICE_MONTH * 12 - SETUP_FEE),
         }
         print(f"   {label}: " + ", ".join(f"{k} {euro(v)}" for k, v in items.items()) + f" -> TOTAL {euro(sum(items.values()))}"
               f" ({repairs:,.0f} repairs from {freed_h:,.0f} h)")
     print(f"   capacity: office {hb - ha:,.0f} h = {(hb - ha) / HOURS:.1f} FTE, {euro(office_value)}")
     print(f"   Saturday surcharge scenario (excluded from totals): {euro(sat_lab / 2)}")
     sms = visits * SMS_PER_VISIT * EUR_PER_SMS
-    print(f"\n== SaaS == price {euro(PRICE_MONTH * 12)} a year; SMS {euro(sms)} a year ({euro(sms / 12)} a month)")
+    print(f"\n== SaaS == first year {euro(PRICE_MONTH * 12 + SETUP_FEE)}; SMS {euro(sms)} a year ({euro(sms / 12)} a month);"
+          f" gross margin {euro(PRICE_MONTH - sms / 12 - 150)} a month ({(PRICE_MONTH - sms / 12 - 150) / PRICE_MONTH:.0%})")
 
 
 if __name__ == "__main__":

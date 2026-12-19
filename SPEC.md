@@ -14,7 +14,7 @@ Pilo gives the customer, dispatcher, technician and finance team one answer that
 
 **First action for the office.** Open [*À traiter → Suivi financier*](#financial-follow-up) to find a quote awaiting action, a completed repair missing a verified invoice or a part replacement nearing its warranty deadline. Each task stays attached to its original quote or visit.
 
-**First action for finance.** Open [*Finance*](#invoicing-sending-and-collections) to approve the day's invoice drafts, send issued invoices and see what is overdue and due for a reminder, in euros.
+**First action for finance.** Open [*Finance*](#invoicing-and-collections) to approve the day's invoice drafts, hand them to Sage or EBP and see what is overdue and due for a reminder, in euros.
 
 ## What goes wrong today
 
@@ -27,7 +27,7 @@ The [organizer export](https://github.com/abhinxx/kaoly-hackathon-2026/tree/c157
 
 The customer side shows the same gap. Over the 24-month [Aircall export](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/telephonie/appels_aircall.csv), the two service queues tagged 17,527 calls as *suivi d'intervention*, more than the 14,862 tagged as new breakdowns. About 15% of service calls went unanswered, and 31% in Paris on Mondays from 08:00 to 10:00. In Paris a P1 breakdown waits a median of about 17 hours from request to start, against a same-day target. Only 37% of Premium P1 visits started within the four hours the contract promises.
 
-Billing and collection leak money after the work is done. All figures below are recomputed from the export and detailed in [Invoicing, sending and collections](#invoicing-sending-and-collections).
+Billing and collection leak money after the work is done. All figures below are recomputed from the export and detailed in [Invoicing, sending and collections](#invoicing-and-collections).
 
 - **Lyon work without a matching invoice.** For visits from 20 October 2025 through 19 October 2026, whose six-week cutoff has passed, 417 billable visits have neither an invoice reference nor a plausible unreferenced invoice. At the rate card they total about €85,400 HT.
 - **Covered work invoiced anyway.** Over the same period, 214 Lyon visits fully covered by a contract were invoiced, totaling €39,478 HT. The `compta@` mailbox received 421 complaints titled *Facture LY-F… — erreur*, all about Lyon invoices.
@@ -62,7 +62,7 @@ Start with the Lyon technician who sometimes [leaves paper reports in the van](h
 | Delay and departure | [Customer tracking](outputs/pilo-design/03-client.png) | Update the estimate first. Reveal the map only on the final leg. |
 | Office coordination | [Dispatcher map and work list](outputs/pilo-design/04-dispatch.png) | Show the delayed visit, outstanding part and signed job awaiting billing together. |
 | Closeout | [Two signatures and an invoice draft](outputs/pilo-parcours/04-signatures-facture.png) | Reconcile the installed part, minimum labor and return travel against the approved quote. |
-| Finance | Screen to design | Approve clean drafts in one batch, review flagged drafts one by one, send issued invoices and follow overdue amounts and reminders due today. |
+| Finance | Screen to design | Approve clean drafts in one batch, review flagged drafts one by one, hand approved drafts to Sage or EBP and follow overdue amounts and reminders due today. |
 
 These are illustrative screen states. Travel times, signatures, offers and stock confirmations shown in them are example inputs. The hosted demo must calculate each decision from the selected records and actions. In particular, the two technicians in the assignment mockup already have 15:30 slots. Replay their actual visits. To explore a reassignment, explicitly release the original slot in a labeled scenario and recheck all constraints.
 
@@ -73,7 +73,7 @@ These are illustrative screen states. Travel times, signatures, offers and stock
 | Customer · phone | Their sites, machines and coverage, offered slots, quote, appointment, arrival window, last update, report and invoices | Book a slot for a described problem, accept or decline a quote or an out-of-contract price, request a change, acknowledge the visit and view their own documents |
 | Dispatch · desktop | Paris/Lyon board, day map, technician workload, part status, deadlines and exceptions | Review a quote, propose an assignment, confirm stock, handle delays, reassign and review billing |
 | Technician · phone | Today’s stops, assigned machine, symptoms, previous diagnosis, pickup and next action | Accept or decline, confirm pickup, start travel, update remaining time, report the outcome and sign |
-| Finance · desktop | Invoice drafts, issued invoices, receivables by age, reminders due, disputes and payments | Approve or correct drafts, send invoices, approve formal notices, pause reminders and record a verified payment |
+| Finance · desktop | Invoice drafts, issued invoices, receivables by age, reminders due, disputes and payments | Approve or correct drafts, hand them to Sage or EBP, approve formal notices, pause reminders and record a verified payment |
 
 Use the board for coordination. The technician opens directly on the next action. The customer needs no app install. The customer identifies themselves as described in [Customer access](#customer-access). Each customer sees only their own sites and jobs. Their access never reaches the fleet, other customers or internal notes.
 
@@ -104,7 +104,7 @@ Lyon accounts for 47 of the 190 [scheduled visits](https://github.com/abhinxx/ka
 | *Intervention confirmée* | Show the booked slot, latest estimate and update time. Offer *Demander un changement*. If a part blocks departure, show *Horaire à confirmer*. |
 | *Technicien en route* | Show an approximate marker only during the final leg of the current assignment. Remove it on arrival or reassignment. Keep the work order available for a return visit. |
 | *Compte rendu à signer* | The on-site contact reviews the work, time and parts and can sign or flag a disagreement. Keep price approval separate. |
-| *Mes documents* | Allow authorized recipients to retrieve signed reports and issued invoices. Keep billing drafts, internal notes, other stops and fleet data private. |
+| *Mes documents* | Allow authorized recipients to retrieve signed reports. Invoices stay with Sage and EBP, which send them. Keep billing drafts, internal notes, other stops and fleet data private. |
 
 ### Expiry and recovery
 
@@ -150,7 +150,7 @@ flowchart TD
   J -->|Part installed| R[Check manufacturer warranty]
   R -->|Potential claim| S[Send automatically or open a claim ticket]
   L -->|No invoice confirmation| T[Reconcile with Sage or EBP]
-  L -->|Issued| U[Email invoice and post it on the customer view]
+  L -->|Issued and sent by Sage or EBP| U[Track due date and payment]
   U --> V{Paid by due date?}
   V -->|Yes| W[Close work order]
   V -->|No| Y[Reminder schedule, paused on dispute]
@@ -301,7 +301,7 @@ Apply actions only to the current plan version. Keep an audit entry for the trig
 | Travel | Use [IGN driving routes](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-itineraire/) for each remaining leg. Cache by origin and destination. Treat durations as estimates without live traffic. |
 | Location updates | While traveling, refresh at most every 30 seconds. Recalculate after meaningful movement, a changed stop, pickup, delay or reassignment. Ignore out-of-order fixes. |
 | No signal | After two minutes without a fresh fix, hide the moving marker and show *Dernière estimation à …*. On routing failure use the last valid window with its timestamp, or show *Horaire à confirmer*. Manual status updates still work. |
-| Customer updates | Update the customer view at every step: booking confirmed, technician assigned, departure, roughly 15 minutes away, delay, arrival, work started, work finished with its outcome, report to sign, then the case-specific step. That step is a part ordered, received and a return slot to choose; new slots after an absence; or a quote to approve. The last step is invoice availability. Send one SMS per milestone or material change to the recipients confirmed in [Customer access](#customer-access), with the job link. Use a confirmed email address if no mobile is available. If delivery fails or only a landline is known, queue a callback for dispatch. Only 725 of 1,229 Lyon customers have a mobile number in EBP. Keep outgoing milestone messages in the demo outbox and verification codes in the simulated inbox. Never show the priority, purchase costs, warranty claims or internal notes. Alert dispatch if the promised latest arrival is at risk. |
+| Customer updates | Update the customer view at every step: booking confirmed, technician assigned, departure, roughly 15 minutes away, delay, arrival, work started, work finished with its outcome, report to sign, then the case-specific step. That step is a part ordered, received and a return slot to choose; new slots after an absence; or a quote to approve. Send an SMS with the job link at the two moments that trigger calls today: booking confirmed and technician on the way. Also send one for a material change, such as a delay or a new slot to choose. Other milestones update the job link. Recipients are those confirmed in [Customer access](#customer-access). Use a confirmed email address if no mobile is available. If delivery fails or only a landline is known, queue a callback for dispatch. Only 725 of 1,229 Lyon customers have a mobile number in EBP. Keep outgoing milestone messages in the demo outbox and verification codes in the simulated inbox. Never show the priority, purchase costs, warranty claims or internal notes. Alert dispatch if the promised latest arrival is at risk. |
 
 **Calculation.** Start at the current time. Add remaining work and closeout at the previous stop, any wait for access or pickup, pickup handling and driving time on the remaining legs. Respect the earliest agreed access time. Never count a completed leg twice. Keep the booked slot visible separately. While the previous job is open, use the booked slot or a wider range based on observed uncertainty. Narrow it with a technician update or fresh final-leg routing. Flag a delay when the range exceeds the slot or moves later by at least ten minutes. The ten-minute example below assumes a technician update. Measure actual arrival coverage before adopting that width in production.
 
@@ -349,7 +349,7 @@ Apply the [contract terms](https://github.com/abhinxx/kaoly-hackathon-2026/blob/
 - Route unknown coverage, ambiguous prior bills, changed prices or a disputed report to finance. A fully covered repair closes with a service record. Flag unsigned or unbilled work before month-end and the six-week cutoff.
 - Finance approves the handoff to Sage in Paris or EBP in Lyon. A production invoice appears after the accounting system confirms issuance. In the demo show a labeled draft and a simulated handoff only.
 
-**Draft at closeout, review the same day.** Generate the draft automatically when the second signature is recorded. Put it in the [Finance view](#invoicing-sending-and-collections) the same day. Split the queue in two.
+**Draft at closeout, review the same day.** Generate the draft automatically when the second signature is recorded. Put it in the [Finance view](#invoicing-and-collections) the same day. Split the queue in two.
 
 | Queue | Conditions | Finance action |
 |---|---|---|
@@ -360,7 +360,7 @@ Show the deadlines on each draft: the target of seven days after the visit, the 
 
 ## Financial follow-up
 
-Use the existing office view. Sales owns *Devis*. Finance owns *Facturation* and *Garanties*, which appear in the [Finance view](#invoicing-sending-and-collections) under *Factures* and *Réclamations pièces*. Show the customer, branch, source ID, reason, evidence, amount HT when supported, owner, deadline and one next action. Sort by time left, with urgent and overdue cases first. Keep purchasing costs and internal decisions off the customer link.
+Use the existing office view. Sales owns *Devis*. Finance owns *Facturation* and *Garanties*, which appear in the [Finance view](#invoicing-and-collections) under *Factures* and *Réclamations pièces*. Show the customer, branch, source ID, reason, evidence, amount HT when supported, owner, deadline and one next action. Sort by time left, with urgent and overdue cases first. Keep purchasing costs and internal decisions off the customer link.
 
 Recheck on import, each morning and whenever a quote, reply, report, invoice, part or claim changes. Update the existing task by branch, workflow and source ID. Include the quote version or installed part reference where relevant. Recheck the latest evidence before approval. An operator can assign, defer with a next review date or dismiss with a reason. Keep a dated decision history. A matching reply, invoice or claim cancels any obsolete draft.
 
@@ -410,14 +410,14 @@ The initial scan finds **18 potential claims** across 16 Paris and two Lyon visi
 
 Among replacements from 1 December 2025 through 30 November 2026, 80 potential claims worth €17,816.04 HT had already expired without a matching filing by the replay date. Use these to measure missed deadlines. Count only verified credit notes as realized value.
 
-### Invoicing, sending and collections
+### Invoicing and collections
 
 The Finance view has two sections.
 
-- **Factures** receives every invoice draft (see [Billing handoff](#6-billing-handoff)). It sends issued invoices, tracks receivables and runs payment reminders. Amounts are TTC, the figures customers actually owe, with HT on each line.
+- **Factures** receives every invoice draft (see [Billing handoff](#6-billing-handoff)). It hands approved drafts to Sage or EBP, tracks receivables and runs payment reminders. Amounts are TTC, the figures customers actually owe, with HT on each line.
 - **Réclamations pièces** lists claims sent automatically and awaiting a credit note, with the expected amount (purchase cost plus €65). It also lists tickets still to file, each with its 60-day countdown, and the credit notes received and matched to their report and part (see [Garanties](#garanties--finance)).
 
-**Sending.** After Sage or EBP confirms the invoice number, email the PDF to the customer's billing contact and post it on the customer view next to the signed report and coverage details. The export holds no trace of how invoices are sent today. The only invoice PDFs in `compta@` are attached to reminders. In the demo every email goes to the in-app outbox.
+**Issuing and sending.** Pilo never sends invoices. Sage in Paris and EBP in Lyon issue and send them to customers as they do today. Pilo records the invoice number and due date they confirm, which starts the reminder schedule.
 
 **Receivables on 1 December 2026.** Pilo recomputes these figures from [Sage](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/finance/factures_idf_sage.csv) and [EBP](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/finance/factures_lyon_ebp.csv) invoices dated on or before the replay date and unpaid on it.
 
@@ -521,7 +521,7 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 | 55–75 s | Switch to the Lyon replay on 4 December. Compare two 15:30 jobs requiring the same controller. Confirm pickup for Maison Morel and open the customer view. |
 | 75–95 s | Extend the preceding visit by 15 minutes. Watch the office and customer windows update. Start the final trip and show the location source and timestamp. |
 | 95–125 s | Arrive, tap *Début d'intervention* then *Fin d'intervention*, confirm the part and sign twice. The labor is billed per started half hour, and the draft lands in *Prêt à valider*. Contrast the Paris contract case. |
-| 125–160 s | Open Finance. Approve the batch and send through the outbox. Show €1.94M overdue, the 623 first reminder candidates in Paris and a disputed invoice whose reminders are paused. |
+| 125–160 s | Open Finance. Approve the batch and hand it to Sage and EBP, simulated in the demo. Show €1.94M overdue, the 623 first reminder candidates in Paris and a disputed invoice whose reminders are paused. |
 | 160–180 s | Show the Lyon revenue at risk, the reporting baseline and the pilot offer. |
 
 For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon intervention* in the simulated SMS open the same customer view on a second phone or in a new tab. Keep verification codes in the judge’s simulated inbox. Share only the selected customer’s access within that replay. Never send real messages.
