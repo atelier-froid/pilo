@@ -1,6 +1,6 @@
 # Pilo · Atelier Froid
 
-[**Live app**](https://pilo-atelier-froid.vercel.app/booking) · [**Three-minute demo**](DEMO.md) · [Workflow chart (PNG)](docs/pilo-workflow.png) · [Editable SVG](docs/pilo-workflow.svg)
+[**Live app**](https://pilo-atelier-froid.vercel.app/booking) · [**Three-minute demo**](DEMO.md) · [**Pitch slides (PDF)**](docs/pilo-pitch.pdf) · [Workflow chart (PNG)](docs/pilo-workflow.png) · [Editable SVG](docs/pilo-workflow.svg)
 
 ![How Codex worktrees and DeepSeek review helped build Pilo, followed by two runtime examples of parts prediction and invoice reconciliation](docs/pilo-workflow.png)
 
