@@ -61,7 +61,7 @@ These are illustrative screen states. Travel times, signatures, offers and stock
 | Technician · phone | Today’s stops, assigned machine, symptoms, previous diagnosis, pickup and next action | Accept or decline, confirm pickup, start travel, update remaining time, report the outcome and sign |
 | Finance · desktop | Invoice drafts, issued invoices, receivables by age, reminders due, disputes and payments | Approve or correct drafts, send invoices, approve formal notices, pause reminders and record a verified payment |
 
-Use the board for coordination. The technician opens directly on the next action. The customer needs no app install. How the customer identifies themselves is still open (see [Open decisions](#open-decisions)). Each customer sees only their own sites and jobs. Their access never reaches the fleet, other customers or internal notes.
+Use the board for coordination. The technician opens directly on the next action. The customer needs no app install. The customer identifies themselves as described in [Customer access](#customer-access). Each customer sees only their own sites and jobs. Their access never reaches the fleet, other customers or internal notes.
 
 ## Customer access
 
@@ -534,7 +534,6 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 
 | Decision | Options | Notes |
 |---|---|---|
-| How the customer identifies themselves | A. One-time code by email or mobile, matched to CRM sites, with a SIRET lookup for unknown customers and office validation. B. A job-scoped link sent by the office or after a signature, with no self-service for new customers. C. Customer code plus SIRET. | Lyon's EBP export has no email column, and only 725 of 1,229 Lyon customers have a mobile number. In Paris, 4,089 emails map to 3,855 distinct addresses, so one email can match several sites. A–C each need a site picker. |
 | What to simplify to ship everything by 17:30 | Recommended: simulate the moving technician marker with a clearly labeled position. Keep *Encore 15 min* and ETA recalculation. | Live foreground location on a test phone is the hardest part to make reliable. |
 | Who reviews drafts | Each branch's own accountant (billing assistant in Paris, branch accountant in Lyon), or one shared queue owned by the Paris billing assistant | Under the hiring freeze, a shared queue adds Lyon volume to one person in Paris. |
 | Billing a part that the manufacturer reimburses | Decided for the pilot: keep current practice and bill the part according to the plan | To validate with the CFO or a lawyer. The warranty runs from the machine's commissioning, and Brévane sold 71 of the 84 machines with filed claims. |
