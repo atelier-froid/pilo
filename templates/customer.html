@@ -1,20 +1,20 @@
 {% if customer.message %}<p class="notice">{{customer.message}}</p>{% endif %}
 {% if customer.quote %}
 {% set quote=customer.quote %}
-<section class="card stack">
+<section class="stack">
   <h2>Mon devis</h2>
   <small>{{quote.id}} · version {{quote.version}}</small>
   {% for title,amount in quote.lines.items() %}
   <div class="toolbar"><span>{{title}}</span><strong>{{amount|money}} HT</strong></div>
   {% endfor %}
   <hr>
-  <strong>Total · {{quote.total|money}} HT</strong>
+  <div class="toolbar"><strong>Total HT</strong><h2>{{quote.total|money}}</h2></div>
   {% if quote.status=='approved' %}<p class="notice ok">Devis accepté.</p>
   {% elif quote.status=='declined' %}<p class="notice">Devis refusé.</p>
   {% elif quote.status=='revision_requested' %}<p class="notice">Demande de révision transmise au bureau.</p>{% endif %}
 </section>
 {% elif customer.report %}
-<section class="card stack">
+<section class="stack">
   <h2>Compte rendu à signer</h2>
   <p>{{customer.report.outcome}} · {{customer.report.minutes}} min sur place</p>
   {% for ref,qty in customer.report.parts.items() %}<p>{{ref}} × {{qty}}</p>
@@ -25,20 +25,29 @@
 {% if customer.actions %}
 {% if customer.pending %}
   <form method="post" class="stack">
-    <h3>{{customer.actions[customer.pending]}}</h3>
+    <h2>{{customer.actions[customer.pending]}}</h2>
     {% if customer.pending=='customer_followup' %}<strong>{{customer.slots[customer.choice]}}</strong>
     {% elif customer.pending=='customer_sign' %}<label>Signature · nom et prénom<input name="signature" maxlength="100" required></label>
     {% elif customer.pending in ('customer_dispute','customer_change','customer_revise_quote') %}
     <label>Votre demande<textarea name="reason" maxlength="500" required></textarea></label>
     {% endif %}
     <label>Code reçu par SMS<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
-    <small>Code valable 10 minutes pour cette action. Consultez la boîte de réception simulée.</small>
+    <small>Code valable 10 minutes · boîte de réception simulée.</small>
     <button class="primary" name="action" value="{{customer.pending}}">{{customer.actions[customer.pending]}}</button>
   </form>
+  <form method="post">
+    <input type="hidden" name="target" value="{{customer.pending}}">
+    {% if customer.pending=='customer_followup' %}<input type="hidden" name="choice" value="{{customer.choice}}">{% endif %}
+    <button name="action" value="customer_code">Recevoir un nouveau code</button>
+  </form>
+  {% if customer.actions|length > 1 or customer.slots %}
+  <details><summary>{{'Changer de créneau' if customer.slots else 'Autre décision'}}</summary>
+  <div class="stack">
+  {% endif %}
 {% else %}
-<small>Choisissez une action pour recevoir un code à usage unique.</small>
+<small>Votre choix sera confirmé par code SMS.</small>
 {% endif %}
-{% for target,label in customer.actions.items() %}
+{% for target,label in customer.actions.items() if not customer.pending or target != customer.pending or customer.slots %}
   <form method="post" class="stack">
     <input type="hidden" name="target" value="{{target}}">
     {% if target=='customer_followup' %}
@@ -46,7 +55,10 @@
       {% for choice,title in customer.slots.items() %}<option value="{{choice}}" {{'selected' if choice==customer.choice}}>{{title}}</option>{% endfor %}
     </select></label>
     {% endif %}
-    <button name="action" value="customer_code" class="{{'primary' if loop.first and not customer.pending}}">{{'Recevoir un nouveau code' if target==customer.pending else label}}</button>
+    <button name="action" value="customer_code" class="{{'primary' if loop.first and not customer.pending}}">{{label}}</button>
   </form>
 {% endfor %}
+{% if customer.pending and (customer.actions|length > 1 or customer.slots) %}
+  </div></details>
+{% endif %}
 {% endif %}
