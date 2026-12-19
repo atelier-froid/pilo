@@ -51,7 +51,7 @@ document.addEventListener('keydown', event => {
   } else panel?.focus()
 })
 document.querySelector('header .reset')?.addEventListener('submit', event => {
-  if (!confirm('Effacer les changements de votre session et invalider ses liens ?')) event.preventDefault()
+  if (!confirm(event.currentTarget.dataset.confirm)) event.preventDefault()
 })
 let editing = false
 document.addEventListener("input", () => { editing = true })

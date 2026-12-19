@@ -1,7 +1,7 @@
 {% set road = map_view(info, shared) %}
 {% if road.line or road.marker %}
 <figure class="journey">
-  <svg class="map" viewBox="{{road.box}}" role="img" aria-label="Itinéraire approximatif vers {{road.area}}">
+  <svg class="map" viewBox="{{road.box}}" role="img" aria-label="{{ _('Itinéraire approximatif vers') }} {{road.area}}">
     <image href="/static/{{road.region}}.webp" width="{{road.width}}" height="{{road.height}}"/>
     <g fill="none" stroke-linecap="round" stroke-linejoin="round">
       {% if road.line %}
@@ -16,13 +16,13 @@
     </g>
   </svg>
   <figcaption>
-    {% if not road.line %}<strong>{{road.area}} · secteur approximatif</strong><small>IGN · {{road.message}}</small>
+    {% if not road.line %}<strong>{{road.area}} {{ _('· secteur approximatif') }}</strong><small>IGN · {{ _(road.message) }}</small>
     {% elif not shared %}
-    <strong>{{'Dépôt' if road.depot else 'Étape précédente'}} · {{road.origin}} → {{road.area}}</strong>
-    <b>{{road.distance}} km · ≈ {{road.duration}} min</b>
-    <small>Secteurs approximatifs · IGN · hors trafic{% if info.minutes != road.duration %} · Simulation de {{info.minutes}} min pour l’arrivée{% endif %}</small>
-    {% else %}<strong>En route vers {{road.area}}</strong><small>Trajet approximatif · IGN</small>{% endif %}
-    {% if info.marker %}<small class="position">{{info.source}}</small>{% elif job.phase=='driving' %}<small>{{info.source}}</small>{% endif %}
+    <strong>{{ _('Dépôt' if road.depot else 'Étape précédente') }} · {{road.origin}} → {{road.area}}</strong>
+    <b>{{decimal_label(road.distance)}} km · ≈ {{road.duration}} min</b>
+    <small>{{ _('Secteurs approximatifs · IGN · hors trafic') }}{% if info.minutes != road.duration %} {{ _('· Simulation de') }} {{info.minutes}} {{ _('min pour l’arrivée') }}{% endif %}</small>
+    {% else %}<strong>{{ _('En route vers') }} {{road.area}}</strong><small>{{ _('Trajet approximatif · IGN') }}</small>{% endif %}
+    {% if info.marker %}<small class="position">{{ _(info.source) }}</small>{% elif job.phase=='driving' %}<small>{{ _(info.source) }}</small>{% endif %}
   </figcaption>
 </figure>
-{% else %}<p class="notice">{{road.message}}{% if job.phase=='driving' %} · {{info.source}}{% endif %}</p>{% endif %}
+{% else %}<p class="notice">{{ _(road.message) }}{% if job.phase=='driving' %} · {{ _(info.source) }}{% endif %}</p>{% endif %}

@@ -13,7 +13,7 @@ Coordinate Paris and Lyon dispatch, customer arrival estimates and signed field 
 
 - Use a Europe/Paris replay clock for 1–5 December 2026 appointments. The historical collections analysis uses the close of 1 December. Distinguish balances including VAT from pricing before VAT.
 - Distinguish estimated origins from live locations. Stop tracking on arrival or reassignment. A warehouse snapshot cannot prove a part has been picked up.
-- French screens and outreach drafts. Keep source IDs next to each recommendation. Use exact decimal currency or integer cents.
+- Choose French or English per request from the browser, falling back to French. Add English UI copy to `translations/en.json`. Keep form values, stored data, outreach drafts and PDFs in the original language. Keep source IDs next to each recommendation. Use exact decimal currency or integer cents.
 - Lyon's blank reminder count means unknown. Its blank job reference proves nothing about whether work was billed. Technician initials are ambiguous. A shared client name cannot prove equipment coverage.
 - A complaint is a reason to pause. Check the service date, the actual machine, the plan and the work before recommending any adjustment. Never infer parts charges from a missing line.
 - Use only the synthetic dataset for the demo. No real emails, invoice postings, payments, formal demands or credit notes. Keep demo state isolated per visitor.

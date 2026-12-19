@@ -23,12 +23,15 @@ from flask import (
     session,
     url_for,
 )
+from jinja2 import pass_context
+from jinja2.runtime import Context
 
 import access
 import customer
 import dispatch
 import documents
 import finance
+import i18n
 import leaks
 import missions
 import operations
@@ -38,8 +41,10 @@ import roads
 import tracking
 import warranty
 from evidence import read_csv
+from messages import Alert, money
 
 app = Flask(__name__)
+app.context_processor(i18n.context)
 app.jinja_env.globals["map_view"] = roads.map_view
 app.config.update(
     SECRET_KEY=token_urlsafe(32),
@@ -70,11 +75,10 @@ MOREL = "PLAN-2026-0031"
 CONFLICT = "PLAN-2026-0009"
 
 
-@app.template_filter()
-def money(cents: int) -> str:
-    units, remainder = divmod(abs(cents), 100)
-    formatted = f"{units:,}".replace(",", " ")
-    return ("−" if cents < 0 else "") + f"{formatted},{remainder:02d} €"
+@app.template_filter("money")
+@pass_context
+def display_money(context: Context, cents: int) -> str:
+    return money(cents, context.get("lang", "fr"))
 
 
 @cache
@@ -133,6 +137,9 @@ def guest() -> dict:
 
 @app.after_request
 def private(response: Response) -> Response:
+    if response.mimetype == "text/html":
+        response.vary.add("Accept-Language")
+        response.content_language = i18n.language()
     response.headers.update(
         {
             "Cache-Control": "public, max-age=3600"
@@ -216,8 +223,11 @@ def update(s: dict, page: str, f: dict) -> None:
                 or job.get("held")
             ):
                 raise ValueError("Aucune demande nécessaire.")
-            s["alerts"]["purchase:" + f["job"]] = (
-                f"{f['job']} · {ref} · Vérifier le transfert ou autoriser l’achat de 1 unité à {money(catalog[ref])} HT. Délai fournisseur inconnu."
+            s["alerts"]["purchase:" + f["job"]] = Alert(
+                "{job} · {ref} · Vérifier le transfert ou autoriser l’achat de 1 unité à {price} HT. Délai fournisseur inconnu.",
+                job=f["job"],
+                ref=ref,
+                price=catalog[ref],
             )
         elif action == "cancel" and not f.get("reason", "").strip():
             raise ValueError("Motif d’annulation requis.")

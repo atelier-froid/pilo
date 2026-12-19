@@ -1,86 +1,86 @@
 <section class="phone booking">
 {% if step == "booked" and booked_job %}
-  <h1>Intervention confirmée</h1>
-  <p class="notice ok">{{ booked_job.date_label }} · {{ booked_job.slot }}</p>
+  <h1>{{ _('Intervention confirmée') }}</h1>
+  <p class="notice ok">{{ _(booked_job.date_label) }} · {{ booked_job.slot }}</p>
   <strong>{{ booked_job.site }}</strong>
   <p>{{ booked_job.machine }}</p>
   <small>{{ booked_job.id }} · {{ booked_job.agence }}</small>
   {% if booked_job.quote_id %}
-    <p>Devis {{ booked_job.quote_id }} · {{ booked_job.price.total|money }} HT</p>
+    <p>{{ _('Devis') }} {{ booked_job.quote_id }} · {{ booked_job.price.total|money }} {{ _('HT') }}</p>
   {% elif booked_job.price and booked_job.price.kind == "hors_contrat" %}
-    <p>Tarif hors contrat accepté · {{ booked_job.price.total|money }} HT minimum</p>
+    <p>{{ _('Tarif hors contrat accepté ·') }} {{ booked_job.price.total|money }} {{ _('HT minimum') }}</p>
   {% endif %}
-  {% if booked_job.needs_review %}<p>Le service client vérifie votre demande.</p>{% endif %}
-  {% if booking_link %}<a class="primary" href="/suivi/{{booking_link.token}}">Mon intervention</a>{% endif %}
-  <form method="post">{{guard()}}<button name="action" value="reset">Prendre un autre rendez-vous</button></form>
+  {% if booked_job.needs_review %}<p>{{ _('Le service client vérifie votre demande.') }}</p>{% endif %}
+  {% if booking_link %}<a class="primary" href="/suivi/{{booking_link.token}}">{{ _('Mon intervention') }}</a>{% endif %}
+  <form method="post">{{guard()}}<button name="action" value="reset">{{ _('Prendre un autre rendez-vous') }}</button></form>
 {% elif not verified %}
   {% if code_sent %}
-    <h1>Vérifier mon contact</h1>
-    <p>Code envoyé à {{ contact }}</p>
+    <h1>{{ _('Vérifier mon contact') }}</h1>
+    <p>{{ _('Code envoyé à') }} {{ contact }}</p>
     {% if code_expired %}
-    <p class="notice warn">Code expiré. Demandez un nouveau code.</p>
+    <p class="notice warn">{{ _('Code expiré. Demandez un nouveau code.') }}</p>
     {% else %}
-    {% if simulated_message %}<p class="notice">Boîte simulée · {{ simulated_message }}</p>{% endif %}
+    {% if simulated_message %}<p class="notice">{{ _('Boîte simulée ·') }} <span lang="fr">{{ simulated_message }}</span></p>{% endif %}
     <form method="post" class="stack">
       {{guard()}}
-      <label>Code de vérification<input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
-      <button name="action" value="verify_code" class="primary">Valider le code</button>
+      <label>{{ _('Code de vérification') }}<input id="code" name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+      <button name="action" value="verify_code" class="primary">{{ _('Valider le code') }}</button>
     </form>
     {% endif %}
     <form method="post" class="row">
       {{guard()}}
-      <button name="action" value="send_code" class="{{'primary' if code_expired}}">Renvoyer un code</button>
-      <button name="action" value="reset">Changer de contact</button>
+      <button name="action" value="send_code" class="{{'primary' if code_expired}}">{{ _('Renvoyer un code') }}</button>
+      <button name="action" value="reset">{{ _('Changer de contact') }}</button>
     </form>
   {% else %}
-    <h1>Prendre rendez-vous</h1>
+    <h1>{{ _('Prendre rendez-vous') }}</h1>
     <form method="post" class="stack">
       {{guard()}}
-      <label>Mobile ou e-mail<input id="contact" name="contact" value="{{contact}}" placeholder="06 12 34 56 78 ou contact@exemple.fr" required></label>
-      <button name="action" value="send_code" class="primary">Recevoir un code</button>
+      <label>{{ _('Mobile ou e-mail') }}<input id="contact" name="contact" value="{{contact}}" placeholder="{{ _('06 12 34 56 78 ou contact@exemple.fr') }}" required></label>
+      <button name="action" value="send_code" class="primary">{{ _('Recevoir un code') }}</button>
     </form>
     <details>
-      <summary>Choisir un profil de démonstration</summary>
+      <summary>{{ _('Choisir un profil de démonstration') }}</summary>
       <div class="stack">
       {% for email, title, ref in profiles %}
         <form class="stack" method="post">{{guard()}}
           <input type="hidden" name="contact" value="{{email}}">
-          <button name="action" value="send_code">{{title}} · {{ref}}</button>
+          <button name="action" value="send_code">{{ _(title) }} · {{ref}}</button>
         </form>
       {% endfor %}
       </div>
     </details>
   {% endif %}
 {% elif not site and sites %}
-  <h1>Vos sites</h1>
+  <h1>{{ _('Vos sites') }}</h1>
   {% for item in sites %}
     <form class="stack" method="post">
       {{guard()}}
       <input type="hidden" name="site" value="{{item.id}}">
       <strong>{{item.name}}</strong>
       <p>{{item.address}}</p>
-      <button name="action" value="select_site" class="{{'primary' if sites|length == 1}}">Choisir ce site</button>
+      <button name="action" value="select_site" class="{{'primary' if sites|length == 1}}">{{ _('Choisir ce site') }}</button>
     </form>
   {% endfor %}
 {% elif not site %}
   {% if unknown_ref %}
-    <h1>Demande reçue</h1>
+    <h1>{{ _('Demande reçue') }}</h1>
     <small>{{ unknown_ref }}</small>
-    {% if slots_ready %}<p class="notice ok">Votre site a été vérifié.</p>
-    {% else %}<p>Le service client vérifie votre site et vous recontacte.</p>{% endif %}
-    {% if request_token %}<a class="primary" href="/demande/{{ request_token }}">{{'Ouvrir mon intervention' if slots_ready else 'Suivre ma demande'}}</a>{% endif %}
+    {% if slots_ready %}<p class="notice ok">{{ _('Votre site a été vérifié.') }}</p>
+    {% else %}<p>{{ _('Le service client vérifie votre site et vous recontacte.') }}</p>{% endif %}
+    {% if request_token %}<a class="primary" href="/demande/{{ request_token }}">{{ _('Ouvrir mon intervention' if slots_ready else 'Suivre ma demande') }}</a>{% endif %}
   {% else %}
-    <h1>Votre demande</h1>
-    <p>Aucun site associé à ce contact. Ces informations permettront de vérifier votre demande.</p>
+    <h1>{{ _('Votre demande') }}</h1>
+    <p>{{ _('Aucun site associé à ce contact. Ces informations permettront de vérifier votre demande.') }}</p>
     <form method="post" class="stack">
       {{guard()}}
-      <label>Nom<input id="unknown-name" name="name" required></label>
-      <label>Site ou adresse<input id="unknown-site" name="site_address" required></label>
-      <label>Type de machine<input id="unknown-type" name="machine_type" required></label>
-      <label>Marque<input id="unknown-brand" name="machine_brand" required></label>
+      <label>{{ _('Nom') }}<input id="unknown-name" name="name" required></label>
+      <label>{{ _('Site ou adresse') }}<input id="unknown-site" name="site_address" required></label>
+      <label>{{ _('Type de machine') }}<input id="unknown-type" name="machine_type" required></label>
+      <label>{{ _('Marque') }}<input id="unknown-brand" name="machine_brand" required></label>
       <label>Description<textarea id="unknown-description" name="description" required></textarea></label>
-      <label>Photo (lien facultatif)<input id="unknown-photo" name="photo"></label>
-      <button name="action" value="submit_unknown" class="primary">Envoyer la demande</button>
+      <label>{{ _('Photo (lien facultatif)') }}<input id="unknown-photo" name="photo"></label>
+      <button name="action" value="submit_unknown" class="primary">{{ _('Envoyer la demande') }}</button>
     </form>
   {% endif %}
 {% else %}
@@ -89,129 +89,129 @@
   {% if editing or not price %}
     <form method="post" class="stack">
       {{guard()}}
-      <label>Motif de l’intervention
+      <label>{{ _('Motif de l’intervention') }}
         <select id="reason" name="reason">
-          {% for item in reasons %}<option value="{{item.value}}" {{'selected' if item.value == selected.reason}}>{{item.label}}</option>{% endfor %}
+          {% for item in reasons %}<option value="{{item.value}}" {{'selected' if item.value == selected.reason}}>{{ _(item.label) }}</option>{% endfor %}
         </select>
       </label>
-      <label>Quelle machine ?
+      <label>{{ _('Quelle machine ?') }}
         <select id="machine" name="machine" required>
-          <option value="">Choisir une machine</option>
+          <option value="">{{ _('Choisir une machine') }}</option>
           {% for item in machines %}
-            <option value="{{item.id}}" data-covered="{{'yes' if item.formule}}" data-symptoms='{{item.symptoms|tojson}}' {{'selected' if selected.machine == item.id}}>{{item.label}} · {{item.id}} · {{item.location}} ({{item.coverage}})</option>
+            <option value="{{item.id}}" data-covered="{{'yes' if item.formule}}" data-symptoms='{{symptom_options(item.symptoms)|tojson}}' {{'selected' if selected.machine == item.id}}>{{item.label}} · {{item.id}} · {{item.location}} ({{ _(item.coverage) }})</option>
           {% endfor %}
-          <option value="autre" {{'selected' if selected.machine == "autre"}}>Autre machine</option>
+          <option value="autre" {{'selected' if selected.machine == "autre"}}>{{ _('Autre machine') }}</option>
         </select>
       </label>
       <div class="stack" id="other">
-        <label>Type de machine<input id="machine_type" list="families" name="machine_type" value="{{selected.machine_type}}"></label>
+        <label>{{ _('Type de machine') }}<input id="machine_type" list="families" name="machine_type" value="{{selected.machine_type}}"></label>
         <datalist id="families">{% for name in ['Chambre froide positive','Chambre froide négative','Machine à glaçons','Armoire réfrigérée','Vitrine réfrigérée','Four mixte','Lave-vaisselle à capot'] %}<option value="{{name}}">{% endfor %}</datalist>
-        <label>Marque<input id="machine_brand" name="machine_brand" value="{{selected.machine_brand}}"></label>
+        <label>{{ _('Marque') }}<input id="machine_brand" name="machine_brand" value="{{selected.machine_brand}}"></label>
       </div>
       {% if quotes %}
-        <label>Devis signé
+        <label>{{ _('Devis signé') }}
           <select id="quote_id" name="quote_id">
-            <option value="">Choisir un devis</option>
+            <option value="">{{ _('Choisir un devis') }}</option>
             {% for item in quotes %}
-              <option value="{{item.id}}" {{'selected' if selected.quote_id == item.id}}>{{item.id}} · {{item.objet}} · {{item.amount_text}} HT{% if item.booked %} (rendez-vous existant){% endif %}</option>
+              <option value="{{item.id}}" {{'selected' if selected.quote_id == item.id}}>{{item.id}} · {{item.objet}} · {{item.amount_cents|money}} {{ _('HT') }}{% if item.booked %} {{ _('(rendez-vous existant)') }}{% endif %}</option>
             {% endfor %}
           </select>
         </label>
       {% endif %}
-      <label>Que se passe-t-il ?
+      <label>{{ _('Que se passe-t-il ?') }}
         <select id="symptom" name="symptom">
-          <option value="">Choisir un symptôme</option>
-          {% for item in symptoms %}<option value="{{item}}" {{'selected' if selected.symptom == item}}>{{item}}</option>{% endfor %}
+          <option value="">{{ _('Choisir un symptôme') }}</option>
+          {% for item in symptoms %}<option value="{{item}}" {{'selected' if selected.symptom == item}}>{{ _(item) }}</option>{% endfor %}
         </select>
       </label>
       <details {{'open' if selected.note or selected.photo}}>
-        <summary>Ajouter une précision ou une photo</summary>
-        <label>Précision<textarea id="note" name="note">{{selected.note}}</textarea></label>
-        <label>Photo (lien)<input id="photo" name="photo" value="{{selected.photo}}"></label>
+        <summary>{{ _('Ajouter une précision ou une photo') }}</summary>
+        <label>{{ _('Précision') }}<textarea id="note" name="note">{{selected.note}}</textarea></label>
+        <label>{{ _('Photo (lien)') }}<input id="photo" name="photo" value="{{selected.photo}}"></label>
       </details>
-      <button name="action" value="describe" class="primary">Voir le prix et les créneaux</button>
+      <button name="action" value="describe" class="primary">{{ _('Voir le prix et les créneaux') }}</button>
     </form>
   {% else %}
-    <div class="toolbar"><strong>{{machine_summary}}</strong><a href="/booking?edit=1">Modifier</a></div>
-    {% if selected.symptom %}<p>{{selected.symptom}}</p>{% endif %}
-    {% if review_warning %}<p class="notice warn">{{review_warning}}</p>{% endif %}
+    <div class="toolbar"><strong>{{machine_summary}}</strong><a href="/booking?edit=1">{{ _('Modifier') }}</a></div>
+    {% if selected.symptom %}<p>{{ _(selected.symptom) }}</p>{% endif %}
+    {% if review_warning %}<p class="notice warn">{{ _(review_warning) }}</p>{% endif %}
     {% if show_goods_question %}
-      <h2>Avez-vous de la marchandise dans la machine, ou êtes-vous en plein service ?</h2>
+      <h2>{{ _('Avez-vous de la marchandise dans la machine, ou êtes-vous en plein service ?') }}</h2>
       <form method="post" class="stack">
         {{guard()}}
         <div class="row">
-          <label><input type="radio" name="goods_at_risk" value="oui" required> Oui</label>
-          <label><input type="radio" name="goods_at_risk" value="non"> Non</label>
+          <label><input type="radio" name="goods_at_risk" value="oui" required> {{ _('Oui') }}</label>
+          <label><input type="radio" name="goods_at_risk" value="non"> {{ _('Non') }}</label>
         </div>
-        <button name="action" value="describe" class="primary">Continuer</button>
+        <button name="action" value="describe" class="primary">{{ _('Continuer') }}</button>
       </form>
     {% elif existing_job %}
-      <h2>Rendez-vous existant</h2>
+      <h2>{{ _('Rendez-vous existant') }}</h2>
       <p>{{quote_summary}}</p>
-      <p class="notice ok">{{existing_job.date_label}} · {{existing_job.slot}}</p>
+      <p class="notice ok">{{ _(existing_job.date_label) }} · {{existing_job.slot}}</p>
       <p>{{existing_job.site}} · {{existing_job.machine}}</p>
     {% elif no_slots %}
-      <h2>Demande transmise au dispatch</h2>
-      <p>Aucun créneau ne respecte le délai. Le planning vous recontactera.</p>
+      <h2>{{ _('Demande transmise au dispatch') }}</h2>
+      <p>{{ _('Aucun créneau ne respecte le délai. Le planning vous recontactera.') }}</p>
       {% if request_ref %}<small>{{request_ref}}</small>{% endif %}
     {% else %}
       {% if price.kind == "contrat" %}
-        <p class="notice ok">{{price.formule}} · {{price.coverage_label}}</p>
-        <small>Contrat {{price.contrat_id}}</small>
+        <p class="notice ok">{{price.formule}} · {{ _(price.coverage_label) }}</p>
+        <small>{{ _('Contrat') }} {{price.contrat_id}}</small>
       {% elif price.kind == "devis" %}
-        <p class="notice ok">Devis signé · {{quote_summary}}</p>
-        <div class="toolbar"><strong>Montant accepté HT</strong><h2>{{price.total|money}}</h2></div>
+        <p class="notice ok">{{ _('Devis signé ·') }} {{quote_summary}}</p>
+        <div class="toolbar"><strong>{{ _('Montant accepté HT') }}</strong><h2>{{price.total|money}}</h2></div>
       {% else %}
-        <h2>Tarif hors contrat</h2>
+        <h2>{{ _('Tarif hors contrat') }}</h2>
         {% if price.reason == "etancheite" %}
-          <div class="toolbar"><span>Contrôle d'étanchéité</span><strong>{{price.leak|money}} HT</strong></div>
+          <div class="toolbar"><span>{{ _("Contrôle d'étanchéité") }}</span><strong>{{price.leak|money}} {{ _('HT') }}</strong></div>
         {% else %}
-          <div class="toolbar"><span>Déplacement</span><strong>{{price.travel|money}} HT</strong></div>
-          <div class="toolbar"><span>Main-d'œuvre</span><strong>{{price.labor_effective_hourly|money}}/h HT</strong></div>
-          <small>1 h minimum, puis par demi-heure commencée. Pièces au prix catalogue en sus.</small>
+          <div class="toolbar"><span>{{ _('Déplacement') }}</span><strong>{{price.travel|money}} {{ _('HT') }}</strong></div>
+          <div class="toolbar"><span>{{ _("Main-d'œuvre") }}</span><strong>{{price.labor_effective_hourly|money}}{{ _('/h HT') }}</strong></div>
+          <small>{{ _('1 h minimum, puis par demi-heure commencée. Pièces au prix catalogue en sus.') }}</small>
           <hr>
-          <div class="toolbar"><strong>Minimum HT</strong><h2>{{price.total|money}}</h2></div>
-          {% if price.on_call %}<p class="notice warn">Samedi · main-d’œuvre majorée de 50 % à {{price.on_call.labor_effective_hourly|money}}/h HT. Minimum {{price.on_call.total|money}} HT. Votre accord couvre les deux tarifs selon le créneau choisi.</p>
-          {% elif price.surcharge %}<small>Main-d’œuvre · +50 % déjà inclus.</small>{% endif %}
+          <div class="toolbar"><strong>{{ _('Minimum HT') }}</strong><h2>{{price.total|money}}</h2></div>
+          {% if price.on_call %}<p class="notice warn">{{ _('Samedi · main-d’œuvre majorée de 50 % à {hourly}/h HT. Minimum {minimum} HT. Votre accord couvre les deux tarifs selon le créneau choisi.', hourly=price.on_call.labor_effective_hourly|money, minimum=price.on_call.total|money) }}</p>
+          {% elif price.surcharge %}<small>{{ _('Main-d’œuvre · +50 % déjà inclus.') }}</small>{% endif %}
         {% endif %}
         {% if price_accepted %}
-          <p class="notice ok">Tarif accepté</p>
+          <p class="notice ok">{{ _('Tarif accepté') }}</p>
         {% else %}
           {% if price_code_sent %}
-            <p class="notice">Boîte simulée · {{simulated_price_message}}</p>
+            <p class="notice">{{ _('Boîte simulée ·') }} <span lang="fr">{{simulated_price_message}}</span></p>
             <form method="post" class="stack">{{guard()}}
-              <label>Code d’accord<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
-              <button name="action" value="accept_price" class="primary">Accepter ce tarif</button>
+              <label>{{ _('Code d’accord') }}<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+              <button name="action" value="accept_price" class="primary">{{ _('Accepter ce tarif') }}</button>
             </form>
           {% endif %}
           <form method="post">{{guard()}}
-            <button name="action" value="request_price_code" class="{{'primary' if not price_code_sent}}">{{'Renvoyer un code' if price_code_sent else 'Recevoir le code d’accord'}}</button>
+            <button name="action" value="request_price_code" class="{{'primary' if not price_code_sent}}">{{ _('Renvoyer un code' if price_code_sent else 'Recevoir le code d’accord') }}</button>
           </form>
         {% endif %}
       {% endif %}
       {% if price_accepted %}
         <form class="stack" method="post">
           {{guard()}}
-          <h2>Choisir un créneau</h2>
+          <h2>{{ _('Choisir un créneau') }}</h2>
           {% set days = slots|groupby('date') %}
           {% if days|length > 1 %}
-            <label hidden>Jour
-              <select id="day">
-                {% for day, choices in days %}<option value="{{day}}">{{choices[0].date_label}}</option>{% endfor %}
+            <label hidden>{{ _('Jour') }}
+              <select id="day" data-legend="{{ _('Créneaux disponibles') }}">
+                {% for day, choices in days %}<option value="{{day}}">{{ _(choices[0].date_label) }}</option>{% endfor %}
               </select>
             </label>
           {% endif %}
           {% for day, choices in days %}
             <fieldset data-day="{{day}}">
-              <legend>{{choices[0].date_label}}</legend>
+              <legend>{{ _(choices[0].date_label) }}</legend>
               {% for item in choices %}
                 <label><input type="radio" name="slot" value="{{day}}|{{item.slot}}" required>{{item.slot}}
-                  {% if item.surcharge %}<span class="badge warn">+50 % main-d'œuvre</span>{% endif %}
+                  {% if item.surcharge %}<span class="badge warn">{{ _("+50 % main-d'œuvre") }}</span>{% endif %}
                 </label>
               {% endfor %}
             </fieldset>
           {% endfor %}
-          <button name="action" value="book" class="primary">Réserver ce créneau</button>
+          <button name="action" value="book" class="primary">{{ _('Réserver ce créneau') }}</button>
         </form>
       {% endif %}
     {% endif %}
@@ -221,8 +221,8 @@
   <hr>
   <form method="post" class="row">
     {{guard()}}
-    {% if site and sites|length > 1 %}<button name="action" value="clear_site">Changer de site</button>{% endif %}
-    <button name="action" value="reset">Changer de contact</button>
+    {% if site and sites|length > 1 %}<button name="action" value="clear_site">{{ _('Changer de site') }}</button>{% endif %}
+    <button name="action" value="reset">{{ _('Changer de contact') }}</button>
   </form>
 {% endif %}
 </section>

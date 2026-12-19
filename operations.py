@@ -8,6 +8,7 @@ import dispatch
 import predictions
 import roads
 import tracking
+from messages import Alert
 
 Row = dict[str, Any]
 Form = Mapping[str, str]
@@ -164,7 +165,9 @@ def _allocate(s: Row, ref: str, quantity: int, available: datetime) -> None:
         if hold.get("ref") == ref:
             predictions.release(s, job)
             if hold["provisional"]:
-                s["alerts"]["suggestion:" + job["planif_id"]] = f"{ref} · Réservation provisoire libérée après inventaire."
+                s["alerts"]["suggestion:" + job["planif_id"]] = Alert(
+                    "{ref} · Réservation provisoire libérée après inventaire.", ref=ref
+                )
             else:
                 job["statut"] = "en_attente_piece"
     claims = [
@@ -198,8 +201,11 @@ def _allocate(s: Row, ref: str, quantity: int, available: datetime) -> None:
         if job.get("held") or job.get("picked") or job.get("reservation") or job.get("phase") == "cancelled":
             s["alerts"].pop(alert, None)
         else:
-            s["alerts"][alert] = (
-                f"{job['priorite']} · {key} · {ref} indisponible à temps, arbitrage requis."
+            s["alerts"][alert] = Alert(
+                "{priority} · {job} · {ref} indisponible à temps, arbitrage requis.",
+                priority=job["priorite"],
+                job=key,
+                ref=ref,
             )
 
 
@@ -225,7 +231,9 @@ def _hold(s: Row, job: Row, f: Form) -> None:
 def _escalate(s: Row, job: Row, reason: str) -> None:
     job.pop("offer", None)
     key = job["planif_id"]
-    s.setdefault("alerts", {})[f"offer:{key}"] = f"{key} · {reason}. Arbitrage requis."
+    s.setdefault("alerts", {})[f"offer:{key}"] = Alert(
+        "{job} · {label}. Arbitrage requis.", job=key, label=reason
+    )
 
 
 def _update_offer(s: Row, job: Row) -> None:
@@ -316,7 +324,9 @@ def _delay(s: Row, job: Row, minutes: str) -> None:
                 "Retard, arrivée estimée entre " + view["eta"].replace(" – ", " et "),
             )
         if view["risk"]:
-            s["alerts"][f"late:{key}"] = f"{key} · Créneau menacé, rappeler le client."
+            s["alerts"][f"late:{key}"] = Alert(
+                "{job} · Créneau menacé, rappeler le client.", job=key
+            )
 
 
 def handle(s: Row, f: Form) -> None:
@@ -405,7 +415,9 @@ def handle(s: Row, f: Form) -> None:
         tracking.notify(s, job, job["planif_id"] + ":depart", "Technicien en route · " + view["eta"])
         if view["risk"]:
             key = job["planif_id"]
-            s["alerts"][f"late:{key}"] = f"{key} · Créneau menacé, rappeler le client."
+            s["alerts"][f"late:{key}"] = Alert(
+                "{job} · Créneau menacé, rappeler le client.", job=key
+            )
     elif action in ("arrive", "stop") and driving:
         job.pop("fix", None)
         if action == "arrive":

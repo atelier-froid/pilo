@@ -4,6 +4,7 @@ from datetime import timedelta
 from secrets import compare_digest, randbelow
 
 import field
+from messages import Alert
 
 BUYER = {
     "customer_approve_quote": "Accepter le devis",
@@ -85,7 +86,10 @@ def _view(s: dict, link: dict) -> dict:
                 view["next_step"] = "Devis de remplacement en préparation."
             task = s.get("supply_tasks", {}).get(report.get("supply_task_id"))
             if task and task["status"] == "commandee":
-                view["next_step"] = f"Pièce commandée · Livraison prévue le {task['expected']:%d/%m/%Y}."
+                view["next_step"] = Alert(
+                    "Pièce commandée · Livraison prévue le {date}.",
+                    date=task["expected"].strftime("%d/%m/%Y"),
+                )
             elif task and task["status"] == "recue":
                 view["next_step"] = "Pièce reçue."
         request = s.get("reschedule_requests", {}).get(jid)
@@ -243,6 +247,8 @@ def handle(s: dict, link: dict, form: dict) -> None:
                     status="revision_requested", code_used=True
                 )
                 field._sync_quote_mirror(quote)
-            s["alerts"][f"{jid}:{target}"] = f"{jid} · {label} · {reason}"
+            s["alerts"][f"{jid}:{target}"] = Alert(
+                "{job} · {label} · {reason}", job=jid, label=label, reason=reason
+            )
     s["version"] += 1
     s["audit"].append((now, "customer", label, jid, s["version"], ""))

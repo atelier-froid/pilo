@@ -5,6 +5,7 @@ from functools import lru_cache
 
 import dispatch
 from evidence import read_csv
+from messages import Alert
 
 VERSION = "Fréquences Paris · avant septembre 2026"
 THRESHOLD = 0.60
@@ -166,7 +167,9 @@ def reserve(s: dict, job: dict) -> None:
     ):
         if not provisional:
             job["statut"]="en_attente_piece"
-            s.setdefault("alerts",{})["part:"+job["planif_id"]]=f"{ref} · Vérifier la répartition des unités confirmées."
+            s.setdefault("alerts", {})["part:" + job["planif_id"]] = Alert(
+                "{ref} · Vérifier la répartition des unités confirmées.", ref=ref
+            )
         return
     displaced: list[tuple[dict, dict]] = []
     for source in sources(job, ref):
@@ -188,14 +191,15 @@ def reserve(s: dict, job: dict) -> None:
         if not displaced:
             if not provisional:
                 job["statut"] = "en_attente_piece"
-                s.setdefault("alerts", {})["part:" + job["planif_id"]] = (
-                    f"{ref} · Vérifier la disponibilité ou préparer l’achat."
+                s.setdefault("alerts", {})["part:" + job["planif_id"]] = Alert(
+                    "{ref} · Vérifier la disponibilité ou préparer l’achat.", ref=ref
                 )
             return
         source, other = displaced[0]
         release(s, other)
-        s.setdefault("alerts", {})["suggestion:"+other["planif_id"]] = (
-            f"{ref} · Réservation provisoire libérée pour un retour. Diagnostic possible sans la pièce."
+        s.setdefault("alerts", {})["suggestion:" + other["planif_id"]] = Alert(
+            "{ref} · Réservation provisoire libérée pour un retour. Diagnostic possible sans la pièce.",
+            ref=ref,
         )
     job["reservation"] = {
         **source,

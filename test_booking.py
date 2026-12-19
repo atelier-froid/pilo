@@ -9,6 +9,7 @@ import pytest
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 import booking
+import i18n
 from evidence import parse_day, read_csv
 
 State = dict[str, Any]
@@ -76,6 +77,7 @@ def render(s: State, args: dict[str, str] | None = None) -> str:
         loader=FileSystemLoader("templates"),
         autoescape=select_autoescape(["html"]),
     )
+    env.globals.update(i18n.template_context("fr"))
     env.filters["money"] = booking.money
     template = env.get_template("booking.html")
     ctx = booking.context(s, args or {})

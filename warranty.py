@@ -5,6 +5,7 @@ from decimal import Decimal
 from functools import cache
 
 from evidence import parse_day, read_csv
+from messages import Alert
 
 YEARS = {
     "Polarys": 2,
@@ -149,12 +150,16 @@ def check(
         s.setdefault("live_claims", {})[identity] = row
         reference = "claim:" + identity
         if row["stage"] == "ticket":
-            s.setdefault("alerts", {})[reference] = (
-                f"Finance · Réclamations pièces · {key} · {row['part']} · {row['note']} · Échéance le {deadline:%d/%m/%Y}."
+            s.setdefault("alerts", {})[reference] = Alert(
+                "Finance · Réclamations pièces · {job} · {part} · {label} · Échéance le {deadline}.",
+                job=key,
+                part=row["part"],
+                label=row["note"],
+                deadline=deadline.strftime("%d/%m/%Y"),
             )
             if row["brand"] == "Vulcane" and row["retained"]:
-                s["alerts"]["return:" + identity] = (
-                    f"{key} · Rapporter {row['part']} au dépôt."
+                s["alerts"]["return:" + identity] = Alert(
+                    "{job} · Rapporter {part} au dépôt.", job=key, part=row["part"]
                 )
         else:
             amount = row["cents"]

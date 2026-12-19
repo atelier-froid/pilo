@@ -1177,9 +1177,12 @@ def customer_price(draft: dict[str, Any]) -> dict[str, Any]:
         # Older corrections embedded the internal reason in the label.
         if label.lstrip().casefold().startswith(("montant corrigé", "ajustement")):
             label, detail = "Ajustement", ""
-        rows.append({"label": label, "text": row["text"], "detail": detail})
+        rows.append({"label": label, "cents": row["cents"], "text": row["text"], "detail": detail})
     return {
         "price_lines": rows,
+        "total": total,
+        "vat_cents": ttc - total,
+        "ttc_cents": ttc,
         "total_text": money(total),
         "vat_text": money(ttc - total),
         "ttc_text": money(ttc),

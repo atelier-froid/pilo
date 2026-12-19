@@ -2,14 +2,14 @@
 <form method="post">{{guard()}}<input type="hidden" name="job" value="{{jid}}">
 <input type="hidden" name="tech" value="{{tech or job.technicien}}">
 <input type="hidden" name="minutes" value="{{minutes}}"><input type="hidden" name="location" value="{{location}}">
-<button class="{{kind}}" name="action" value="{{action}}">{{label}}</button></form>
+<button class="{{kind}}" name="action" value="{{action}}">{{ _(label) }}</button></form>
 {% endmacro %}
 {% macro route() %}
 {% with shared=false %}{% include 'road.html' %}{% endwith %}
 {% endmacro %}
 {% macro delays() %}
 {% if info.ready and info.previous and s.jobs[info.previous].phase!='signed' %}
-<details><summary>Retard sur l’arrêt précédent</summary>
+<details><summary>{{ _('Retard sur l’arrêt précédent') }}</summary>
 <small>{{info.previous}} · {{s.jobs[info.previous].client_nom}}</small>
 <div class="row">{{act('delay','Encore 15 min',minutes=15)}}{{act('delay','Encore 30 min',minutes=30)}}</div></details>
 {% endif %}

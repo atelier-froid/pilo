@@ -2,7 +2,8 @@ const machine = document.querySelector('#machine')
 if (machine) {
   const reason = document.querySelector('#reason')
   const symptom = document.querySelector('#symptom')
-  const defaults = [...symptom.options].slice(1).map(o => o.value)
+  const prompt = symptom.options[0]
+  const defaults = [...symptom.options].slice(1).map(o => [o.value, o.text])
   function showField(id, visible) {
     const field = document.getElementById(id)
     if (!field) return
@@ -25,7 +26,7 @@ if (machine) {
   machine.addEventListener('change', () => {
     const choices = machine.selectedOptions[0].dataset.symptoms
     const values = choices ? JSON.parse(choices) : defaults
-    symptom.replaceChildren(new Option('Choisir un symptôme', ''), ...values.map(text => new Option(text, text)))
+    symptom.replaceChildren(prompt, ...values.map(([value, label]) => new Option(label, value)))
     update()
   })
   reason.addEventListener('change', update)
@@ -38,7 +39,7 @@ if (day) {
   function selectDay() {
     for (const group of document.querySelectorAll('fieldset[data-day]')) {
       group.hidden = group.disabled = group.dataset.day !== day.value
-      group.querySelector('legend').textContent = 'Créneaux disponibles'
+      group.querySelector('legend').textContent = day.dataset.legend
       if (group.disabled) {
         for (const slot of group.querySelectorAll('input')) slot.checked = false
       }

@@ -3,10 +3,12 @@
 from datetime import timedelta
 from secrets import token_urlsafe
 
+from messages import Alert
+
 
 def _callback(s: dict, jid: str) -> None:
-    s["alerts"]["callback:" + jid] = (
-        f"{jid} · Rappeler le client, vérifier le destinataire du suivi."
+    s["alerts"]["callback:" + jid] = Alert(
+        "{job} · Rappeler le client, vérifier le destinataire du suivi.", job=jid
     )
 
 
