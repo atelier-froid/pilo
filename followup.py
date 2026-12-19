@@ -176,7 +176,7 @@ def context(s: dict, args: dict) -> dict:
         active = [t for t in tasks.values() if t["group"] == name and not t["status"]]
         metrics[name] = (len(active), sum(t["cents"] for t in active))
     query = args.get("q", "").strip().casefold()
-    archive = bool(args.get("archive"))
+    archive = bool(selected["status"]) if selected else bool(args.get("archive"))
     rows = [
         t
         for t in tasks.values()
@@ -201,6 +201,7 @@ def context(s: dict, args: dict) -> dict:
         "archive": archive,
         "elapsed": (s["now"].date() - AS_OF).days,
         "query": query,
+        "tomorrow": s["now"].date() + timedelta(days=1),
         "claim_rows": [row for row in tasks.values() if row["group"] == "claims"],
     }
 
