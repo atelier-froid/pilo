@@ -1,6 +1,14 @@
 # Pilo · Atelier Froid
 
-[Demo guide](DEMO.md) · [Product specification](SPEC.md) · [Business case](BUSINESS.md) · [Collections checks](COLLECTIONS.md)
+[**Live app**](https://pilo-atelier-froid.vercel.app/booking) · [**Three-minute demo**](DEMO.md) · [Workflow chart (PNG)](docs/pilo-workflow.png) · [Editable SVG](docs/pilo-workflow.svg)
+
+![Pilo build workflow from French service records through parallel Codex worktrees, independent DeepSeek review and browser tests to the live Vercel deployment](docs/pilo-workflow.png)
+
+- **Design.** The design phase required reasoning across contracts, stock limits and dispatch priorities. The team checked the [French source records](https://github.com/abhinxx/kaoly-hackathon-2026/tree/main/data) with [Python](evidence.py) and documented acceptance cases in [SPEC.md](SPEC.md).
+- **Build and review.** Separate worktrees let [booking](https://github.com/atelier-froid/pilo/pull/11), [field service](https://github.com/atelier-froid/pilo/pull/13) and [finance](https://github.com/atelier-froid/pilo/pull/12) progress in parallel. Independent reviews checked changes for missed business rules. Findings went back to the owning branch for fixes and retesting.
+- **Verify.** The [four-tab browser test](e2e/test_live_tabs.py) follows a 15-minute delay through to a signed visit. In the hosted demo, the Maison Morel invoice matches the €428.66 draft, with no second travel charge.
+
+[Product specification](SPEC.md) · [Business case](BUSINESS.md) · [Collections checks](COLLECTIONS.md)
 
 ## What Pilo is
 

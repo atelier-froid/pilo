@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1140" viewBox="0 0 1440 1140" role="img" aria-labelledby="title description" font-family="Arial, Helvetica, sans-serif">
+<title id="title">Pilo | AI agent orchestration</title>
+<desc id="description">Codex agents start with French service records and a shared specification. Booking, field and finance worktrees converge at independent review and browser tests. Findings return to the owning branch. Verified changes ship to Vercel and Neon for a four-tab invoice walkthrough.</desc>
+<rect x="0" y="0" width="1440" height="1140" rx="0" fill="#F6F7F9" stroke="#F6F7F9" stroke-width="2"/>
+<g transform="translate(48 33) scale(1.55)"><path fill="#ff861a" d="M0 34L3.3 16Q3.5 14 5 13L27 0L26 17Q26 19 24 20Z"/><path fill="#e86900" d="M4 14L24 20L13 26Z"/></g>
+<text x="104" y="80" font-size="54" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">Pilo</text>
+<path d="M236 40V86" stroke="#CCD7DF" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="266" y="77" font-size="44" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">AI agent orchestration</text>
+<text x="1390" y="72" font-size="20" font-weight="700" fill="#006858" text-anchor="end" letter-spacing="1.3">ATELIER FROID   /   KAOLY 2026</text>
+<rect x="48" y="120" width="586" height="193" rx="18" fill="#FFFFFF" stroke="#D1DBE3" stroke-width="2"/>
+<text x="74" y="157" font-size="20" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="1.6">01   RESEARCH</text>
+<text x="74" y="200" font-size="32" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">French records &amp; interviews</text>
+<text x="74" y="240" font-size="25" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Check Brévane’s synthetic CSVs in Python.</text>
+<text x="74" y="277" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">A blank Lyon job ID cannot prove a missed bill.</text>
+<path d="M635 216H706" stroke="#44647A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(719 216) rotate(-90)"/>
+<rect x="722" y="120" width="620" height="193" rx="18" fill="#10233D" stroke="#10233D" stroke-width="2"/>
+<text x="750" y="157" font-size="20" font-weight="700" fill="#FFAA55" text-anchor="start" letter-spacing="1.6">02   DESIGN   /   CODEX</text>
+<text x="750" y="200" font-size="32" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">GPT-6.3-Astra  ·  High</text>
+<text x="750" y="240" font-size="25" font-weight="400" fill="#E8F0F6" text-anchor="start" letter-spacing="0">Turn exceptions into tests in SPEC.md.</text>
+<text x="750" y="277" font-size="25" font-weight="400" fill="#E8F0F6" text-anchor="start" letter-spacing="0">Plan one shared work order across four views.</text>
+<path d="M1032 314V341H251V367M1032 341H1139V367M695 341V367" stroke="#44647A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(251 379) rotate(0)"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(695 379) rotate(0)"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(1139 379) rotate(0)"/>
+<rect x="48" y="382" width="1294" height="234" rx="18" fill="#E1F2EF" stroke="#B6DDD6" stroke-width="2"/>
+<text x="74" y="420" font-size="20" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="1.6">03   PARALLEL BUILD</text>
+<text x="1316" y="420" font-size="23" font-weight="700" fill="#006858" text-anchor="end" letter-spacing="0">Codex subagents  /  One issue and Git worktree per task</text>
+<rect x="66" y="444" width="390" height="153" rx="12" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2"/>
+<text x="86" y="483" font-size="29" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">Booking</text>
+<text x="436" y="482" font-size="20" font-weight="700" fill="#006858" text-anchor="end" letter-spacing="0">PR #11</text>
+<text x="86" y="528" font-size="25" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Verify site access and</text>
+<text x="86" y="562" font-size="25" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">offer eligible time slots.</text>
+<rect x="500" y="444" width="390" height="153" rx="12" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2"/>
+<text x="520" y="483" font-size="29" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">Field service</text>
+<text x="870" y="482" font-size="20" font-weight="700" fill="#006858" text-anchor="end" letter-spacing="0">PR #13</text>
+<text x="520" y="528" font-size="25" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Match approved work</text>
+<text x="520" y="562" font-size="25" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">to both signatures.</text>
+<rect x="934" y="444" width="390" height="153" rx="12" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="2"/>
+<text x="954" y="483" font-size="29" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">Finance</text>
+<text x="1304" y="482" font-size="20" font-weight="700" fill="#006858" text-anchor="end" letter-spacing="0">PR #12</text>
+<text x="954" y="528" font-size="25" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Check invoice lines and</text>
+<text x="954" y="562" font-size="25" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">hold disputed charges.</text>
+<path d="M261 617V645H1129V617M695 617V645M370 645V669M1030 645V669" stroke="#44647A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(370 681) rotate(0)"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(1030 681) rotate(0)"/>
+<rect x="48" y="684" width="626" height="189" rx="18" fill="#FFFFFF" stroke="#D1DBE3" stroke-width="2"/>
+<text x="74" y="720" font-size="20" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="1.6">04   INDEPENDENT REVIEW</text>
+<text x="74" y="762" font-size="31" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">DeepSeek V4.1 Flash 1214</text>
+<text x="74" y="801" font-size="24" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="0">Boundless BC  ·  Abliterated  ·  High</text>
+<text x="74" y="839" font-size="25" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Review each diff for missed business rules.</text>
+<rect x="716" y="684" width="626" height="189" rx="18" fill="#FFFFFF" stroke="#D1DBE3" stroke-width="2"/>
+<text x="742" y="720" font-size="20" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="1.6">05   VERIFY</text>
+<text x="742" y="762" font-size="30" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">pytest &amp; Playwright in Chrome</text>
+<text x="742" y="801" font-size="25" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Check totals and replay all four tabs.</text>
+<text x="742" y="839" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Confirm that a delay updates the client ETA.</text>
+<path d="M1344 778H1395V498H1357" stroke="#A44107" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#A44107" transform="translate(1344 498) rotate(90)"/>
+<g transform="translate(1381 638) rotate(-90)">
+<text x="0" y="0" font-size="18" font-weight="700" fill="#A44107" text-anchor="middle" letter-spacing="1.2">FIX &amp; RETEST</text>
+</g>
+<path d="M370 874V903H1030V874M700 903V925" stroke="#44647A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(700 937) rotate(0)"/>
+<rect x="48" y="940" width="1294" height="161" rx="18" fill="#10233D" stroke="#10233D" stroke-width="2"/>
+<text x="74" y="980" font-size="20" font-weight="700" fill="#FFAA55" text-anchor="start" letter-spacing="1.6">06   MERGE &amp; DEPLOY</text>
+<text x="74" y="1026" font-size="31" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">Vercel + Neon PostgreSQL</text>
+<text x="74" y="1066" font-size="24" font-weight="400" fill="#E8F0F6" text-anchor="start" letter-spacing="0">Stage, check database health, then promote.</text>
+<path d="M652 1020H719" stroke="#FF861A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#FF861A" transform="translate(731 1020) rotate(-90)"/>
+<text x="767" y="980" font-size="20" font-weight="700" fill="#80DECA" text-anchor="start" letter-spacing="1.6">LIVE CHECK   /   MAISON MOREL</text>
+<text x="767" y="1026" font-size="32" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">€428.66 incl. VAT</text>
+<text x="767" y="1066" font-size="24" font-weight="400" fill="#E8F0F6" text-anchor="start" letter-spacing="0">Match the signed visit to the customer PDF.</text>
+</svg>
