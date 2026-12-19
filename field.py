@@ -508,8 +508,15 @@ def _price_job(
     def add_calc(label: str, amount: int | None, source: str) -> None:
         calc.append({"label": label, "amount": amount, "source": source})
 
-    if outcome == "client_absent":
-        if contract:
+    prequote = job.get("type") == "visite_devis"
+    if outcome == "client_absent" or prequote:
+        if prequote:
+            add_calc(
+                "Visite préalable au devis",
+                0,
+                "Grille tarifaire 2026 — visite gratuite",
+            )
+        elif contract:
             add_calc(
                 f"Absence client — contrat {contract['contrat_id']} {formule}",
                 0,
@@ -530,16 +537,17 @@ def _price_job(
                 f"Grille tarifaire 2026 — {zone}, client absent hors contrat",
             )
         pricing_reasons = list(reasons)
-        if contract:
-            pricing_reasons.append("Client absent sous contrat : aucun montant dû")
-        elif lines:
-            pricing_reasons.append(
-                "Client absent hors contrat : déplacement à confirmer"
-            )
-        else:
-            pricing_reasons.append(
-                "Client absent hors contrat sur retour : aucun montant"
-            )
+        if not prequote:
+            if contract:
+                pricing_reasons.append("Client absent sous contrat : aucun montant dû")
+            elif lines:
+                pricing_reasons.append(
+                    "Client absent hors contrat : déplacement à confirmer"
+                )
+            else:
+                pricing_reasons.append(
+                    "Client absent hors contrat sur retour : aucun montant"
+                )
         return {
             "lines": lines,
             "total": sum(lines.values()),
@@ -562,9 +570,10 @@ def _price_job(
     approved = _approved_scope(s, job_id, job)
     received_ref = _trim(job.get("piece_attendue")).upper()
     received_used = bool(is_return and received_ref and parts.get(received_ref, 0) > 0)
-    signed_quote = job.get("type") == "devis" and price.get("kind") == "devis"
-    inspection = job.get("type") == "controle_etancheite"
-    included = bool(contract and (inspection or job.get("type") == "preventive"))
+    service_type = "depannage" if outcome == "remplacement" else job.get("type")
+    signed_quote = service_type == "devis" and price.get("kind") == "devis"
+    inspection = service_type == "controle_etancheite"
+    included = bool(contract and (inspection or service_type == "preventive"))
     for ref, qty in sorted(parts.items()):
         if qty <= 0:
             continue
@@ -747,7 +756,10 @@ def _draft_reasons(
     q = _current_quote(s, job_id, job)
     current_q = _quote_current_version(q) if q else {}
     status = current_q.get("status", "")
-    if outcome in {"repare", "piece_manquante"} and pricing["needs_scope_quote"]:
+    if (
+        outcome in {"repare", "piece_manquante", "remplacement"}
+        and pricing["needs_scope_quote"]
+    ):
         if status == "declined":
             reasons.append("Devis refusé par le client")
         elif pricing["received_part_used"]:
@@ -769,19 +781,7 @@ def _draft_reasons(
             accepted = _accepted_total(job)
             if accepted is not None:
                 reasons.append(f"Montant différent du prix accepté ({_eur(accepted)})")
-    if outcome == "remplacement":
-        replacement_approved = bool(
-            q
-            and q.get("kind") == "remplacement"
-            and current_q.get("status") == "approved"
-            and current_q.get("total") == pricing["total"]
-        )
-        if not replacement_approved:
-            reasons.append("Devis de remplacement à valider")
-    if (
-        outcome in {"repare", "piece_manquante", "client_absent"}
-        and pricing["total"] > 0
-    ):
+    if pricing["total"] > 0:
         reasons.extend(
             _evidence_reasons(job_id, job, pricing["total"], _service_day(s, job))
         )
@@ -919,7 +919,11 @@ def _find_quote(
     if not qid:
         qid = _trim(job.get("quote_id")).split(":", 1)[0] or f"DEV-{job_id}"
     q = s["quotes"].get(qid)
-    if not isinstance(q, dict) or q.get("job_id") != job_id:
+    if (
+        not isinstance(q, dict)
+        or q.get("job_id") != job_id
+        or q.get("kind") == "remplacement"
+    ):
         return None
     if version and version != f"v{q['current_version']}":
         raise ValueError("Version antérieure du devis.")
@@ -1134,6 +1138,7 @@ def _signed_snapshot(report: dict[str, Any]) -> dict[str, Any]:
             "disputed",
             "summary",
             "draft_id",
+            "replacement_quote_id",
         )
     }
 
@@ -1209,6 +1214,43 @@ def _refresh_draft(
     return _upsert_draft(s, job_id, job, report, pricing, reasons)
 
 
+def _start_replacement_quote(s: dict, job: dict, diagnosis: str) -> str:
+    """The equipment price is unknown until sales prices the proposed replacement."""
+    if not diagnosis:
+        raise ValueError("Précisez le diagnostic du remplacement.")
+    job_id = job["planif_id"]
+    qid = f"REM-{job_id}"
+    existing = s["quotes"].get(qid)
+    if existing:
+        if (
+            existing["status"] == "draft"
+            and existing["total"] is None
+            and not existing["lines"]
+        ):
+            existing["diagnosis"] = diagnosis
+        elif existing["diagnosis"] != diagnosis:
+            s["alerts"][f"field:{job_id}:remplacement"] = (
+                f"{job_id} · Diagnostic modifié. Vérifier le devis {qid} avant de poursuivre."
+            )
+        return qid
+    s["quotes"][qid] = {
+        "id": qid,
+        "job_id": job_id,
+        "client": job["client_ref"],
+        "branch": _branch_name(job["agence"]),
+        "equipment": job["equipement_id"],
+        "kind": "remplacement",
+        "diagnosis": diagnosis,
+        "status": "draft",
+        "lines": {},
+        "total": None,
+    }
+    s["alerts"][f"field:{job_id}:remplacement"] = (
+        f"{job_id} · Devis de remplacement {qid} à chiffrer avec le diagnostic."
+    )
+    return qid
+
+
 def _ensure_report_quote(
     s: dict[str, Any],
     job_id: str,
@@ -1218,27 +1260,10 @@ def _ensure_report_quote(
 ) -> dict[str, Any] | None:
     outcome = _trim(report.get("outcome"))
     diagnosis = _quote_diagnosis(job, report)
-    if outcome == "remplacement":
-        existing = s["quotes"].get(f"DEV-{job_id}")
-        if isinstance(existing, dict):
-            current = _quote_current_version(existing)
-            if (
-                existing.get("kind") == "remplacement"
-                and current.get("status") == "approved"
-                and current.get("total") == pricing["total"]
-                and current.get("lines") == pricing["lines"]
-            ):
-                return existing
-        return _ensure_quote(
-            s,
-            job_id,
-            job,
-            "remplacement",
-            pricing["lines"],
-            pricing["total"],
-            diagnosis,
-        )
-    if outcome in {"repare", "piece_manquante"} and pricing["needs_scope_quote"]:
+    if (
+        outcome in {"repare", "piece_manquante", "remplacement"}
+        and pricing["needs_scope_quote"]
+    ):
         kind = "piece_recue" if pricing["received_part_used"] else "hors_contrat"
         return _ensure_quote(
             s, job_id, job, kind, pricing["lines"], pricing["total"], diagnosis
@@ -1516,7 +1541,7 @@ def _finalize_report(
         pricing = _price_job(
             s, job_id, job, outcome, report["elapsed_min"], report["parts"]
         )
-    if outcome in {"a_revoir", "remplacement"} or not pricing["total"]:
+    if outcome == "a_revoir" or not pricing["total"]:
         report["service_only"] = True
         s["drafts"].pop(f"BRO-{job_id}", None)
     else:
@@ -1564,10 +1589,8 @@ def _finalize_report(
             f"{job_id} · Reprise par un senior à confirmer.",
         )
     elif outcome == "remplacement":
-        _add_alert(
-            s,
-            f"field:{job_id}:remplacement",
-            f"{job_id} · Devis de remplacement {report['quote_id']} à valider avec le diagnostic.",
+        report["replacement_quote_id"] = _start_replacement_quote(
+            s, job, report["diagnosis"]
         )
     _record_signed_version(report)
     job.pop("reservation", None)
@@ -1926,7 +1949,7 @@ def context(s: dict, args: dict) -> dict:
     reserved = _availability(s, job, reserved_ref) if reserved_ref else None
     quote = _current_quote(s, job_id, job)
     quote_public = _public_quote(quote)
-    q_needed = bool(pricing["needs_scope_quote"] or outcome == "remplacement")
+    q_needed = bool(pricing["needs_scope_quote"])
     q_current = _quote_current_version(quote) if quote else {}
     quote_pending = bool(quote and q_current.get("status") == "pending")
     if (
@@ -1937,9 +1960,7 @@ def context(s: dict, args: dict) -> dict:
         q_needed = False
     if not quote and q_needed and phase in {"arrived", "signed"}:
         quote_preview = {
-            "kind": "remplacement"
-            if outcome == "remplacement"
-            else ("piece_recue" if pricing["received_part_used"] else "hors_contrat"),
+            "kind": "piece_recue" if pricing["received_part_used"] else "hors_contrat",
             "kind_label": "",
             "lines": pricing["lines"],
             "total": pricing["total"],
@@ -2251,6 +2272,7 @@ def handle(s: dict, f: dict) -> None:
         s["supply_tasks"].pop(f"SUP-{job_id}", None)
         s["field_followups"].pop(job_id, None)
         s["jobs"].pop(f"RET-{job_id}", None)
+        s["quotes"].pop(f"REM-{job_id}", None)
         for key in ("slots", "piece", "revoir", "remplacement"):
             s["alerts"].pop(f"field:{job_id}:{key}", None)
         for key in ("reschedule", "outcome", "sign", "signed"):
@@ -2375,11 +2397,10 @@ def handle(s: dict, f: dict) -> None:
         existing = s["reports"].get(job_id)
         existing = existing if isinstance(existing, dict) else None
         base = _report_for_pricing(job_id, job, f, existing)
-        outcome = (
-            "remplacement"
-            if action == "prepare_replacement_quote"
-            else _trim(base.get("outcome")) or "repare"
-        )
+        if action == "prepare_replacement_quote":
+            _start_replacement_quote(s, job, _trim(base.get("diagnosis")))
+            return
+        outcome = _trim(base.get("outcome")) or "repare"
         pricing = _price_job(
             s,
             job_id,
@@ -2388,13 +2409,8 @@ def handle(s: dict, f: dict) -> None:
             _int(base.get("elapsed_min"), 60),
             dict(base.get("parts", {})),
         )
-        if outcome == "remplacement" or action == "prepare_replacement_quote":
-            kind = "remplacement"
-        elif pricing["received_part_used"]:
-            kind = "piece_recue"
-        else:
-            kind = "hors_contrat"
-        if kind != "remplacement" and pricing["total"] <= 0:
+        kind = "piece_recue" if pricing["received_part_used"] else "hors_contrat"
+        if pricing["total"] <= 0:
             raise ValueError("Aucun montant à faire valider.")
         if isinstance(existing, dict) and _trim(existing.get("status")) == "signed":
             report_for_quote: dict[str, Any] = existing
@@ -2471,6 +2487,8 @@ def handle(s: dict, f: dict) -> None:
             return
         if existing.get("status") != "offline" and not existing.get("offline_pending"):
             raise ValueError("Aucun brouillon hors ligne à synchroniser.")
+        if existing.get("incomplete_reading"):
+            raise ValueError("Complétez le relevé de fluide avant de signer.")
         offline_form = existing.get("offline_form", {})
         merged: dict[str, str] = {
             "action": "sync_offline",

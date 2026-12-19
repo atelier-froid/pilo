@@ -1,0 +1,71 @@
+<div class="toolbar"><h1>Demandes à vérifier</h1><a href="/booking">Prendre rendez-vous</a></div>
+{% if selected %}
+<div class="board">
+  <aside class="list">
+    {% for row in requests %}
+    <a class="stop {{'active' if row.reference==selected.reference}}" href="?ref={{row.reference}}">
+      <strong>{{row.name}}</strong><span class="badge">{{row.status}}</span>
+      <small>{{row.reference}} · {{row.site_address}}</small>
+    </a>
+    {% endfor %}
+  </aside>
+  <section class="detail">
+    <div class="card stack">
+      <h2>{{selected.name}}</h2>
+      <small>{{selected.reference}} · Reçue le {{selected.requested_at.strftime('%d/%m à %H h %M')}}</small>
+      <p>{{selected.contact}} · {{selected.site_address}}</p>
+      <strong>{{selected.machine_type}} · {{selected.machine_brand}}</strong>
+      <p>{{selected.description}}</p>
+      {% if selected.photo %}<small>Photo fournie · {{selected.photo}}</small>{% endif %}
+    </div>
+    {% if selected.link and selected.link.scope=='slots' %}
+    <div class="card stack">
+      <h2>{{selected.status}}</h2>
+      <p>{{selected.client}} · {{selected.booking.machine}} · {{selected.contact}}</p>
+      {% if s.now < selected.link.expires %}
+      <a class="primary" href="/demande/{{selected.link.token}}">Ouvrir le lien privé simulé</a>
+      <small>Valable jusqu’au {{selected.link.expires.strftime('%d/%m à %H h %M')}}</small>
+      {% else %}<p class="notice warn">Lien expiré</p>{% endif %}
+      {% if selected.booking.price_code_sent_at and selected.booking.price_code %}
+      <p class="notice">Boîte de réception simulée · {{s.outbox.get(selected.booking.price_outbox_key)}}</p>
+      {% endif %}
+      <form class="row" method="post">{{guard()}}
+        <input type="hidden" name="job" value="{{selected.reference}}">
+        {% if not selected.tracking %}<button name="action" value="reissue_request">Remplacer le lien</button>{% endif %}
+        <button name="action" value="revoke_request">Révoquer l’accès</button>
+      </form>
+    </div>
+    {% elif not selected.booking or not selected.booking.booked_planif_id %}
+    <section class="card stack">
+      <h2>Rattacher la demande</h2>
+      <form class="row">
+        <input type="hidden" name="ref" value="{{selected.reference}}">
+        <label>Site, adresse ou référence<input name="q" value="{{request.args.get('q','')}}" required></label>
+        <button>Rechercher</button>
+      </form>
+      {% for candidate in sites %}
+      <a href="?ref={{selected.reference}}&amp;client={{candidate.id}}">{{candidate.id}} · {{candidate.name}} · {{candidate.address}} · {{candidate.city}}</a>
+      {% else %}{% if request.args.q %}<p>Aucun site trouvé. Vérifiez la référence avec le contact.</p>{% endif %}{% endfor %}
+      {% if site %}
+      <strong>{{site.id}} · {{site.name}}</strong>
+      <p>{{site.address}} · {{site.postal}} {{site.city}}</p>
+      <form method="post" class="stack">{{guard()}}
+        <input type="hidden" name="job" value="{{selected.reference}}">
+        <input type="hidden" name="client" value="{{site.id}}">
+        <label>Machine confirmée
+          <select name="machine" required>
+            <option value="">Choisir la machine</option>
+            {% for item in machines %}<option value="{{item.equipement_id}}">{{item.equipement_id}} · {{item.type}} · {{item.marque}} · {{item.localisation}}</option>{% endfor %}
+            <option value="autre">Autre machine · couverture à vérifier</option>
+          </select>
+        </label>
+        <label class="row"><input type="checkbox" name="site_confirmed" value="yes" required>Le site et la machine correspondent à la demande.</label>
+        <label class="row"><input type="checkbox" name="authorized" value="yes" required>Ce contact est habilité à réserver et à accepter le tarif pour cette visite.</label>
+        <button class="primary" name="action" value="confirm_request">Confirmer et envoyer le lien privé</button>
+      </form>
+      {% endif %}
+    </section>
+    {% endif %}
+  </section>
+</div>
+{% else %}<p class="card">Aucune demande à vérifier pour le moment.</p>{% endif %}

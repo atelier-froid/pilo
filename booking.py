@@ -1025,6 +1025,15 @@ def _booking_view(s: State, b: dict[str, Any], editing: bool = False) -> dict[st
         view["step"] = "code" if code_sent else "contact"
         return view
 
+    if view["unknown_ref"]:
+        record = s.get("booking_requests", {}).get(view["unknown_ref"], {})
+        link = record.get("link")
+        if link and link["contact"] == b.get("contact_norm") and now < link["expires"]:
+            view["request_token"] = link["token"]
+            view["slots_ready"] = link["scope"] == "slots"
+        view["step"] = "unknown_sent"
+        return view
+
     raw_sites = _authorized(s, b)
     site_cards = [
         _site_view(_clients()[client_id])
@@ -1651,6 +1660,17 @@ def _handle_book(s: State, b: dict[str, Any], f: dict[str, str]) -> None:
         )
 
 
+def request_link(record: State, now: datetime, scope: str) -> State:
+    """Always replace the previous token when the request's scope changes."""
+    return {
+        "reference": record["reference"],
+        "token": secrets.token_urlsafe(),
+        "contact": record["contact_norm"],
+        "scope": scope,
+        "expires": now + timedelta(days=7),
+    }
+
+
 def _handle_submit_unknown(s: State, b: dict[str, Any], f: dict[str, str]) -> None:
     if not b.get("verified"):
         raise ValueError(
@@ -1658,6 +1678,8 @@ def _handle_submit_unknown(s: State, b: dict[str, Any], f: dict[str, str]) -> No
         )
     if _authorized(s, b):
         raise ValueError("Un site est déjà rattaché à ce contact.")
+    if b.get("unknown_ref"):
+        return
     name = str(f.get("name") or f.get("nom") or "").strip()
     address = str(
         f.get("site_address")
@@ -1675,11 +1697,13 @@ def _handle_submit_unknown(s: State, b: dict[str, Any], f: dict[str, str]) -> No
         )
     now = _as_now(s)
     ref = _next_request_ref(s)
-    record = {
+    record: State = {
         "reference": ref,
         "type": "inconnue",
         "name": name,
         "contact": str(b.get("contact", "")),
+        "contact_norm": b["contact_norm"],
+        "requested_at": now,
         "site_address": address,
         "machine_type": machine_type,
         "machine_brand": machine_brand,
@@ -1688,6 +1712,7 @@ def _handle_submit_unknown(s: State, b: dict[str, Any], f: dict[str, str]) -> No
         "status": "Demande reçue",
         "created": now.isoformat(timespec="minutes"),
     }
+    record["link"] = request_link(record, now, "status")
     s.setdefault("booking_requests", {})[ref] = record
     b["unknown_ref"] = ref
     b["step"] = "unknown_sent"
