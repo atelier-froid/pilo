@@ -155,6 +155,22 @@ def test_lyon_price_requires_acceptance_before_booking() -> None:
     assert reserve(state, view)["price"] == price
 
 
+@pytest.mark.parametrize(("day", "expected"), [("04", 15500), ("05", 19800)])
+def test_mixed_tariffs_follow_the_selected_slot(day: str, expected: int) -> None:
+    state = visit("411LY1704")
+    state["now"] = datetime(2026, 12, 4, 12)
+    view = describe(state, machine="EQ-272478", symptom=LEAK)
+    assert (
+        view["price"]["total"] == 15500 and view["price"]["on_call"]["total"] == 19800
+    )
+    approve_price(state)
+    option = next(item for item in view["slots"] if item["date"].endswith(day))
+    booking.handle(
+        state, {"action": "book", "date": option["date"], "slot": option["slot"]}
+    )
+    assert state["jobs"][state["booked"]]["price"]["total"] == expected
+
+
 def test_saturday_surcharge_only_applies_to_labor() -> None:
     state = visit("411LY1704")
     state["now"] = datetime(2026, 12, 5, 7, 30)

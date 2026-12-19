@@ -753,7 +753,7 @@ def _price_for(
     if slot_start is not None:
         surcharge = not _is_business_hours(slot_start)
     elif offered_slots:
-        surcharge = any(
+        surcharge = all(
             not _is_business_hours(
                 _slot_bounds(parse_day(slot["date"]), slot["slot"])[0]
             )
@@ -769,7 +769,7 @@ def _price_for(
             "travel": tariff["travel"],
             "labor_hourly": tariff["labor"],
             "leak": tariff["leak"],
-            "surcharge": surcharge,
+            "surcharge": False,
             "total": tariff["leak"],
         }
     return {
@@ -1187,6 +1187,24 @@ def _booking_view(s: State, b: dict[str, Any], editing: bool = False) -> dict[st
         offered_slots=offered_slots if not show_question else None,
         now=now,
     )
+    if (
+        price.get("kind") == "hors_contrat"
+        and reason == "depannage"
+        and not price["surcharge"]
+    ):
+        for option in offered_slots:
+            if option["surcharge"]:
+                price["on_call"] = _price_for(
+                    client,
+                    reason,
+                    selected_machine,
+                    quote,
+                    day,
+                    slot_start=_slot_bounds(parse_day(option["date"]), option["slot"])[
+                        0
+                    ],
+                )
+                break
     view["price"] = price
     view["price_lines"] = _price_lines(price)
     view["price_required"] = price.get("kind") == "hors_contrat"
@@ -1564,10 +1582,12 @@ def _handle_book(s: State, b: dict[str, Any], f: dict[str, str]) -> None:
     )
     if price.get("kind") == "hors_contrat":
         key = _tariff_key(site["id"], b)
+        accepted = dict(b.get("accepted_price") or {})
+        on_call = accepted.pop("on_call", None)
         if not (
             b.get("price_accepted")
             and b.get("tariff_key") == key
-            and b.get("accepted_price") == price
+            and price in (accepted, on_call)
         ):
             raise ValueError(
                 "Veuillez accepter le tarif hors contrat avant de réserver."

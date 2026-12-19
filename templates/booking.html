@@ -157,7 +157,9 @@
         <div class="grid" id="other">
           <div class="stack">
             <label for="machine_type">Type (Autre machine)</label>
-            <input id="machine_type" name="machine_type" value="{{ selected.machine_type }}">
+            <input id="machine_type" list="families" name="machine_type" value="{{ selected.machine_type }}">
+            <datalist id="families">{% for name in ['Chambre froide positive','Chambre froide négative','Machine à glaçons','Armoire réfrigérée','Vitrine réfrigérée','Four mixte','Lave-vaisselle à capot'] %}<option value="{{name}}">{% endfor %}</datalist>
+            <small>Si le type est inconnu, le planning vérifiera les compétences nécessaires.</small>
           </div>
           <div class="stack">
             <label for="machine_brand">Marque (Autre machine)</label>
@@ -265,7 +267,8 @@
             </div>
           </div>
           <p class="muted">1 h minimum, par demi-heure commencée. Pièces au prix catalogue en sus.</p>
-          <p class="muted">Majoration +50 % sur la main-d'œuvre hors horaires ouvrés (week-end).</p>
+          {% if price.on_call %}<p class="notice warn">Samedi · main-d’œuvre majorée de 50 % à {{price.on_call.labor_effective_hourly|money}}/h HT. Minimum {{price.on_call.total|money}} HT. Votre accord couvre les deux tarifs selon le créneau choisi.</p>
+          {% elif price.surcharge %}<p class="muted">Main-d’œuvre · +50 % déjà inclus.</p>{% endif %}
         {% endif %}
         {% if price_accepted %}
           <span class="badge ok">Tarif accepté</span>
