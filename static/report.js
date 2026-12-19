@@ -1,18 +1,40 @@
 const report = document.querySelector('#report')
 if (report) {
+  const eligible = new Set(Array.from(report.querySelectorAll('#parts [data-warranty]'), option => option.value))
+
+  function installedUnderWarranty() {
+    const reserved = report.querySelector('input[name^="qty_"]')
+    if (reserved?.valueAsNumber > 0 && eligible.has(reserved.name.slice(4))) return true
+    return Array.from(report.querySelectorAll('input[name^="extra_ref_"]')).some(input => {
+      const qty = report.elements[input.name.replace('extra_ref_', 'extra_qty_')]
+      return (!qty.value || qty.valueAsNumber > 0) && eligible.has(input.value.trim().toUpperCase())
+    })
+  }
+
   function showOutcome() {
     const outcome = report.elements.outcome.value
     const subreason = outcome === 'contre_visite' ? report.elements.subreason.value : null
     report.querySelectorAll('[data-for]').forEach(label => {
-      const visible = label.dataset.for.split(' ').includes(outcome) || label.dataset.for === subreason
+      const relevant = label.dataset.for.split(' ').includes(outcome) || label.dataset.for === subreason
+      const visible = relevant && (label.id !== 'warranty' || installedUnderWarranty())
       label.style.display = visible ? '' : 'none'
       label.querySelectorAll('input, select, textarea').forEach(input => {input.disabled = !visible})
     })
+    const correction = report.querySelector('#correction')
+    if (correction) {
+      const elapsed = report.elements.elapsed_min
+      const changed = !elapsed.disabled && elapsed.value !== elapsed.defaultValue
+      correction.style.display = changed ? '' : 'none'
+      report.elements.confirm_elapsed.disabled = !changed
+      report.elements.confirm_elapsed.required = changed
+    }
     report.querySelector('[value="sign_technician"]').textContent =
       outcome === 'client_absent' ? 'Signer la tentative de visite' : 'Signer et faire signer'
   }
   showOutcome()
-  report.querySelectorAll('[name="outcome"], [name="subreason"]').forEach(input => input.addEventListener('change', showOutcome))
+  report.addEventListener('input', event => {
+    if (event.target.matches('[name="elapsed_min"], [name="outcome"], [name="subreason"], [name^="qty_"], [name^="extra_"]')) showOutcome()
+  })
 }
 
 const view = document.querySelector('#field-report')
@@ -29,7 +51,7 @@ function showDraft(values, text) {
   list.replaceChildren()
   const labels = {
     outcome: 'Résultat', subreason: 'Motif', elapsed_min: 'Minutes', note: 'Travail',
-    reason: 'Précisions', diagnosis: 'Diagnostic', missing_ref: 'Pièce à commander',
+    reason: 'Précisions', diagnosis: 'Diagnostic', missing_ref: 'Pièce à commander', missing_qty: 'Quantité',
     tech_signature: 'Technicien', photo: 'Photo', nameplate: 'Plaque', retained: 'Pièce conservée'
   }
   for (const [name, value] of Object.entries(values)) {

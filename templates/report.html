@@ -7,9 +7,9 @@
 <button type="button" id="discard-draft">Écarter cette copie locale</button></details>
 </div>
 <h1>{{client_name}}</h1>
-<small>{{job_id}} · {{arrived_label}} · {{job.equipement_id}}</small>
+<small>{{job_id}} · {{arrived_label}}</small>
 <strong>{{equipment_label}}</strong>
-<p>{{contract_label}}</p>
+<small>{{contract_label}}</small>
 {% if job.labor_start %}
 <div class="row"><strong>Début · {{job.labor_start.strftime('%H:%M')}}</strong>
 {% if job.labor_end %}<strong>Fin · {{job.labor_end.strftime('%H:%M')}}</strong>{% else %}<span class="badge">En cours</span>{% endif %}</div>
@@ -17,10 +17,12 @@
 {% if (not report or report.status=='draft') and not job.labor_end %}
 <form method="post" class="stack">{{fields()}}
 {% if job.labor_start %}
-<small>Avancez l’horloge de simulation pour enregistrer le temps écoulé.</small>
+{% if s.now > job.labor_start %}
+<h2>{{((s.now-job.labor_start).total_seconds() // 60)|int}} min sur place</h2>
 <button name="action" value="end_labor" class="primary">Fin d’intervention</button>
+{% else %}<p class="notice">Avancez l’horloge dans Simulation pour enregistrer le temps sur place.</p>{% endif %}
 {% else %}
-<button name="action" value="start_labor" class="primary">Début d’intervention</button>
+<button name="action" value="start_labor" class="{{'primary' if not quote_pending and not quote_preview}}">Début d’intervention</button>
 {% endif %}
 </form>
 {% if not job.labor_start %}
@@ -33,9 +35,14 @@
 </form></details>
 {% endif %}
 {% endif %}
-{% if quote or quote_preview %}
+{% if quote and quote.status=='approved' %}
+<details><summary>Devis accepté · {{quote.total|money}} HT</summary>
+<small>{{quote.id}} · v{{quote.version}}</small>
+{% for line in quote.line_rows %}<div class="toolbar"><span>{{line.label}}</span><strong>{{line.amount|money}}</strong></div>{% endfor %}
+</details>
+{% elif quote or (quote_preview and not report) %}
 <section class="stack">
-<h2>{{'Votre accord' if quote_pending else 'Devis accepté' if quote and quote.status=='approved' else 'Votre devis'}}</h2>
+<h2>{{'Votre accord' if quote_pending else 'Votre devis'}}</h2>
 {% set offer=quote or quote_preview %}
 {% for line in offer.line_rows %}<div class="toolbar"><span>{{line.label}}</span><strong>{{line.amount|money}}</strong></div>{% endfor %}
 <hr><div class="toolbar"><strong>Total HT</strong><h2>{{offer.total|money}}</h2></div>
@@ -48,11 +55,10 @@
 <button name="action" value="decline_quote">Refuser</button>
 <button name="action" value="revise_quote" formnovalidate>Demander une modification</button>
 </form>
-{% elif quote and quote.status=='approved' %}<div class="notice ok">Prix accepté · v{{quote.version}}</div>
 {% else %}<form method="post">{{fields()}}<button name="action" value="{{'revise_quote' if quote else 'prepare_quote'}}" class="primary">Préparer le devis</button></form>{% endif %}
 </section>
 {% endif %}
-{% if report %}
+{% if report and report.status!='draft' %}
 <hr>
 <h2>{{report.outcome_label}}</h2>
 <strong>{% if report.elapsed_min %}{{report.elapsed_min}} min sur place · {% endif %}{{report.status_label}}</strong>
@@ -78,10 +84,15 @@
 <p>Je confirme le passage du technicien et les travaux ci-dessus.</p>
 <label>Signature du client · nom complet<input required name="customer_signature" autocomplete="off"></label>
 <button class="primary" name="action" value="sign_customer">Signer le bon</button>
-<button name="action" value="submit_report" formnovalidate onclick="this.form.elements.disputed.value='1'">Signaler un désaccord</button>
-<input type="hidden" name="disputed" value="">
 </form>
+{% if default_disputed %}
+<p class="notice warn">Désaccord enregistré. Le bureau vérifiera le bon avant facturation.</p>
+{% else %}
+<form method="post">{{fields()}}<input type="hidden" name="disputed" value="1">
+<button name="action" value="submit_report">Signaler un désaccord</button></form>
+{% endif %}
 {% elif not is_signed and job.labor_end %}
+{% if default_disputed %}<p class="notice warn">Désaccord signalé. Vérifiez le compte rendu avant de le faire signer à nouveau.</p>{% endif %}
 <h2>Compte rendu</h2>
 <form method="post" class="stack" id="report">{{fields()}}
 <fieldset class="results"><legend>Résultat</legend>
@@ -94,16 +105,18 @@
 {% for choice in subreasons %}<option value="{{choice.value}}" {{'selected' if choice.value==default_subreason}}>{{choice.label}}</option>{% endfor %}
 </select></label>
 <label data-for="repare contre_visite">Temps sur place en minutes · chronomètre {{measured_min}} min<input type="number" min="1" name="elapsed_min" value="{{default_elapsed}}" required></label>
-<label data-for="repare contre_visite"><input type="checkbox" name="confirm_elapsed" value="1">Je confirme la correction si la durée diffère du chronomètre.</label>
+<label id="correction"><input type="checkbox" name="confirm_elapsed" value="1">Je confirme la durée corrigée.</label>
 {% if reserved_ref %}<label data-for="repare">Quantité installée · {{reserved_ref}}<input name="qty_{{reserved_ref}}" type="number" min="0" value="{{reserved_qty}}"></label>{% endif %}
-<datalist id="parts">{% for part in catalog_parts %}<option value="{{part.ref}}">{{part.label}}</option>{% endfor %}</datalist>
+<datalist id="parts">{% for part in catalog_parts %}<option value="{{part.ref}}" {{'data-warranty' if part.warranty}}>{{part.label}}</option>{% endfor %}</datalist>
 <details data-for="repare" {{'open' if extra_rows|length > 2}}><summary>Autres pièces et justificatifs</summary>
 {% for part in extra_rows %}<div class="row">
 <label>Référence<input name="extra_ref_{{loop.index}}" value="{{part.ref}}" list="parts"></label><label>Quantité<input name="extra_qty_{{loop.index}}" value="{{part.qty}}" type="number" min="0"></label></div>{% endfor %}
 <button type="submit" name="action" value="prepare_quote" formnovalidate>Recalculer le devis</button>
 <label>Photo · lien facultatif<input name="photo" value="{{default_photo}}"></label></details>
 <label>Travail réalisé<textarea name="note">{{default_note}}</textarea></label>
-<label data-for="piece_manquante">Pièce à commander<input name="missing_ref" value="{{default_missing_ref}}" list="parts"></label>
+<div class="row" data-for="piece_manquante">
+<label>Pièce à commander<input name="missing_ref" value="{{default_missing_ref}}" list="parts" placeholder="À identifier"></label>
+<label>Quantité<input name="missing_qty" type="number" min="1" value="{{report.missing_qty if report else 1}}" required></label></div>
 <label data-for="a_revoir">Motif de la reprise<input name="reason" value="{{default_reason}}" required></label>
 <label data-for="remplacement">Diagnostic<input name="diagnosis" value="{{default_diagnosis}}" required></label>
 <input type="hidden" name="evidence_form" value="1">
@@ -146,7 +159,7 @@
 </form>{% endfor %}
 {% else %}<p class="notice">Aucun créneau disponible. Le planning doit vous rappeler.</p>{% endif %}
 {% endif %}
-{% if draft %}
+{% if is_signed and draft %}
 <hr><h2>{{draft.status_label}}</h2>
 {% for line in draft.line_rows %}<div class="toolbar"><span>{{line.label}}</span><strong>{{line.amount|money}}</strong></div>{% endfor %}
 <div class="toolbar"><strong>Total HT</strong><h2>{{draft.total|money}}</h2></div>
