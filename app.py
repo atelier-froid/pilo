@@ -1,7 +1,10 @@
-"""Single-process, isolated Pilo replay."""
+"""Isolated Pilo replay with optional durable storage."""
 
 import importlib
+import os
 from collections import OrderedDict
+from collections.abc import Iterator
+from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime
 from decimal import Decimal
@@ -43,11 +46,20 @@ import warranty
 from evidence import read_csv
 from messages import Alert, money
 
+database = None
+if dsn := os.environ.get("DATABASE_URL"):
+    from replay_db import ReplayDB
+
+    database = ReplayDB(dsn)
+elif os.environ.get("VERCEL_ENV") == "production":
+    raise RuntimeError("DATABASE_URL required in production")
+
 app = Flask(__name__)
 app.context_processor(i18n.context)
 app.jinja_env.globals["map_view"] = roads.map_view
 app.config.update(
-    SECRET_KEY=token_urlsafe(32),
+    SECRET_KEY=database.secret if database else token_urlsafe(32),
+    SESSION_COOKIE_SECURE=bool(os.environ.get("VERCEL")),
     SESSION_COOKIE_SAMESITE="Lax",
     MAX_CONTENT_LENGTH=2_000_000,
 )
@@ -124,15 +136,35 @@ def fresh() -> dict:
     }
 
 
-def guest() -> dict:
+@contextmanager
+def replays(token: str | None = None) -> Iterator[OrderedDict[str, dict]]:
+    if database:
+        with database.open(session.get("guest", ""), token) as states:
+            yield states
+    else:
+        with lock:
+            yield guests
+
+
+def guest(states: OrderedDict[str, dict]) -> dict:
     key = str(session.get("guest", ""))
-    if key not in guests:
+    if key not in states:
+        # Never recreate a stale session key. Concurrent first visits each get
+        # a fresh random key, and an expired cookie cannot reclaim a reset replay.
         session["guest"] = key = token_urlsafe()
-        guests[key] = fresh()
-        if len(guests) > 128:
-            guests.popitem(last=False)
-    guests.move_to_end(key)
-    return guests[key]
+        states[key] = fresh()
+        if len(states) > 128:
+            states.popitem(last=False)
+    states.move_to_end(key)
+    return states[key]
+
+
+@app.get("/healthz")
+def health():
+    if database:
+        with database.connect() as db:
+            db.execute("SELECT 1 FROM pilo_settings LIMIT 1")
+    return {"ok": True, "storage": "postgresql" if database else "memory"}
 
 
 @app.after_request
@@ -331,8 +363,8 @@ def terrain(s: dict, args: dict) -> dict:
 def workspace(page: str):
     if page not in pages:
         abort(404)
-    with lock:
-        s = guest()
+    with replays() as states:
+        s = guest(states)
         if request.method == "POST":
             f = request.form.to_dict()
             if f.get("guard") != s["guard"]:
@@ -352,7 +384,7 @@ def workspace(page: str):
                     message="Le planning a changé. Rechargez la page pour continuer.",
                 ), 409
             if f.get("action") == "reset_replay":
-                guests.pop(session.pop("guest"))
+                states.pop(session.pop("guest"))
                 return redirect("/")
             trial = deepcopy(s)
             try:
@@ -373,7 +405,7 @@ def workspace(page: str):
                         f.get("reason", "")[:160] if f["action"] == "cancel" else "",
                     )
                 )
-                guests[session["guest"]] = trial
+                states[session["guest"]] = trial
             return redirect("/booking" if page == "booking" else request.full_path)
         if page == "finance" and "finance" not in s:
             finance.tick(s)
@@ -410,8 +442,8 @@ def workspace(page: str):
 @app.route("/demande/<token>", methods=["GET", "POST"])
 def requested_visit(token: str):
     """Show only the verified request, with no access to the staff workspace."""
-    with lock:
-        for workspace_state in guests.values():
+    with replays(token) as states:
+        for workspace_state in states.values():
             link = access.lookup(workspace_state, token)
             if not link:
                 continue
@@ -434,7 +466,7 @@ def requested_visit(token: str):
                 **access.request_context(workspace_state, link),
             )
         if request.method == "POST" and request.form.get("action") == "renew":
-            for workspace_state in guests.values():
+            for workspace_state in states.values():
                 if access.renew(workspace_state, token):
                     break
             # The replacement is delivered to the verified contact only.
@@ -456,8 +488,8 @@ def illustration():
 
 @app.get("/qr/<token>")
 def qr(token: str):
-    with lock:
-        if not any(x["token"] == token for x in guest()["links"].values()):
+    with replays() as states:
+        if not any(x["token"] == token for x in guest(states)["links"].values()):
             abort(404)
         image = BytesIO()
         qrcode.make(url_for("track", token=token, _external=True)).save(image)
@@ -465,8 +497,8 @@ def qr(token: str):
         return send_file(image, mimetype="image/png")
 
 
-def lookup(token: str):
-    for s in guests.values():
+def lookup(states: OrderedDict[str, dict], token: str):
+    for s in states.values():
         for link in s["links"].values():
             if link["token"] == token:
                 return s, link
@@ -475,8 +507,8 @@ def lookup(token: str):
 
 @app.route("/suivi/<token>", methods=["GET", "POST"])
 def track(token: str):
-    with lock:
-        s, link = lookup(token)
+    with replays(token) as states:
+        s, link = lookup(states, token)
         if not link or s["now"] >= link["expires"]:
             if (
                 link
@@ -541,8 +573,10 @@ def track(token: str):
 
 @app.get("/version/<token>")
 def version(token: str):
+    if database:
+        return database.version(session.get("guest", ""), token)
     with lock:
         if token == "workspace":
-            return str(guest()["version"])
-        s, link = lookup(token)
+            return str(guest(guests)["version"])
+        s, link = lookup(guests, token)
         return str(s["version"]) if link and s["now"] < link["expires"] else "expired"
