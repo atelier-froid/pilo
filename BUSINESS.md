@@ -10,11 +10,11 @@ All figures come from the [organizer export](https://github.com/abhinxx/kaoly-ha
 
 | | Today | With Pilo |
 |---|---:|---:|
-| Net income (2026 forecast, [accounts](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/comptes_simplifies_2024-2026.md)) | −€660k | **≈ −€115k** |
-| Yearly gain after the subscription | — | **€545k**, about 55% of the €1M safeguard target |
+| Net income (2026 forecast, [accounts](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/comptes_simplifies_2024-2026.md)) | −€660k | **≈ −€116k** |
+| Yearly gain after Pilo's cost | — | **€544k**, about 55% of the €1M safeguard target |
 | Cost of one visit, with returns counted once | €92.00 | **€76.84 (−16.5%)** |
 | Office time freed | — | **4,641 h a year, 2.9 FTE**, redeployed, no layoff |
-| Price | — | **€790 HT a month**, €9,480 a year, about 1/57 of the gain |
+| Price | — | **€790 HT a month** plus €500 setup, €9,980 the first year, about 1/55 of the gain |
 
 ## Where the money comes from
 
@@ -50,7 +50,7 @@ No one is laid off. Every freed hour goes to work Brévane leaves undone today.
 | Team | Hours freed | Redeployed to |
 |---|---:|---|
 | Lyon operations assistant | 1,446 | Lyon customer service and booking, and reviewing parts flagged in Lyon notes |
-| Billing assistant | 936 | Reviewing drafts for both branches and sending invoices |
+| Billing assistant | 936 | Reviewing drafts for both branches and issuing them in Sage and EBP |
 | Service reps | 856 | The Monday 08:00–10:00 peak, when 31% of calls are missed, and customer callbacks |
 | Dispatch | 598 | P1 emergencies and leak checks owed under contract |
 | Collections | 552 | Disputes, chain accounts and formal notices |
@@ -59,12 +59,54 @@ No one is laid off. Every freed hour goes to work Brévane leaves undone today.
 
 That is the workload of more than the two hires the administrator refused ([November committee](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/cr_codir_2026-11-19.md)). Hours come from staff interviews and Aircall at loaded salary-band cost (A8).
 
-## Offer
+## Pilo's business model
 
-- **Price.** €790 HT a month for both branches, every user and every role. SMS, routing, setup, training and support are included.
-- **Terms.** Monthly and cancellable. Twelve months stay under the €10,000 threshold, so the CEO signs without the administrator.
-- **Reference.** Lyon never deployed its field app because 18 licenses at €39 a month were not budgeted. Pilo covers 62 technicians, the office and customers for a few euros more.
-- **Unit economics.** About €330 gross margin a month, after €310 of SMS, €50 of hosting and €100 of support. Other SMBs pay €290 a month up to 15 technicians and €790 up to 80.
+**Offer to Brévane.**
+
+- **Price.** €790 HT a month for both branches, every user and every role, plus a one-time €500 for connecting Sage, EBP, Sellsy, Aircall and the installed base. The first year costs €9,980, under the €10,000 safeguard threshold, so the CEO signs without the administrator. It is monthly and cancellable after that.
+- **Scope.** Pilo prepares and checks invoices. Sage and EBP keep issuing and sending them, so accounting does not change.
+- **Reference.** Lyon never deployed its field app because 18 licenses at €39 a month were not budgeted. For a few euros more, Pilo covers 62 technicians, the office and customers.
+
+**Unit economics, per Pro customer, estimates.**
+
+| Per month | Amount |
+|---|---:|
+| Subscription | €790 |
+| SMS: about 2 per visit × 2,294 visits × €0.045 (booking confirmed and technician on the way, plus material changes) | −€206 |
+| Hosting, database and public IGN routing | −€50 |
+| Support, 2 h | −€100 |
+| **Gross margin** | **€434 (55%)** |
+
+Extra SMS beyond two per visit are billed at cost, so the margin does not erode with volume.
+
+**Market.** Our first vertical is French refrigeration, professional kitchen and air-conditioning contractors. There are about 2,600 companies, with 33,900 employees and €6.87bn of revenue ([SNEFCCA / Xerfi survey, 2026](https://refindustry.com/fr/news/le-chiffre-daffaires-du-froid-et-du-cvc-recule-de-15-en-france-en-2025/)). 91.5% employ fewer than 20 people.
+
+| Plan | Who | Price | Companies | Annual revenue if all subscribe |
+|---|---|---:|---:|---:|
+| Pro | 20 to 80 technicians, like Brévane | €790 a month | about 220 | €2.1M |
+| Starter | Fewer than 20 employees, excluding the 670 with none | €290 a month | about 1,710 | €6.0M |
+| **This vertical alone** | | | **about 1,930** | **≈ €8M** |
+
+The same workflow fits any trade that sends technicians to customer machines: HVAC, lifts, laundry, catering equipment. That is the path beyond the first vertical.
+
+**Go-to-market.** The Kaoly audit is the sales pitch. We load a prospect's own exports and show their unbilled visits, missing parts and unchased invoices, as we did for Brévane, before they pay anything. Sage and EBP are the common accounting tools of French SMBs, so each new connector is reused. The SNEFCCA federates about 1,300 member companies, which makes it a natural channel.
+
+**Growth.**
+
+| Step | Revenue logic |
+|---|---|
+| Year 1 | Pro and Starter subscriptions. Target 20 Pro and 40 Starter customers, about €330k of annual recurring revenue. |
+| Year 2 modules | Contract renewals, leak-check compliance and contract prospects, using the same data. €190 a month each, sold when the customer's approval rules allow. |
+| Results-based option | For customers without a spending threshold, 10% of verified recovered billing instead of modules. At Brévane that would be about €21k a year on the €214k of measured leaks. |
+
+**Risks.**
+
+| Risk | Mitigation |
+|---|---|
+| Technicians do not adopt the app | One large action per screen, French only, no typing |
+| Each accounting tool needs a connector | Sage and EBP cover most French SMBs |
+| SMS costs grow with volume | Capped at two per visit, extra at cost |
+| Gains are not proven | The 30-day pilot measures them before renewal |
 
 ## What the 30-day pilot must prove
 
