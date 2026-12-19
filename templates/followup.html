@@ -11,6 +11,13 @@
   {% endfor %}
 </div>
 {% set t = focus %}
+{% if group == 'claims' %}
+<div class="toolbar">
+  <span>Finance · {{claim_rows|selectattr('stage', 'eq', 'ticket')|list|length}} tickets ·
+    {{claim_rows|selectattr('stage', 'eq', 'ready')|list|length}} envois à la clôture</span>
+  <a href="?queue=claims&amp;archive=1">Avoirs attendus {{claim_rows|selectattr('stage', 'eq', 'pending')|sum(attribute='cents')|money}} · Rapprochés {{claim_rows|sum(attribute='credit')|money}}</a>
+</div>
+{% endif %}
 <div class="board">
   <aside class="list">
     <div class="toolbar">
@@ -27,8 +34,9 @@
     <a class="stop {{'active' if t and item.key == t.key}}" href="?job={{item.key}}&amp;q={{query|urlencode}}{{'&archive=1' if archive}}#dossier">
       <strong>{{item.name}}</strong>
       <small>{{item.key}} · {{item.city}}</small>
-      <span class="badge {{'warn' if item.left <= 7}}">{{item.status or item.reason}}</span>
+      <span class="badge {{'warn' if item.left <= 7 and not item.status}}">{{item.status or item.reason}}</span>
       <small>{{item.deadline.strftime('%d/%m')}}</small>
+      {% if group == 'claims' and not item.status %}<small>{{item.note}} · {{'Aujourd’hui' if item.left == 0 else 'J−' ~ item.left}}</small>{% endif %}
     </a>
     {% else %}<p>Aucun dossier dans cette sélection.</p>{% endfor %}
   </aside>
@@ -38,10 +46,11 @@
     <section class="card">
       <div class="toolbar">
         <b>{{t.key}} · {{t.owner}}</b>
-        <span class="badge {{'warn' if t.left <= 7}}">
+        {% if t.stage in ['pending', 'credit'] %}<span class="badge ok">Demande déposée</span>
+        {% else %}<span class="badge {{'warn' if t.left <= 7}}">
           {{t.deadline.strftime('%d/%m/%Y')}} ·
-          {% if t.left == 0 %}Aujourd’hui{% elif t.left < 0 %}Retard de {{-t.left}} j{% else %}J−{{t.left}}{% endif %}
-        </span>
+          {% if t.left == 0 %}Aujourd’hui{% elif t.left < 0 %}Retard de {{ -t.left }} j{% else %}J−{{t.left}}{% endif %}
+        </span>{% endif %}
       </div>
       <h2>{{t.name}}</h2>
       <p class="muted">{{t.city}} · {{t.client}} · {{t.title}}</p>
@@ -60,6 +69,9 @@
       <p>{{t.part}} · Achat {{(t.cents - 6500)|money}} + main-d’œuvre {{6500|money}}</p>
       <p class="muted">Mise en service le {{t.machine.date_mise_en_service}} · Série {{t.machine.numero_serie or 'à vérifier'}}</p>
       <p>{{t.channel}} · Dépôt sous 60 jours.</p>
+      {% if t.stage == 'ticket' %}<p class="notice warn">Ticket Finance · {{t.note}}</p>
+      {% elif t.stage == 'ready' %}<p class="notice">Justificatifs disponibles · {{t.note}}</p>
+      {% elif t.stage == 'credit' %}<p class="notice ok">Avoir reçu · {{t.credit|money}} HT</p>{% endif %}
       {% else %}
       <p>Déplacement {{6900|money}} et {{((t.cents - 6900) // 4300)}} demi-heures à {{4300|money}}. Aucune référence directe en comptabilité.</p>
       {% if t.candidates %}<p class="notice warn">{{t.candidates|join(', ')}} · Facture possible au même montant. Nouvelle facturation bloquée.</p>
@@ -103,13 +115,31 @@
       </form>
       {% else %}
       <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}" class="stack">{{ref()}}
-        {% if t.state.draft %}
-        <label><input type="checkbox" name="proof" required> Justificatifs du fabricant, pose, propriété et prix vérifiés</label>
-        <button class="primary" name="action" value="file">Approuver le dépôt simulé</button>
-        {% else %}<button class="primary" name="action" value="prepare">Préparer la demande</button>{% endif %}
+        {% if not t.state.draft %}
+        <button class="primary" name="action" value="prepare">{{'Rejouer la clôture et envoyer' if t.stage == 'ready' else 'Préparer la demande'}}</button>
+        {% else %}
+          {% if t.machine.marque in ['Polarys','Inoxa'] %}
+          <label><input type="checkbox" name="portal" required>Dépôt effectué manuellement sur le portail</label>
+          {% elif t.machine.marque == 'Glacéo' %}
+          <label><input type="checkbox" name="photo" required>Joindre la photo de plaque simulée</label>
+          {% elif t.machine.marque == 'Vulcane' %}
+          <label><input type="checkbox" name="returned" required>Pièce retournée au dépôt</label>
+          {% else %}
+          <label>Numéro de série<input name="serial" required></label>
+          {% endif %}
+          <button class="primary" name="action" value="file">{{'Confirmer le dépôt' if t.machine.marque in ['Polarys','Inoxa'] else 'Compléter le dossier et envoyer'}}</button>
+        {% endif %}
         <button name="action" value="pending" formnovalidate>Importer une demande en attente</button>
       </form>
       {% endif %}
+      {% endif %}
+      {% if t.stage == 'pending' %}
+      <form method="post" action="?job={{t.key}}&amp;archive=1" class="stack">{{ref()}}
+        <label>Référence de l’avoir reçu<input name="credit_ref" maxlength="80" required></label>
+        <label>Montant reçu en euros HT<input name="amount" inputmode="decimal" required></label>
+        <label><input type="checkbox" name="verified" required>Avoir vérifié pour {{t.key}} et {{t.part}}</label>
+        <button name="action" class="primary" value="credit">Rapprocher l’avoir</button>
+      </form>
       {% endif %}
     </section>
     {% if not t.status %}
