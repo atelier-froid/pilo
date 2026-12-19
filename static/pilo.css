@@ -18,6 +18,7 @@
   accent-color: var(--green);
 }
 
+[hidden] { display: none !important }
 *, *::before, *::after { box-sizing: border-box }
 body, h1, h2, h3, h4, p, figure, dl, dd, form { margin: 0 }
 body { overflow-wrap: anywhere }
@@ -93,7 +94,9 @@ details.clock {
   font-weight: 650;
   border: 0;
 }
-.clock form {
+.more { position: relative; align-self: center; border: 0 }
+.more summary { padding-inline: 12px }
+header .popover {
   position: absolute;
   right: 0;
   z-index: 3;
@@ -105,7 +108,13 @@ details.clock {
   text-align: left;
   border-radius: 12px;
 }
-.clock button[value="clock"] { background: var(--orange); border-color: transparent }
+.more .popover { width: 215px; left: 0; padding: 6px }
+.more .popover a { min-height: 46px; border-radius: 6px }
+.clock .popover { max-height: calc(100dvh - 72px); overflow: auto; gap: 5px }
+.clock .popover a { display: flex; align-items: center; min-height: 44px }
+.clock .popover button { width: 100% }
+.clock .popover hr { margin-block: 8px }
+.clock .popover form.stack button[value="clock"] { background: var(--orange); border-color: transparent }
 
 /* Page layouts */
 main {
@@ -229,57 +238,22 @@ main:has(> .phone) > details.card { width: min(100%, 480px); margin-inline: auto
   box-shadow: inset 5px 0 var(--orange);
 }
 .stop.active, .stop.active + .stop { border-color: transparent }
+.journey { background: white; border-radius: 14px; overflow: hidden; border: 1px solid var(--line) }
 .map {
-  position: relative;
-  height: clamp(230px, min(22vw, 31vh), 350px);
-  border-radius: 14px;
-  background: var(--mist) url("route.svg") center/100% 100% no-repeat;
-  box-shadow: inset 0 0 0 1px #0b213b0d;
+  display: block;
+  width: 100%;
+  height: clamp(235px, min(22vw, 31vh), 350px);
+  background: #e0e8ee;
+  overflow: hidden;
 }
+.map path, .map polyline { vector-effect: non-scaling-stroke }
 .phone .map { height: clamp(175px, 52vw, 245px) }
-.map::before {
-  content: "";
-  position: absolute;
-  top: 24%;
-  left: 81%;
-  width: 26px;
-  height: 26px;
-  border-radius: 50% 50% 50% 0;
-  border: 8px solid var(--ink);
-  background: white;
-  transform: translate(-50%, -117%) rotate(-45deg);
-  box-shadow: -2px 2px 5px #0b213b30;
-}
-.marker {
-  position: absolute;
-  left: 22%;
-  top: 61%;
-  transform: translate(-50%, -50%);
-  width: 36px;
-  height: 36px;
-  background: white;
-  border-radius: 50%;
-  box-shadow: 0 2px 9px #0b213b40;
-}
-.marker:empty::after {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  background: var(--ink);
-  clip-path: polygon(3% 56%, 94% 6%, 65% 99%, 47% 65%);
-}
-.maplabel {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
-  max-width: calc(100% - 24px);
-  border-radius: 8px;
-  padding: 7px 12px;
-  background: white;
-  box-shadow: 0 3px 12px #0b213b24;
-  font-size: .88rem;
-  font-weight: 650;
-}
+.journey figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 14px 18px }
+.journey figcaption b { margin-left: auto }
+.journey small { flex: 1 1 100% }
+.journey .position { color: var(--green); font-weight: 700 }
+.phone .journey figcaption { padding: 10px 12px; font-size: .9rem }
+.phone .journey figcaption b { margin-left: 0 }
 
 /* States */
 .badge, .notice, .flash { background: var(--mist); border-radius: 8px }
@@ -378,7 +352,8 @@ tbody tr:hover { background-color: #f8fafb }
 .results label:has(:checked) { background: var(--mint); border-radius: 8px; border-color: transparent }
 .results input { accent-color: var(--green) }
 button.menu { display: none }
-@media (max-width: 1120px) {
+a.metric[aria-current] { background: var(--cream); border-color: var(--orange) }
+@media (max-width: 960px) {
   body > header { flex-wrap: wrap; row-gap: 0 }
   body > header nav { order: 2; flex-basis: 100% }
   nav a { min-height: 44px; padding-inline: 8px }
@@ -400,7 +375,10 @@ button.menu { display: none }
   .menu:not([hidden])[aria-expanded="false"] + nav { display: none }
   nav { font-size: .89rem; column-gap: 0 }
   nav a { padding-inline: 5px }
-  nav:has(a:nth-child(5)) a { flex: 1 1 33%; justify-content: center }
+  #sections > a, #sections .more a { flex: 1 1 50%; justify-content: center }
+  #sections .more { display: contents }
+  #sections .more summary { display: none }
+  #sections .more .popover { display: flex; width: 100%; position: static; flex: 1 1 100%; flex-wrap: wrap; box-shadow: none; padding: 0; border: 0 }
   nav a.active::after, nav a[aria-current="page"]::after { inset-inline: 2px }
   main { margin-top: 14px }
   .phone { padding: 13px; gap: 10px }
@@ -411,10 +389,10 @@ button.menu { display: none }
   .toolbar > form:has(button[value="clock"]), .toolbar button[value="clock"] { width: 100% }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
   .metrics:has(article) { grid-template-columns: minmax(0, 1fr) }
+  .metrics > a:nth-child(3):last-child { grid-column: 1 / -1 }
   .metric { padding: 10px 12px; font-size: .8rem }
   .metric strong { font-size: 1.35rem }
   .row { gap: 8px }
-  .maplabel { font-size: .8rem; bottom: 8px; right: 8px }
   .row > label { flex: 1 1 140px }
   .row > a, .toolbar > a, .phone a:not(.stop) {
     display: inline-flex;

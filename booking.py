@@ -950,8 +950,13 @@ def _booking_view(s: State, b: dict[str, Any], editing: bool = False) -> dict[st
     verified = bool(b.get("verified"))
     code = str(b.get("code", ""))
     code_sent = bool(code and not verified)
+    code_sent_at = b.get("code_sent_at")
+    code_expired = code_sent and (
+        not isinstance(code_sent_at, datetime)
+        or now >= code_sent_at + timedelta(minutes=10)
+    )
     simulated_message = ""
-    if code_sent:
+    if code_sent and not code_expired:
         key = str(b.get("code_outbox_key", ""))
         simulated_message = str(s.get("outbox", {}).get(key, ""))
 
@@ -964,6 +969,7 @@ def _booking_view(s: State, b: dict[str, Any], editing: bool = False) -> dict[st
     view: dict[str, Any] = {
         "verified": verified,
         "code_sent": code_sent,
+        "code_expired": code_expired,
         "contact": str(b.get("contact", "")),
         "simulated_message": simulated_message,
         "sites": [],

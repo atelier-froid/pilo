@@ -1,17 +1,21 @@
 <!doctype html><html lang="fr"><head>{% include 'head.html' %}<title>Mon intervention · Pilo</title></head>
 <body data-watch="{{request.view_args.token}}" data-version="{{version}}">
 <main class="phone stack">
-<div class="row"><span class="brand">Pilo</span><small>Suivi simulé</small></div>
+<div class="row"><span class="brand">Pilo</span><small>{{'Documents' if link.scope == 'documents' else 'Suivi simulé'}}</small></div>
 <h1>{{job.client_nom}}</h1><strong>{{address[0]}} · {{address[1]}}</strong>
-{% if info.marker %}<div class="map"><span class="marker"></span><span class="maplabel">Position simulée · {{now.strftime('%H:%M')}}</span></div>
+{% if link.scope == 'tracking' %}
+{% if info.marker %}{% with shared=true %}{% include 'road.html' %}{% endwith %}
 {% elif job.phase not in ('arrived','signed','cancelled') %}<div class="van" role="img" aria-label="Véhicule Pilo"></div>{% endif %}
-<span class="badge">{{info.status}}</span>
-{% if job.phase not in ('arrived','signed','cancelled') %}<strong>Arrivée estimée</strong><h1>{{info.eta}}</h1>{% endif %}
+<span class="badge {{'ok' if job.phase in ('driving','arrived','signed') else 'warn' if not info.ready}}">{{info.status}}</span>
+{% if info.ready or job.phase == 'driving' %}<strong>Arrivée estimée</strong><h1>{{info.eta}}</h1>{% elif job.phase == 'planned' %}<strong>Horaire à confirmer</strong>{% endif %}
 <p>Créneau prévu le {{job.date_prevue[8:]}}/{{job.date_prevue[5:7]}} · {{job.creneau_prevu}}</p>
 <small>Actualisé à {{now.strftime('%H:%M')}} · {{job.planif_id}}</small>
 {% if name %}<strong>{{name}} · Technicien Brévane</strong>{% endif %}
 {% if job.picked %}<div class="notice ok">Pièce récupérée</div>{% endif %}
 {% if job.phase not in ('driving','arrived','signed','cancelled') %}<p>Nous vous préviendrons au départ.</p>{% endif %}
+{% else %}
+<small>{{job.planif_id}} · {{job.date_prevue[8:]}}/{{job.date_prevue[5:7]}}</small>
+{% endif %}
 {% if error %}<p role="alert" class="notice warn">{{error}}</p>{% endif %}
 {% include 'customer.html' %}
 {% include 'documents.html' %}

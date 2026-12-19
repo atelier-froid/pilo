@@ -140,7 +140,9 @@ def context(s: dict, args: dict) -> dict:
         }
     selected = rows.get(args.get("equipment", ""))
     query = args.get("q", "").strip().casefold()
-    group = selected["group"] if selected else args.get("group", "" if query else "due")
+    group = args.get("group", "" if query else "due")
+    if selected and (group or not query):
+        group = selected["group"]
     filtered = [
         r
         for r in rows.values()
@@ -157,15 +159,20 @@ def context(s: dict, args: dict) -> dict:
         ).casefold()
     ]
     filtered.sort(key=lambda r: (bool(r["job"]), r["due"] or date.max, r["id"]))
-    focus = selected or (filtered[0] if filtered else None)
     offset = (
         int(args["offset"])
         if re.fullmatch(r"[0-9]{1,5}", args.get("offset", ""))
         else 0
     )
+    if selected and selected in filtered:
+        offset = filtered.index(selected) // 40 * 40
+    elif offset >= len(filtered):
+        offset = 0
+    page = filtered[offset : offset + 40]
+    focus = selected or (page[0] if page else None)
     return {
         "counts": counts,
-        "rows": filtered[offset : offset + 40],
+        "rows": page,
         "focus": focus,
         "group": group,
         "offset": offset,

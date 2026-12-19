@@ -5,3 +5,6 @@ extend-exclude = [".local"]
 [tool.mypy]
 python_version = "3.13"
 check_untyped_defs = true
+
+[tool.pytest.ini_options]
+testpaths = ["test_*.py"]
