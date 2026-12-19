@@ -178,7 +178,7 @@ Apply the [contract terms](https://github.com/abhinxx/kaoly-hackathon-2026/blob/
 
 ## Financial follow-up
 
-Use the existing office view. Sales owns *Devis*, finance owns *Facturation* and purchasing owns *Garanties*. Show the customer, branch, source ID, reason, evidence, amount HT when supported, owner, deadline and one next action. Sort by time left, with urgent and overdue cases first. Keep purchasing costs and internal decisions off the customer link.
+Use the existing office view. Sales owns *Devis*. Finance owns *Facturation* and *Garanties*. Show the customer, branch, source ID, reason, evidence, amount HT when supported, owner, deadline and one next action. Sort by time left, with urgent and overdue cases first. Keep purchasing costs and internal decisions off the customer link.
 
 Recheck on import, each morning and whenever a quote, reply, report, invoice, part or claim changes. Update the existing task by branch, workflow and source ID. Include the quote version or installed part reference where relevant. Recheck the latest evidence before approval. An operator can assign, defer with a next review date or dismiss with a reason. Keep a dated decision history. A matching reply, invoice or claim cancels any obsolete draft.
 
@@ -216,13 +216,13 @@ For invoices without a job reference, look for a service bill for the same custo
 
 Finance checks alternative customer IDs, service dates, rate calculations, existing drafts, bundled bills, free work and disputes. *Associer une facture* records the verified reference. *Confirmer l’absence de facture* requires an operator, a reason and proof of billable work before opening the existing draft workflow. Missing signatures go back to the office. Track confirmed invoices and subsequent payments separately.
 
-### Garanties · Purchasing
+### Garanties · Finance
 
 On installation, join [parts used](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/interventions/pieces_utilisees.csv) with the visit, machine, catalog and [filed claims](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/stock/garanties_constructeur.csv). Check the [manufacturer memo](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/garanties_fabricants.md) independently of the customer’s maintenance plan.
 
 1. Require a unique completed, resolved visit, exact customer and equipment match, a recorded replacement and matching manufacturer. Verify commissioning on or before replacement and replacement before the warranty anniversary. Allow 24 months for Polarys, Glacéo and Vulcane, 12 for Frigonord, Thermaline, Inoxa and Kalda. Exclude consumables. Route missing dates, uncertain compatibility or unclear ownership to verification.
 2. Suppress a new filing for any existing claim on the same visit and part, including pending and rejected claims. Check machine identity and prior claims before proceeding. Show the replacement date plus 60 calendar days as the deadline. Highlight the last seven days, flag day 60 as due today and archive expired opportunities.
-3. *Préparer la demande* assembles proof of installation, purchase cost and machine details. Require a nameplate photo for Glacéo, defective-part return for Vulcane and serial number for Frigonord or Thermaline. Show the manufacturer’s filing channel and any missing evidence. Purchasing approves submission and reconciles the credit note.
+3. *Préparer la demande* assembles proof of installation, purchase cost and machine details. Require a nameplate photo for Glacéo, defective-part return for Vulcane and serial number for Frigonord or Thermaline. Show the manufacturer’s filing channel and any missing evidence. When the channel is email and the evidence is complete (Glacéo, Frigonord, Thermaline, Kalda), Pilo sends the claim automatically. The technician must supply the evidence at closeout before signing. Otherwise Pilo opens a finance ticket: Polarys and Inoxa portals, a Vulcane part not yet returned, or missing evidence or dates. Finance reconciles every credit note.
 
 The initial scan finds **18 potential claims** across 16 Paris and two Lyon visits. For these single-part cases the catalog purchase cost plus €65 labor per case totals **€4,722.50 HT** before evidence checks. Four worth €1,085.65 have seven days or less left. Review Kalda `INT-IDF-2026-19110` and Polarys `INT-IDF-2026-18971` first. Both are due on 1 December (€274.11 combined).
 
@@ -263,8 +263,8 @@ Visit type reduces error by about 33%. The technician split adds little. This te
 | Experiment | Inputs available at decision time | Test before release |
 |---|---|---|
 | Duration | Visit type, machine, reported symptoms, previous repairs and available schedule context | Compare a small tabular model with the type median on later visits. Track absolute error and the share of arrivals inside the displayed range. |
-| Part shortlist | Customer’s original French description, machine model and earlier fault history | Compare the top three suggestions with confirmed parts used on future repairs and a simple frequency baseline. Require confirmation before reserving a predicted part. |
-| First-visit resolution | Initial fault, equipment, technician experience and verified inventory at dispatch | Check predicted probabilities against actual first-visit outcomes. Use only as a tie-breaker among feasible plans. Collect historical stock snapshots before testing inventory effects. |
+| Part shortlist | Customer’s original French description, machine model and earlier fault history | The frequency baseline (machine type × brand × symptom family) ships in the MVP: 33% top-1 and 57% top-3 at booking on September–November 2026. Reserve a known part firmly. Hold a predicted part provisionally only in groups whose top suggestion was right at least 60% of the time, and suggest it otherwise. Compare richer models against this baseline. Raise the threshold if false holds block firm demand. |
+| First-visit resolution | Initial fault, equipment, technician experience and verified inventory at dispatch | A difficulty score ships in the MVP as an *Intervention délicate* badge (AUC 0.59 at booking; easiest quintile 21% unresolved, hardest 40%). Use it only as a tie-breaker among feasible plans. Check predicted probabilities against actual first-visit outcomes. Collect historical stock snapshots before testing inventory effects. |
 
 Use completion notes, installed parts and repair outcomes as labels only for the visit being predicted. Keep linked visits from the same repair together across evaluation splits. Publish a candidate only if it improves on the baseline without increasing missed commitments. Record model version and fall back to rules when predictions are unavailable.
 
