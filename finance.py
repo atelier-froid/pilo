@@ -265,7 +265,7 @@ def _signatures_ok(job: dict[str, Any], report: dict[str, Any]) -> bool:
     if "status" in report and report["status"] != "signed":
         return False
     if ("status" in report or "tech_signature" in report or "customer_signature" in report) and not (
-        report.get("tech_signature") and report.get("customer_signature")
+        report.get("tech_signature") and (report.get("customer_signature") or report.get("outcome") == "client_absent")
     ):
         return False
     for source in (report, job):
@@ -750,6 +750,20 @@ def _billing_block(s: dict[str, Any], draft: dict[str, Any]) -> str:
         return "Les deux signatures sont requises."
     if report.get("disputed") or job.get("disputed"):
         return "Rapport contesté par le client."
+    if report.get("outcome") == "client_absent":
+        machine = _fleet().get(job.get("equipement_id", ""))
+        branch = job.get("agence", "")
+        travel = TRAVEL.get(branch)
+        city = "Lyon" if branch == "Vénissieux" else "Paris"
+        if (
+            not machine or machine["client_ref"] != job.get("client_ref")
+            or machine.get("contrat_id") or job.get("contrat_id")
+            or job.get("type") in ("revisite", "retour") or report.get("parts")
+            or not travel or branch != draft.get("branch")
+            or draft.get("total") != travel
+            or draft.get("lines") != {f"Déplacement {city}": travel}
+        ):
+            return "Absence : seul le déplacement initial hors contrat peut être facturé."
     quote = s.get("quotes", {}).get(f"DEV-{job_id}")
     if quote and quote.get("status") != "approved":
         return "Accord du client requis sur la dernière version du devis."
@@ -1425,10 +1439,10 @@ def handle(s: dict[str, Any], f: dict[str, Any]) -> None:
     if approve_batch or action in {"send_all", "send_issued", "send_batch"}:
         branch = str(f.get("branch") or f.get("agence") or "").strip()
         branch = {"Paris": "Gennevilliers", "Lyon": "Vénissieux"}.get(branch, branch)
-        if branch and branch not in TRAVEL:
-            raise ValueError("Agence inconnue.")
+        if branch not in TRAVEL:
+            raise ValueError("Choisissez une agence avant de traiter le lot.")
         for draft in s["drafts"].values():
-            if branch and draft.get("branch") != branch:
+            if draft.get("branch") != branch:
                 continue
             if approve_batch and draft.get("status") == "ready":
                 if block := _billing_block(s, draft):

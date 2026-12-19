@@ -13,5 +13,6 @@
 {% if job.picked %}<div class="notice ok">Pièce récupérée</div>{% endif %}
 {% if job.phase not in ('driving','arrived','signed','cancelled') %}<p>Nous vous préviendrons au départ.</p>{% endif %}
 {% if error %}<p role="alert" class="notice warn">{{error}}</p>{% endif %}
+{% include 'customer.html' %}
 {% include 'documents.html' %}
 </main></body></html>

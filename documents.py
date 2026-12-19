@@ -122,6 +122,8 @@ def handle(s: dict, link: dict, form: dict) -> Response | None:
     revision = _revision(s, jid, kind, rows)
     response = None
     if form["action"] == "code":
+        link.pop("customer_challenge", None)
+        s["inbox"].pop(key, None)
         code = f"{randbelow(1_000_000):06d}"
         link["challenge"] = {
             "kind": kind,

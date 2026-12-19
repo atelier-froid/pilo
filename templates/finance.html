@@ -13,6 +13,14 @@
   <a class="metric" href="?file=historique#suivi"><strong>{{reminders.first_due.count}}</strong>Premières relances potentielles · {{reminders.first_due.cents|money}}</a>
   <a class="metric" href="?file=litiges#suivi"><strong>{{reminders.disputed.count}}</strong>Litiges en pause · {{reminders.disputed.cents|money}}</a>
 </div>
+{% if live_claims %}
+<section class="card stack"><h2>Réclamations pièces</h2>
+{% for claim in live_claims %}
+<div><a href="/field?job={{claim.key}}">{{claim.key}} · {{claim.part}}</a>
+<strong> · {{claim.cents|money}} HT</strong> · {{claim.brand}} · {{claim.channel}}
+<p>{{claim.note}} · {{claim.deadline.strftime('%d/%m/%Y')}} · {{'Échue' if claim.left<0 else 'Dernier jour' if claim.left==0 else claim.left|string+' jours restants'}}</p></div>
+{% endfor %}</section>
+{% endif %}
 {% if focus_invoice %}
 {% set row=focus_invoice %}
 <section class="card stack">
@@ -50,10 +58,10 @@
         <option value="{{key}}" {{'selected' if vue==key}}>{{label}}</option>{% endfor %}</select>
       <button>Filtrer</button>
     </form>
-    <form class="row" method="post">{{guard()}}<input type="hidden" name="branch" value="{{agence}}">
+    {% if agence %}<form class="row" method="post">{{guard()}}<input type="hidden" name="branch" value="{{agence}}">
       <button class="primary" name="action" value="approve_batch">Valider les prêts</button>
       <button name="action" value="send_batch">Envoyer les factures émises</button>
-    </form>
+    </form>{% else %}<small>Choisissez une agence pour valider ou envoyer un lot.</small>{% endif %}
   </div>
   <small>Transmission simulée à Sage ou EBP · {{agence or 'Toutes les agences'}}</small>
   {% for d in drafts %}

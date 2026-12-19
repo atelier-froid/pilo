@@ -24,11 +24,13 @@ from flask import (
     url_for,
 )
 
+import customer
 import dispatch
 import documents
 import finance
 import operations
 import predictions
+import warranty
 from evidence import read_csv
 
 app = Flask(__name__)
@@ -183,6 +185,7 @@ def update(s: dict, page: str, f: dict) -> None:
                     "job": jid,
                     "scope": "tracking",
                     "assignment": 0,
+                    "client": s["jobs"][jid]["client_ref"],
                     "expires": s["now"] + timedelta(days=7),
                 }
                 s["outbox"][key] = f"Confirmation simulée · {jid}"
@@ -381,6 +384,8 @@ def workspace(page: str):
             if page in modules
             else board(s, args)
         )
+        if page == "finance":
+            ctx["live_claims"] = warranty.claims(s)
         if page == "booking":
             ctx.update(
                 profiles=PROFILES,
@@ -436,18 +441,35 @@ def track(token: str):
             info["marker"] = False
         error = ""
         if request.method == "POST":
-            if link["scope"] != "documents":
+            form = request.form.to_dict()
+            if form.get("action", "").startswith("customer_"):
+                trial = deepcopy(s)
+                key = link["job"] + ":" + link["scope"]
+                try:
+                    customer.handle(trial, trial["links"][key], form)
+                except ValueError as exc:
+                    if "customer_challenge" not in trial["links"][key]:
+                        link.pop("customer_challenge", None)
+                        s["inbox"].pop(key, None)
+                    error = str(exc)
+                else:
+                    s.clear()
+                    s.update(trial)
+                    return redirect(request.path)
+            elif link["scope"] != "documents":
                 abort(403)
-            try:
-                result = documents.handle(s, link, request.form.to_dict())
-                return result if result is not None else redirect(request.path)
-            except ValueError as exc:
-                error = str(exc)
+            else:
+                try:
+                    result = documents.handle(s, link, form)
+                    return result if result is not None else redirect(request.path)
+                except ValueError as exc:
+                    error = str(exc)
         return render_template(
             "track.html",
             link=link,
             error=error,
             **documents.context(s, link),
+            **customer.context(s, link),
             job=j,
             info=info,
             now=s["now"],

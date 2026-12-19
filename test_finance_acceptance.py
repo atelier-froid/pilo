@@ -138,12 +138,29 @@ def test_recheck_before_batch_manual_approval_and_correction(signed_visits: dict
         state["now"] = datetime(2027, 1, 15)
     else:
         state["reports"][jid]["customer_signature"] = ""
-    finance.handle(state, {"action": "approve_batch"})
+    with pytest.raises(ValueError, match="agence"):
+        finance.handle(state, {"action": "approve_batch"})
+    finance.handle(state, {"action": "approve_batch", "branch": "Lyon"})
     assert state["drafts"][key]["status"] == "review"
     for action in ("correct_draft", "approve_draft"):
         with pytest.raises(ValueError, match="6 semaines" if cutoff else "signatures"):
             finance.handle(state, {"action": action, "id": key, "reason": "Relecture", "total": "10"})
     assert state["drafts"][key]["total"] == 35722
+
+
+def test_absence_waiver_is_only_for_initial_travel(signed_visits: dict) -> None:
+    s = signed_visits
+    jid = "PLAN-2026-0031"
+    draft = s["drafts"]["BRO-" + jid]
+    s["reports"][jid].update(outcome="client_absent", customer_signature="")
+    s["jobs"][jid].update(agence="Vénissieux", equipement_id="EQ-272478", type="depannage")
+    assert "Absence" in finance._billing_block(s, draft)
+    draft.update(total=6900, lines={"Déplacement Lyon":6900})
+    assert not finance._billing_block(s, draft)
+    s["jobs"][jid]["type"]="revisite"
+    assert "Absence" in finance._billing_block(s, draft)
+    s["jobs"][jid].update(type="depannage",equipement_id="EQ-275562",client_ref="411LY1886")
+    assert "Absence" in finance._billing_block(s,draft)
 
 
 def test_fully_covered_repair_keeps_only_the_signed_report(signed_visits: dict) -> None:
