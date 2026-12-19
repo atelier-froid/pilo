@@ -10,6 +10,22 @@ LYON = "LY-F2026-03641"
 DISPUTE = "LY-F2025-00340"
 
 
+def test_paris_first_reminder_for_a_chain_requires_approval() -> None:
+    number = "FA2026-011415"
+    state: dict = {}
+    finance.tick(state)
+    row = finance.context(state, {"focus": number})["focus_invoice"]
+    assert (row["due"], row["ttc_cents"]) == (date(2026, 11, 14), 31560)
+    assert row["relances_raw"] == 0 and row["needs_chain_approval"]
+    key = f"reminder:{number}:1"
+    assert key not in state["outbox"]
+    finance.handle(state, {"action": "approve_reminder", "number": number})
+    assert key in state["outbox"]
+    sent = dict(state["outbox"])
+    finance.tick(state)
+    assert state["outbox"] == sent
+
+
 def test_unknown_history_needs_confirmation_in_each_replay() -> None:
     state: dict = {}
     finance.tick(state)

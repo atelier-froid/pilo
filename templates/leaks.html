@@ -1,16 +1,15 @@
 <div class="toolbar">
   <h1>Contrôles d’étanchéité</h1>
-  <a href="#registre">Registre des fluides · {{register|length}}</a>
+  {% if register %}<a href="#registre">Registre des fluides · {{register|length}}</a>{% endif %}
 </div>
 <div class="metrics">
   {% for key, label in [('due','Sous contrat à vérifier'), ('soon','Échéance sous ' ~ window ~ ' jours'), ('review','Contrat inactif'), ('missing','Charge inconnue')] %}
-  <a class="metric" href="?group={{key}}">
+  <a class="metric" href="?group={{key}}" {{'aria-current=page' if group==key}}>
     {{label}}<strong>{{counts[key].total}}</strong>
     Paris {{counts[key].paris}} · Lyon {{counts[key].lyon}}
   </a>
   {% endfor %}
 </div>
-<p class="muted">{{counts.linked.total}} contrôles échus ou sans date sur les machines liées à un contrat, dont {{counts.linked.paris}} à Paris et {{counts.linked.lyon}} à Lyon. Seuls les contrats en cours ouvrent droit à une visite incluse.</p>
 <div class="board">
   <aside class="list">
     <form class="row">
@@ -23,7 +22,7 @@
       {% if offset+40 < matches %}<a href="?q={{query|urlencode}}&amp;group={{group}}&amp;offset={{offset+40}}">Suivantes</a>{% endif %}
     </div>
     {% for row in rows %}
-    <a class="stop {{'active' if focus and focus.id == row.id}}" href="?equipment={{row.id}}&amp;offset={{offset}}&amp;q={{query|urlencode}}#machine">
+    <a class="stop {{'active' if focus and focus.id == row.id}}" href="?equipment={{row.id}}&amp;group={{group}}&amp;offset={{offset}}&amp;q={{query|urlencode}}#machine">
       <strong>{{row.name}}</strong><small>{{row.city}} · {{row.id}} · {{row.machine.fluide}}</small>
       <span class="badge {{'warn' if not row.job and row.group == 'due'}}">
         {{'Planifié' if row.job else 'Charge à relever' if not row.months else row.due.strftime('%d/%m/%Y') if row.due else 'Date inconnue'}}
@@ -51,7 +50,7 @@
     {% elif focus.warning %}<p class="notice warn">{{focus.warning}}. Vérifier la couverture avant toute planification.</p>
     {% elif slots %}
     <h3>Proposition P3 · Contrôle inclus</h3>
-    <form method="post" class="stack" action="?equipment={{focus.id}}#machine">{{guard()}}
+    <form method="post" class="stack" action="?equipment={{focus.id}}&amp;group={{group}}&amp;offset={{offset}}&amp;q={{query|urlencode}}#machine">{{guard()}}
       <input type="hidden" name="equipment" value="{{focus.id}}">
       <input type="hidden" name="job" value="{{focus.id}}">
       <label>Créneau disponible
@@ -65,6 +64,7 @@
   </article>
   {% endif %}
 </div>
+{% if register %}
 <section class="card" id="registre">
   <h2>Registre des fluides</h2>
   {% for entry in register %}
@@ -74,5 +74,6 @@
     </div>
     <span>{{entry.fluid}} · {{entry.kg|replace('.', ',')}} kg</span><strong>{{entry.result or 'Charge relevée'}}</strong>
   </div>
-  {% else %}<p class="muted">Les contrôles et les relevés de charge signés pendant la démonstration apparaîtront ici.</p>{% endfor %}
+  {% endfor %}
 </section>
+{% endif %}

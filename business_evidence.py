@@ -1,7 +1,7 @@
-"""Recompute every figure in BUSINESS.md from the pinned organizer export.
+"""Recompute the cost and revenue scenarios in BUSINESS.md from the pinned organizer export.
 
 Usage: python3 -B business_evidence.py [data_dir]   (default: .local/event/data)
-Window: 12 months from 1 December 2025 to 30 November 2026. Assumptions are named A1-A9 as in BUSINESS.md.
+Default window: 1 December 2025 to 30 November 2026. See BUSINESS.md for exceptions and A1-A9.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import statistics
 import sys
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
 
 DATA = Path(sys.argv[1] if len(sys.argv) > 1 else ".local/event/data")
@@ -27,8 +28,8 @@ WEEKS = 46
 KM_PER_VISIT = 40  # A1 senior technician interview: 120 km a day, about three visits
 EUR_PER_KM = 0.35  # A2 van running cost
 RETURNS_AVOIDED = (0.15, 0.30)  # A3
-RECOVERY_LYON = (0.80, 1.00)  # A4
-RECOVERY_WARRANTY = (0.75, 1.00)  # A4
+RECOVERY_LYON = (Decimal("0.80"), Decimal(1))  # A4
+RECOVERY_WARRANTY = (Decimal("0.75"), Decimal(1))  # A4
 TRAVEL_CUT = 0.03  # A5 better assignment of the nearest eligible technician
 REPORT_MIN_SAVED, REPORT_SHARE = 2, 0.70  # A6 prefilled report
 DRAFT_CUT = 0.50  # A7 share of invoice preparation removed by automatic drafts
@@ -51,7 +52,6 @@ CUT = {  # A9 share of each office task removed
 GWP = {"R404A": 3922, "R134a": 1430, "R452A": 2140, "R449A": 1397, "R290": 3, "R744": 1}
 WARRANTY_MONTHS = {"Polarys": 24, "Glacéo": 24, "Vulcane": 24, "Frigonord": 12, "Thermaline": 12, "Inoxa": 12, "Kalda": 12}
 CONSUMABLES = ("FLUID", "FILTR", "JOINT", "SONDE", "THERM", "CONTA", "CONDO")
-BRAND_CODE = {"POL": "Polarys", "GLA": "Glacéo", "VUL": "Vulcane", "FRI": "Frigonord", "THE": "Thermaline", "INO": "Inoxa", "KAL": "Kalda"}
 LYON_FILES = {"crm/clients_lyon_ebp.csv", "finance/factures_lyon_ebp.csv", "interventions/interventions_lyon.csv"}
 
 
@@ -75,8 +75,8 @@ def day(text: str) -> date | None:
     return None
 
 
-def fr_number(text: str) -> float:
-    return float(text.replace(" ", "").replace(" ", "").replace(",", "."))
+def fr_number(text: str) -> Decimal:
+    return Decimal(text.replace(" ", "").replace(" ", "").replace(",", "."))
 
 
 def minutes(text: str) -> int:
@@ -87,8 +87,8 @@ def minutes(text: str) -> int:
     return int(float(text))
 
 
-def labor(mins: int, rate: float) -> float:
-    return max(60, math.ceil(mins / 30) * 30) / 60 * rate
+def labor(mins: int, rate: int) -> Decimal:
+    return Decimal(max(2, math.ceil(mins / 30)) * rate) / 2
 
 
 def band_mid(text: str) -> float:
@@ -100,7 +100,7 @@ def in_window(d: date | None) -> bool:
     return d is not None and START <= d <= END
 
 
-def euro(x: float) -> str:
+def euro(x: float | Decimal) -> str:
     return f"€{x:,.0f}"
 
 
@@ -123,13 +123,17 @@ def main() -> None:
     # ---- visits ----
     seen: set[str] = set()
     paris: list[dict[str, str]] = []
-    for r in rows("interventions/interventions_idf.csv"):
+    paris_source = rows("interventions/interventions_idf.csv")
+    paris_counts = Counter(r["intervention_id"] for r in paris_source)
+    for r in paris_source:
         if r["intervention_id"] in seen:
             continue
         seen.add(r["intervention_id"])
         if in_window(day(r["debut_intervention"])):
             paris.append(r)
-    lyon = [r for r in rows("interventions/interventions_lyon.csv") if in_window(day(r["Date interv"]))]
+    ly_all = rows("interventions/interventions_lyon.csv")
+    lyon_counts = Counter(r["N° bon"] for r in ly_all)
+    lyon = [r for r in ly_all if in_window(day(r["Date interv"]))]
     visits = len(paris) + len(lyon)
     breakdowns = sum(r["type"] == "depannage" for r in paris) + sum(r["Type"] == "DEP" for r in lyon)
     part_returns = sum(r["resultat"] == "piece_a_commander" for r in paris) + sum(r["Résultat"] == "piece a commander" for r in lyon)
@@ -179,9 +183,9 @@ def main() -> None:
     hb = ha = eb = ea = 0.0
     print("\n== Office time (h before -> after, € before -> after) ==")
     for key, (h, r_) in office.items():
-        after = h * (1 - CUT[key])
-        hb, ha, eb, ea = hb + h, ha + after, eb + h * r_, ea + after * r_
-        print(f"   {key:<20} {h:7,.0f} -> {after:7,.0f} h   {euro(h * r_):>9} -> {euro(after * r_):>9}")
+        hours_after = h * (1 - CUT[key])
+        hb, ha, eb, ea = hb + h, ha + hours_after, eb + h * r_, ea + hours_after * r_
+        print(f"   {key:<20} {h:7,.0f} -> {hours_after:7,.0f} h   {euro(h * r_):>9} -> {euro(hours_after * r_):>9}")
     print(f"   TOTAL {hb:,.0f} -> {ha:,.0f} h, freed {hb - ha:,.0f} h = {(hb - ha) / HOURS:.1f} FTE; {euro(eb)} -> {euro(ea)} (value {euro(eb - ea)})")
 
     # ---- technician time ----
@@ -221,19 +225,20 @@ def main() -> None:
         found = [c for c in by_client.get(client, []) if active(c, d)]
         return found[0]["formule"] if found else None
 
-    def expected_lyon(v: dict[str, str], d: date) -> float | None:
+    def expected_lyon(v: dict[str, str], d: date) -> Decimal | None:
         f, kind = plan(v["Matériel"].strip(), v["Code client"], d), v["Type"]
         if kind not in ("DEP", "RETOUR", "CTRL FLUIDE"):
             return None
         if v["Etat"] == "CLIENT ABSENT":
-            return 69.0 if f is None else 0.0
+            return Decimal(69 if f is None else 0)
         lab = labor(minutes(v["Durée"]), 86)
-        pv = sum(float(catalog[p["ref_piece"]]["prix_vente_ht"]) * float(p["quantite"]) for p in parts[v["N° bon"]] if p["ref_piece"] in catalog)
+        pv = sum((round(Decimal(catalog[p["ref_piece"]]["prix_vente_ht"]) * Decimal(p["quantite"]), 2)
+                  for p in parts[v["N° bon"]] if p["ref_piece"] in catalog), Decimal(0))
         if kind == "DEP":
-            return (69 if f is None else 0) + (lab if f in (None, "Essentiel") else 0) + (pv if f != "Premium" else 0)
+            return Decimal(69 if f is None else 0) + (lab if f in (None, "Essentiel") else 0) + (pv if f != "Premium" else 0)
         if kind == "RETOUR":
-            return (lab if f is None else 0) + (pv if f != "Premium" else 0)
-        return 135.0 if f is None else 0.0
+            return (lab if f is None else Decimal(0)) + (pv if f != "Premium" else 0)
+        return Decimal(135 if f is None else 0)
 
     all_ebp = rows("finance/factures_lyon_ebp.csv")
     by_ref: dict[str, list[dict[str, str]]] = defaultdict(list)
@@ -248,9 +253,9 @@ def main() -> None:
     used: set[str] = set()
     match = total = 0
     unbilled = []
-    covered_billed = 0.0
+    covered_billed = Decimal(0)
     covered_n = late_n = 0
-    for v in sorted(rows("interventions/interventions_lyon.csv"), key=lambda x: day(x["Date interv"]) or date.min):
+    for v in sorted(ly_all, key=lambda x: day(x["Date interv"]) or date.min):
         d = day(v["Date interv"])
         if d is None or v["Etat"] not in ("TERMINEE", "CLIENT ABSENT"):
             continue
@@ -260,7 +265,7 @@ def main() -> None:
         refs = by_ref.get(v["N° bon"], [])
         if len(refs) == 1:
             total += 1
-            match += abs(fr_number(refs[0]["Total HT"]) - exp) < 0.6
+            match += fr_number(refs[0]["Total HT"]) == exp
         window = lo <= d <= hi
         if window and exp == 0 and refs:
             covered_n += 1
@@ -279,46 +284,56 @@ def main() -> None:
     lyon_unbilled = sum(unbilled)
     print("\n== Lyon billing rebuild (visits", lo, "->", hi, ") ==")
     print(f"   rebuilt amount matches {match:,}/{total:,} referenced invoices ({match / total:.0%})")
-    print(f"   no invoice found: {len(unbilled)} visits = {euro(lyon_unbilled)} HT; covered but invoiced: {covered_n} = {euro(covered_billed)} HT; late >42 d: {late_n}")
+    print(f"   no invoice found: {len(unbilled)} visits = {euro(lyon_unbilled)} HT; apparently covered but invoiced: {covered_n} = {euro(covered_billed)} HT; late >42 d: {late_n}")
 
     # ---- warranty claims ----
     filed = {(g["intervention_id"], g["ref_piece"]) for g in rows("stock/garanties_constructeur.csv")}
     filed_year = [g for g in rows("stock/garanties_constructeur.csv") if in_window(day(g["date_demande"]))]
-    expired = []
-    for r in paris:
-        e = parc.get(r["equipement_id"])
-        start = day(e["date_mise_en_service"]) if e else None
-        d = day(r["debut_intervention"])
-        if not e or not start or not d or r["statut"] != "terminee":
-            continue
-        for p in parts[r["intervention_id"]]:
-            ref = p["ref_piece"]
-            brand = BRAND_CODE.get(ref.split("-")[1]) if ref.count("-") == 2 else None
-            if ref.startswith(CONSUMABLES) or brand is None or brand != e["marque"] or (r["intervention_id"], ref) in filed:
+    expired: dict[tuple[str, str], Decimal] = {}
+    for is_lyon, jobs, counts in ((False, paris, paris_counts), (True, lyon, lyon_counts)):
+        for job in jobs:
+            key = job["N° bon" if is_lyon else "intervention_id"]
+            if counts[key] != 1 or job["Etat" if is_lyon else "statut"].lower() != "terminee":
                 continue
-            months = WARRANTY_MONTHS[brand]
-            if start <= d < start + timedelta(days=round(months * 30.44)) and d + timedelta(days=60) < REPLAY:
-                expired.append(float(catalog[ref]["prix_achat_ht"]) * float(p["quantite"]) + 65)
+            if job["Résultat" if is_lyon else "resultat"] != "resolu":
+                continue
+            machine = parc.get(job["Matériel" if is_lyon else "equipement_id"])
+            if not machine or machine["client_ref"] != job["Code client" if is_lyon else "client_ref"]:
+                continue
+            start = day(machine["date_mise_en_service"])
+            d = day(job["Date interv" if is_lyon else "debut_intervention"])
+            brand = machine["marque"]
+            if not start or not d or d < start or d + timedelta(days=60) >= REPLAY or brand not in WARRANTY_MONTHS:
+                continue
+            if (d.year, d.month, d.day) >= (start.year + WARRANTY_MONTHS[brand] // 12, start.month, start.day):
+                continue
+            for p in parts[key]:
+                ref = p["ref_piece"]
+                item = catalog[ref]
+                if item["famille"] in CONSUMABLES or item["marque"] != brand or (key, ref) in filed:
+                    continue
+                expired[key, ref] = expired.get((key, ref), Decimal(65)) + Decimal(item["prix_achat_ht"]) * Decimal(p["quantite"])
+    warranty_gap = sum(expired.values(), Decimal(0))
     print("\n== Warranty ==")
-    print(f"   filed in window {len(filed_year)}, credits {euro(sum(float(g['avoir_ht']) for g in filed_year))}")
-    print(f"   Paris replacements under warranty never filed and past 60 days: {len(expired)} = {euro(sum(expired))} HT (BUSINESS.md uses 80 = €17,816)")
-    late_refused = sum(float(g["montant_reclame_ht"]) for g in filed_year if g["statut"] == "refusée (hors délai)")
+    print(f"   filed in window {len(filed_year)}, credits {euro(sum(Decimal(g['avoir_ht']) for g in filed_year))}")
+    print(f"   expired potential claims across both branches: {len(expired)} = €{warranty_gap:,.2f} HT")
+    late_refused = sum(Decimal(g["montant_reclame_ht"]) for g in filed_year if g["statut"] == "refusée (hors délai)")
     pending = [g for g in filed_year if g["statut"] == "en attente"]
-    print(f"   refused as late: {euro(late_refused)}; pending without credit: {len(pending)} = {euro(sum(float(g['montant_reclame_ht']) for g in pending))}")
+    print(f"   refused as late: {euro(late_refused)}; pending without credit: {len(pending)} = {euro(sum(Decimal(g['montant_reclame_ht']) for g in pending))}")
 
     # ---- absences, Saturday, preventive allowance (Paris, invoices linked by visit) ----
-    inv_by_visit: dict[str, list[float]] = defaultdict(list)
+    inv_by_visit: dict[str, list[Decimal]] = defaultdict(list)
     for i in rows("finance/factures_idf_sage.csv"):
         if i["intervention_id"]:
-            inv_by_visit[i["intervention_id"]].append(float(i["montant_ht"]))
+            inv_by_visit[i["intervention_id"]].append(Decimal(i["montant_ht"]))
     absent = [r for r in paris if r["statut"] == "client_absent" and not r["contrat_id"]]
     no_bill = [r for r in absent if not inv_by_visit.get(r["intervention_id"])]
-    as_labor = [r for r in absent if inv_by_visit.get(r["intervention_id"]) and abs(inv_by_visit[r["intervention_id"]][0] - 79) > 0.6]
+    as_labor = [r for r in absent if inv_by_visit.get(r["intervention_id"]) and inv_by_visit[r["intervention_id"]][0] != 79]
     print("\n== Absences (Paris, out of contract) ==")
     print(f"   {len(absent)} absences; unbilled {len(no_bill)} = {euro(len(no_bill) * 79)}; billed other than travel {len(as_labor)}")
     sat = [r for r in paris if r["statut"] == "terminee" and datetime.strptime(r["debut_intervention"], "%Y-%m-%d %H:%M").weekday() == 5
            and r["type"] in ("depannage", "revisite")]
-    sat_lab = 0.0
+    sat_lab = Decimal(0)
     for r in sat:
         f = contracts[r["contrat_id"]]["formule"] if r["contrat_id"] in contracts else None
         if f is None or (f == "Essentiel" and r["type"] == "depannage"):
@@ -333,7 +348,7 @@ def main() -> None:
     # ---- receivables and reminders ----
     inv = []
     for r in rows("finance/factures_idf_sage.csv"):
-        inv.append((day(r["date_facture"]), day(r["date_echeance"]), day(r["date_reglement"]), float(r["montant_ttc"]), r["nb_relances"], "Paris"))
+        inv.append((day(r["date_facture"]), day(r["date_echeance"]), day(r["date_reglement"]), Decimal(r["montant_ttc"]), r["nb_relances"], "Paris"))
     for r in all_ebp:
         inv.append((day(r["Date"]), day(r["Echéance"]), day(r["Réglée le"]), fr_number(r["Total TTC"]), r["Relances"], "Lyon"))
     open_inv = [x for x in inv if x[0] and x[0] <= REPLAY and (x[2] is None or x[2] > REPLAY) and x[3] > 0]
@@ -360,7 +375,7 @@ def main() -> None:
     # ---- adjacent levers ----
     express = [c for c in contracts.values() if c["reconduction"] == "expresse" and c["statut"] == "échu non renouvelé"]
     print("\n== Adjacent levers ==")
-    print(f"   express contracts expired unrenewed {len(express)} = {euro(sum(float(c['prix_annuel_ht']) for c in express))} HT a year")
+    print(f"   express contracts expired unrenewed {len(express)} = {euro(sum(Decimal(c['prix_annuel_ht']) for c in express))} HT a year")
     overdue_out = contract_overdue = unknown_charge = 0
     for e in parc.values():
         g = GWP.get(e["fluide"])
@@ -382,37 +397,37 @@ def main() -> None:
 
     # ---- Lyon parts written only in Observations ----
     ref_re = re.compile(r"\b([A-Z]{4,5}-[A-Z]{3}-\d{3})\b")
-    inv_ref: dict[str, list[float]] = defaultdict(list)
+    inv_ref: dict[str, list[Decimal]] = defaultdict(list)
     for i in all_ebp:
         if i["Réf. bon"]:
             inv_ref[i["Réf. bon"]].append(fr_number(i["Total HT"]))
-    notes_only = notes_billed_without = 0
-    parts_gap = 0.0
+    notes_only = notes_to_check = 0
+    parts_gap = Decimal(0)
     example = ""
-    for v in rows("interventions/interventions_lyon.csv"):
+    for v in ly_all:
         d = day(v["Date interv"])
         if d is None or v["Etat"] != "TERMINEE" or v["Résultat"] != "resolu" or parts[v["N° bon"]] or v["Type"] not in ("DEP", "RETOUR"):
             continue
-        refs = [x for x in ref_re.findall(v["Observations"]) if x in catalog]
-        if not refs:
+        noted_refs = [x for x in ref_re.findall(v["Observations"]) if x in catalog]
+        if not noted_refs:
             continue
         notes_only += 1
         f = plan(v["Matériel"].strip(), v["Code client"], d)
         lab = labor(minutes(v["Durée"]), 86)
         base = ((69 if f is None else 0) + (lab if f in (None, "Essentiel") else 0)) if v["Type"] == "DEP" else (lab if f is None else 0)
-        part = float(catalog[refs[0]]["prix_vente_ht"]) if f != "Premium" else 0.0
+        part = Decimal(catalog[noted_refs[0]]["prix_vente_ht"]) if f != "Premium" else Decimal(0)
         billed = inv_ref.get(v["N° bon"], [])
-        if in_window(d) and part > 0 and len(billed) == 1 and abs(billed[0] - base) < 0.6:
-            notes_billed_without += 1
+        if in_window(d) and part > 0 and len(billed) == 1 and billed[0] == base:
+            notes_to_check += 1
             parts_gap += part
             if not example and f is None:
-                example = f"{v['N° bon']} {v['Code client']} {refs[0]} billed €{billed[0]:.2f} without €{part:.2f}"
+                example = f"{v['N° bon']} {v['Code client']} {noted_refs[0]} billed €{billed[0]:.2f} catalog €{part:.2f}"
     print("\n== Lyon parts written only in free-text notes ==")
-    print(f"   resolved breakdowns and returns citing an installed part with no parts row (all history): {notes_only}")
-    print(f"   12 months, invoiced without the part: {notes_billed_without} visits = {euro(parts_gap)} HT; example {example}")
+    print(f"   resolved breakdowns and returns citing a part with no parts row (all history): {notes_only}")
+    print(f"   12 months, bill equals estimated base, check parts: {notes_to_check} visits = {euro(parts_gap)} HT; example {example}")
 
     # ---- data the spec reuses: supplier lead time, caller numbers, Saturday roster, initials ----
-    by_id = {r["intervention_id"]: r for r in rows("interventions/interventions_idf.csv")}
+    by_id = {r["intervention_id"]: r for r in paris_source}
     gaps = sorted((datetime.strptime(r["debut_intervention"], "%Y-%m-%d %H:%M") - datetime.strptime(o["debut_intervention"], "%Y-%m-%d %H:%M")).days
                   for r in by_id.values() if r["type"] == "revisite" and (o := by_id.get(r["intervention_origine"])) and o["resultat"] == "piece_a_commander")
     teams = jsonl("messagerie/teams.jsonl")
@@ -427,14 +442,13 @@ def main() -> None:
     roster_sat = [r for r in rows("rh/planning_techniciens.csv") if r["date"] == "2026-12-05"]
     print(f"   roster 5 December: {len(roster_sat)} technicians, on call {sum(r['astreinte'] == 'oui' for r in roster_sat)}")
     initials = Counter(s["initiales"] for s in staff if s["site"] == "Vénissieux")
-    print(f"   shared initials at Vénissieux: {dict((k, n) for k, n in initials.items() if n > 1)}")
+    print("   shared initials at Vénissieux:", {k: n for k, n in initials.items() if n > 1})
     claims = jsonl("messagerie/courriels.jsonl")
     replies = [e for e in claims if e.get("boite") == "achats@brevane-fc.fr" and str(e.get("objet", "")).startswith("Votre demande GAR-")]
     print(f"   achats@ manufacturer replies on claims: {len(replies)}")
 
     # ---- interview claims vs data ----
     dep_done = [r for r in by_id.values() if r["type"] == "depannage" and r["statut"] == "terminee"]
-    ly_all = rows("interventions/interventions_lyon.csv")
     ly_dep = [r for r in ly_all if r["Type"] == "DEP" and r["Etat"] == "TERMINEE"]
     sav_ans = [r for r in calls_all if r["file"].startswith("SAV") and r["decroche"] == "oui"]
     tagged = [r for r in sav_ans if r["motif"]]
@@ -451,21 +465,21 @@ def main() -> None:
 
     # ---- totals ----
     office_value = eb - ea
-    leak = lyon_unbilled + parts_gap + 17816
-    print("\n== Cost per visit ==")
-    before = {"technician": tech_visit, "van": van_visit, "office": eb / visits, "returns": part_returns * ret_cost / visits, "lost revenue": leak / visits}
+    leak = lyon_unbilled + parts_gap + warranty_gap
+    print("\n== Per-visit scenario index (returns already included in visit volumes) ==")
+    before = {"technician": tech_visit, "van": van_visit, "office": eb / visits, "returns": part_returns * ret_cost / visits, "lost revenue": float(leak / visits)}
     after = {"technician": tech_visit - route_h * tech_rate / visits, "van": van_visit - route_km * EUR_PER_KM / visits, "office": ea / visits,
              "returns": part_returns * (1 - RETURNS_AVOIDED[0]) * ret_cost / visits,
-             "lost revenue": ((lyon_unbilled + parts_gap) * (1 - RECOVERY_LYON[0]) + 17816 * (1 - RECOVERY_WARRANTY[0])) / visits,
+             "lost revenue": float(((lyon_unbilled + parts_gap) * (1 - RECOVERY_LYON[0]) + warranty_gap * (1 - RECOVERY_WARRANTY[0])) / visits),
              "subscription": PRICE_MONTH * 12 / visits}
-    for k in before:
-        print(f"   {k:<20} {before[k]:7.2f} -> {after[k]:7.2f}")
+    for k, value in before.items():
+        print(f"   {k:<20} {value:7.2f} -> {after[k]:7.2f}")
     for k in ("subscription",):
         print(f"   {k:<20} {'':>7}    {after[k]:7.2f}")
     tb, ta = sum(before.values()), sum(after.values())
-    print(f"   TOTAL {tb:.2f} -> {ta:.2f} ({ta - tb:+.2f}, {(ta - tb) / tb:+.1%}); economic value {euro((tb - ta) * visits)} a year")
+    print(f"   TOTAL {tb:.2f} -> {ta:.2f} ({ta - tb:+.2f}, {(ta - tb) / tb:+.1%}); annualized index difference {euro((tb - ta) * visits)}")
 
-    print("\n== Cash in the P&L ==")
+    print("\n== Estimated annual scenarios (not realized cash) ==")
     for idx, label in ((0, "conservative"), (1, "upper")):
         avoided = part_returns * RETURNS_AVOIDED[idx]
         freed_h = avoided * ret_min / 60 + route_h + report_h
@@ -473,16 +487,16 @@ def main() -> None:
         items = {
             "Lyon recovered": lyon_unbilled * RECOVERY_LYON[idx],
             "Lyon parts billed": parts_gap * RECOVERY_LYON[idx],
-            "warranty credits": 17816 * RECOVERY_WARRANTY[idx] + late_refused,
-            "extra paid repairs": repairs * 100 - avoided * 20,
-            "van km": (avoided * KM_PER_VISIT + route_km) * EUR_PER_KM,
-            "absence travel billed": len(no_bill) * 79,
-            "subscription": -PRICE_MONTH * 12,
+            "warranty credits": warranty_gap * RECOVERY_WARRANTY[idx] + late_refused,
+            "extra paid repairs": Decimal(str(repairs * 100 - avoided * 20)),
+            "van km": Decimal(str((avoided * KM_PER_VISIT + route_km) * EUR_PER_KM)),
+            "absence travel billed": Decimal(len(no_bill) * 79),
+            "subscription": Decimal(-PRICE_MONTH * 12),
         }
         print(f"   {label}: " + ", ".join(f"{k} {euro(v)}" for k, v in items.items()) + f" -> TOTAL {euro(sum(items.values()))}"
               f" ({repairs:,.0f} repairs from {freed_h:,.0f} h)")
     print(f"   capacity: office {hb - ha:,.0f} h = {(hb - ha) / HOURS:.1f} FTE, {euro(office_value)}")
-    print(f"   Saturday surcharge not yet billed (potential): {euro(sat_lab / 2)}")
+    print(f"   Saturday surcharge scenario (excluded from totals): {euro(sat_lab / 2)}")
     sms = visits * SMS_PER_VISIT * EUR_PER_SMS
     print(f"\n== SaaS == price {euro(PRICE_MONTH * 12)} a year; SMS {euro(sms)} a year ({euro(sms / 12)} a month)")
 

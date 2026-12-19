@@ -1,15 +1,20 @@
 {% set n = risk.counts %}
-<header>
-  <p class="muted">Paris et Lyon · Proposition pour Marion</p>
+<div class="toolbar">
   <h1>Du bon signé à la facture</h1>
-</header>
+  <small>Pilote de 30 jours · Paris et Lyon</small>
+</div>
 
+<section class="card stack">
+  <h2>Délai médian entre la visite et la facture</h2>
+  {% for city, cohort, color in [('Lyon',lyon,'var(--orange)'),('Paris',paris,'var(--ink)')] %}
+    <div class="stack">
+      <div class="toolbar"><b>{{city}} · {{cohort.count}} dossiers</b><strong>{{cohort.days|int}} jours</strong></div>
+      <div style="background:{{color}};height:1.25rem;width:{{100 * cohort.days / lyon.days}}%"></div>
+    </div>
+  {% endfor %}
+  <small>Du 1ᵉʳ décembre 2025 au 30 novembre 2026 · jours calendaires</small>
+</section>
 <div class="grid">
-  <article class="metric">
-    <span>Facturation à Lyon</span>
-    <strong>{{ lyon.days|int }} jours</strong>
-    <small>Médiane après visite · {{ paris.days|int }} jours à Paris</small>
-  </article>
   <article class="metric">
     <span>Estimation sans facture identifiée</span>
     <strong>{{ risk.totals.unmatched|money }} HT</strong>
@@ -23,8 +28,8 @@
 </div>
 
 <div class="grid">
-  <section class="card">
-    <h2>Pourquoi agir dès la signature ?</h2>
+  <details class="card">
+    <summary>Pourquoi agir dès la signature ?</summary>
     <p>À Lyon, {{ n.entered }} des {{ n.unmatched }} visites sans facture identifiée
       avaient déjà été saisies. Le bureau doit suivre le bon jusqu’à la confirmation EBP.</p>
     <p class="muted">Du 20 octobre 2025 au 19 octobre 2026 · {{ n.billable }} visites
@@ -48,9 +53,9 @@
         à ce stade ni comptés dans les gains du pilote. Vérifier la machine et les
         prestations avant tout ajustement.</p>
     </details>
-  </section>
-  <section class="card">
-    <h2>Délais avant le pilote</h2>
+  </details>
+  <details class="card">
+    <summary>Délais avant le pilote</summary>
     <p class="muted">Du 1ᵉʳ décembre 2025 au 30 novembre 2026 · jours calendaires</p>
     {% for label, days, count in [('Visite → saisie à Lyon', reporting.days, reporting.entries),
                                   ('Saisie → facture à Lyon', lyon.after_entry, lyon.entries),
@@ -72,7 +77,7 @@
         {{ lyon.capital|money }} de trésorerie si le paiement avançait d’autant.</p>
       <p>Ce décalage n’augmente pas la marge.</p>
     </details>
-  </section>
+  </details>
 </div>
 
 <section class="card">
@@ -81,10 +86,11 @@
     à Lyon et 25 % d’appels de suivi en moins pour 100 visites, sans hausse des litiges.
     Vérifier aussi les arrivées dans la fenêtre annoncée et les bons transmis le jour même.</p>
   <p>Après validation du budget, la poursuite nécessite un accord explicite à
-    {{ monthly|money }} HT par mois, soit {{ annual|money }} HT par an. Au-delà de 10 000 €,
-    l’engagement annuel nécessite l’accord préalable de Maître Claire Dorval, administratrice judiciaire.
-    Les scénarios
-    ci-dessous concernent la productivité parisienne et incluent l’abonnement des deux agences.</p>
+    {{ monthly|money }} HT par mois, résiliable sans engagement annuel.
+    Douze mois représentent {{ annual|money }} HT. Vérifier les autorisations requises avant signature.
+  </p>
+  <details><summary>Scénarios de productivité à Paris</summary>
+  <p>Les montants incluent l’abonnement des deux agences.</p>
   <div class="grid">
     {% for name, repairs, returns, net in forecast %}
       <div>
@@ -97,4 +103,5 @@
   <p class="muted">Hypothèses sans garantie de gain · 100 € de marge par réparation et 20 €
     de main-d’œuvre facturée en moins par retour évité. Vérifier aussi les surcoûts
     logistiques et les heures supplémentaires avant de renouveler.</p>
+  </details>
 </section>

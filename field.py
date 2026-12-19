@@ -2019,10 +2019,28 @@ def context(s: dict, args: dict) -> dict:
     return_job = s["jobs"].get(f"RET-{job_id}") if job_id else None
     followup = s.get("field_followups", {}).get(job_id)
     reschedule = s.get("reschedule_requests", {}).get(job_id)
+    machine = equipment or {}
+    brand = machine.get("marque", "")
+    start = _parse_day(machine.get("date_mise_en_service"))
+    years = warranty.YEARS.get(brand, 0)
+    check_warranty = (
+        bool(years)
+        and machine.get("client_ref") == job.get("client_ref")
+        and day <= s["now"].date() <= day + timedelta(days=60)
+        and (
+            not start
+            or start <= day
+            and (day.year, day.month, day.day)
+            < (start.year + years, start.month, start.day)
+        )
+    )
     catalog_parts = [
         {
             "ref": ref,
             "label": row.get("libelle", ""),
+            "warranty": check_warranty
+            and row.get("marque") == brand
+            and row.get("famille") not in warranty.CONSUMABLES,
             "price": _cents_from_euros(row.get("prix_vente_ht")) or 0,
         }
         for ref, row in sorted(_catalog().items())

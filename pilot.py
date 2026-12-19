@@ -10,7 +10,7 @@ from evidence import Row, parse_day, read_csv
 
 START, END = date(2025, 12, 1), date(2026, 11, 30)
 RISK_START, RISK_END = date(2025, 10, 20), date(2026, 10, 19)
-MONTHLY = 99_000
+MONTHLY = 79_000
 
 
 def _cents(value: str) -> int:

@@ -4,8 +4,8 @@
 
 The [product spec](SPEC.md) describes how Pilo works. This document sizes what that workflow is worth to Brévane and sets the commercial offer.
 
-- **Source.** Every measured figure comes from the [organizer export](https://github.com/abhinxx/kaoly-hackathon-2026/tree/c15718258f037136489e2aea5a8225390ad3687d/data) for the 12 months from 1 December 2025 to 30 November 2026.
-- **Reproduce.** Run `python3 -B business_evidence.py` with the pinned data described in the README. The script prints every number below.
+- **Source.** Figures use the [organizer export](https://github.com/abhinxx/kaoly-hackathon-2026/tree/c15718258f037136489e2aea5a8225390ad3687d/data) with a default window of 1 December 2025 to 30 November 2026. Lyon invoice matching covers 20 October 2025 to 19 October 2026 to allow six weeks for billing. Quote acceptance uses offers sent 1 October 2025 to 30 September 2026. Receivables and leak checks use the 1 December 2026 snapshot. Caller links, interview comparisons and historical note counts use all available history.
+- **Reproduce.** Run `python3 -B business_evidence.py` with the pinned data described in the README. The script prints the main calculations. The earlier Paris forecast and working capital estimate are reproduced in `pilot.py`.
 - **Assumptions.** They are labeled **A1–A9** and listed at the end. Interview durations come from the staff interviews and were not timed.
 - **Caveat.** The data is synthetic, so treat every gain as an estimate to verify during the pilot.
 
@@ -14,40 +14,40 @@ The [product spec](SPEC.md) describes how Pilo works. This document sizes what t
 | | Value |
 |---|---|
 | Annual volume | **27,533 visits** (20,980 Paris, 6,553 Lyon), including 16,886 breakdowns |
-| Cost of a visit today | **€100.29** in technician time, van, office handling, part-related returns and lost revenue |
-| Cost of a visit with Pilo | **€89.57**, or **€10.71 less (−10.7%)** |
-| Economic value per year | **€295k** |
-| Of which cash in the P&L, year one | **€185k** in the conservative case, **€239k** in the upper case |
+| Baseline scenario per visit | **€100.29** in technician time, van, office handling, part-related returns and lost revenue |
+| Pilot scenario per visit | **€89.57**, or **€10.71 less (−10.7%)** |
+| Annualized difference in the scenario index | **€295k** |
+| Separate first-year opportunity estimate | **€185k** in the conservative case, **€239k** in the upper case |
 | Office capacity freed | **4,641 hours a year, or 2.9 full-time equivalents**, with no hiring or layoff |
 | Price | **€790 HT per month, or €9,480 HT a year**, under the €10,000 safeguard threshold |
-| Payback | About **20×** the subscription in cash in year one |
+| Modeled opportunity relative to fees | About **20×** the subscription in the conservative scenario |
 
-The [safeguard plan](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/cr_codir_2026-11-19.md) needs about €1M a year of better results. The core workflow brings in 18–24% of that in cash. It also absorbs the office work of the two hires the administrator refused. The [adjacent levers](#adjacent-levers-on-the-same-data) use the same data and are larger.
+The [safeguard plan](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/cr_codir_2026-11-19.md) needs about €1M a year of better results. The modeled opportunity amounts to 18–24% of that target before validation, collection risk and extra operating costs. Compare freed hours with the work of the two requested hires during the pilot. See [adjacent levers](#adjacent-levers-on-the-same-data) for other opportunities to evaluate separately.
 
 ## What Pilo optimizes
 
 | Area | Today (measured) | What Pilo changes | Value counted |
 |---|---|---|---|
 | **Arrival questions and call load** | 42,716 service calls a year, 15.1% unanswered (31% on Monday mornings in Paris). 7,739 answered calls tagged *suivi d'intervention* take 384 h. The Paris dispatcher spends 1 h 30 a day on arrival times. | One arrival window shared by dispatch, technician and customer, with an SMS at each milestone | 25% fewer follow-up calls, half the dispatcher's arrival time |
-| **Booking and intake** | 16,886 breakdown requests, 72% by phone. Each takes 4 min to create and 1–2 min to check the contract. Aircall already links 3,207 mobile numbers to customers, including 720 Lyon customers. | Verified customers book from the catalog. Priority, deadline and coverage are computed automatically. Known caller numbers are proposed to staff as contacts to confirm. | 30% of requests self-booked, every contract check automatic |
+| **Booking and intake** | 16,886 breakdown requests, 72% by phone. Each takes 4 min to create and 1–2 min to check the contract. Aircall records 3,207 customer and mobile number pairs, including 720 Lyon customers. | Verified customers book from the catalog. Priority, deadline and coverage are computed automatically. Known caller numbers are proposed to staff as contacts to confirm. | 30% of requests self-booked, every contract check automatic |
 | **Technician routing** | Paris visits average 48 min of travel and 88 min on site. Assignment is done by eye with no written rule. | Only feasible slots are offered. Offers go out in circles, closest and best-placed first, and the first eligible technician to accept wins. | 3% less travel (A5) |
 | **Response time** | Paris P1 median of about 17 h against a same-day target. 37% of Premium P1 visits start within the promised 4 h. | Deadline equals the earlier of the priority target and the contract guarantee. Dispatch is alerted when no slot meets it. | Not costed: retention and contract compliance |
 | **Parts and returns** | 4,355 visits ended with a part to order. 43% of recent Paris cases had the part in another van. A return costs €63. | Pilo predicts likely parts, finds them in vans and depots and holds them before departure. It also tells the technician where to pick them up. | 15–30% of these returns avoided (A3) |
 | **Field reports** | Paris reports take 5 min in the app. Lyon reports are on paper and take a median 7 days to be re-entered. One full-time assistant re-enters them. | Reports are prefilled and signed on the phone. | 2 min saved on 70% of reports (A6), 90% of Lyon re-entry removed |
-| **Automatic invoicing** | 16,590 Paris invoices for one billing assistant, about 5.8 min each. Lyon takes 15 days from visit to invoice. 417 billable Lyon visits had no invoice (€85,437 HT). 63 were invoiced after the six-week cutoff. | A draft is created at the second signature. Clean drafts are approved in batches. Pilo counts down to month-end and to the six-week cutoff. | Half the preparation time (A7). 80–100% of the Lyon leak recovered (A4). |
-| **Parts installed but not billed** | Lyon technicians write installed parts only in free-text notes, for example *Change (SONDE-UNI-100)*. 1,111 resolved visits have no parts row. In 12 months, 306 were invoiced without the part: €58,346 HT. For example, `LY25-5656` was billed €172 without its €273.46 controller. | The technician confirms installed parts at closeout, and the draft prices them from the catalog. | 80–100% recovered (A4) |
+| **Automatic invoicing** | 16,590 Paris invoices for one billing assistant, about 5.8 min each. Lyon takes 15 days from visit to invoice. 417 Lyon visits lacked a matching invoice (estimated €85,437 HT). 63 were invoiced after the six-week cutoff. | A draft is created at the second signature. Clean drafts are approved in batches. Pilo counts down to month-end and to the six-week cutoff. | Half the preparation time (A7). 80–100% of the Lyon leak recovered (A4). |
+| **Parts mentioned in notes** | 1,111 resolved Lyon visits across the export cite a part without a parts row. In 12 months, 306 invoices matched the estimated base amount. Pricing each first cited part once gives €58,346 HT. `LY25-5656` has a €172 invoice and mentions a €273.46 controller. | Check installation, quantity, coverage, customer authorization and any prior billing before adding a draft line. | 80–100% recovery scenario subject to verification (A4) |
 | **Billing errors** | 214 covered Lyon visits invoiced anyway (€39,478 HT). 214 disputes a year. The CFO and the Lyon director spend 4 h a week on them. | Coverage comes from the contract valid on the service date, and every line shows its source. | 75% of dispute time removed. The overcharge is not counted as a gain. |
 | **Absences** | 365 out-of-contract absences in Paris. 32 were unbilled and 99 were billed as something other than the travel fee. | One rule: travel fee only out of contract, nothing under contract | €2,528 of unbilled travel. Corrections avoid disputes. |
-| **Payment reminders** | €1.94M TTC overdue. 623 Paris invoices (€543,792) are more than 13 days late with no reminder recorded. 219 Lyon invoices (€149,267) have an unknown count. Reminders are sent one by one, 3 h a day. | Automatic reminders on Brévane's current schedule. Disputes pause them. Formal notices are approved by a person. | 80% of reminder time. Cash timing is not counted as profit. |
-| **Warranty claims** | 53 claims a year bring in €5,381 of credit notes. 80 potential claims worth €17,816 HT expired unfiled (an independent Paris recount finds 71, €16,651). 7 were refused as late (€1,567), and 15 are pending without a credit (€3,838). 18 can still be filed on 1 December (€4,722.50). | Evidence is collected at closeout. Email channels file automatically. Other channels open a ticket with a 60-day countdown. The 80 manufacturer replies in `achats@` update each claim's status and expected credit. | 75–100% of expiring credits filed, all late refusals avoided |
-| **Parts arrival** | The buyer spends 30 min a day telling dispatch a part arrived. The Paris dispatcher spends 1 h a day rescheduling returns. A first visit is followed by its return in a median of 4 days (90th percentile 11). `#magasin` reports *rupture fournisseur, 8 jours* 632 times. | Receipt triggers rescheduling and offers new slots to the customer. The expected delivery date is prefilled from that history. | Notification removed, 75% of rescheduling |
+| **Payment reminders** | €1.94M TTC overdue. 623 Paris invoices (€543,792) are at least 13 days late with no reminder recorded. 219 Lyon invoices (€149,267) have an unknown count. Reminders are sent one by one, 3 h a day. | Automatic reminders on Brévane's current schedule. Disputes pause them. Formal notices are approved by a person. | 80% of reminder time. Cash timing is not counted as profit. |
+| **Warranty claims** | 53 claims a year bring in €5,381 of credit notes. 80 potential claims worth €17,816 HT expired unfiled across both branches. 7 were refused as late (€1,567), and 15 are pending without a credit (€3,838). 18 can still be filed on 1 December (€4,722.50). | Evidence is collected at closeout. Email channels file automatically. Other channels open a ticket with a 60-day countdown. The 80 manufacturer replies in `achats@` update each claim's status and expected credit. | 75–100% of expiring credits filed, all late refusals avoided |
+| **Parts arrival** | The buyer spends 30 min a day telling dispatch a part arrived. The Paris dispatcher spends 1 h a day rescheduling returns. A first visit is followed by its return in a median of 4 days (90th percentile 11). `#magasin` reports *rupture fournisseur, 8 jours* 632 times. | Receipt triggers rescheduling and offers new slots to the customer. The buyer confirms the delivery date separately from the historical return delay. | Notification removed, 75% of rescheduling |
 | **Contract obligations** | 537 contract machines are overdue for a leak check. 427 preventive visits owed in Paris were not done. | Pilo proposes due checks and visits to dispatch and counts each plan's allowance. | Not costed: compliance and renewals |
 | **Saturday and on-call** | The rate card adds 50% to labor. No Paris breakdown or return was ever done on a Saturday in the history. On Saturday 5 December, 21 visits are planned and all 14 rostered technicians are on call. | The surcharge is shown before booking and on the draft. | Not counted: no history |
 | **Quotes** | Quotes sent within 2 days are accepted 44.2% of the time (176 of 398), against 30.8% after 7 days (346 of 1,122). 124 open offers are worth €1.54M HT. | Office queues for quotes to send or follow up | Not counted: face value is not margin |
 
-## Cost of one visit, before and after
+## Per-visit scenario index
 
-All amounts are per visit, averaged over 27,533 visits.
+The calculation averages over 27,533 visits. These already include returns, which the model also prices separately. Use the index for comparing assumptions only. It overstates unit costs and the annualized difference must never be added to the annual scenarios. Differences use unrounded inputs, so the two displayed totals differ by one extra cent.
 
 | Component | Before | With Pilo | How it is computed |
 |---|---:|---:|---|
@@ -55,11 +55,11 @@ All amounts are per visit, averaged over 27,533 visits.
 | Van | €14.00 | €13.58 | 40 km per visit (A1) at €0.35/km (A2). 3% fewer km. |
 | Office handling | €5.86 | €2.07 | €161,255 → €56,974 a year (table below) |
 | Returns for a missing part | €10.03 | €8.52 | 4,355 returns at about €63 each, 15% avoided (A3) |
-| Lost revenue | €5.87 | €1.21 | Lyon unbilled work, Lyon parts not billed and expired warranties, 80% and 75% recovered (A4) |
+| Potential billing gaps | €5.87 | €1.21 | Unmatched Lyon visits, parts mentioned in notes and expired warranty opportunities, 80% and 75% recovered (A4) |
 | Pilo subscription | — | €0.34 | €9,480 a year, SMS included |
 | **Total** | **€100.29** | **€89.57** | **−€10.71 per visit (−10.7%)**, or €295k a year |
 
-This excludes parts, overheads and the margin on billed work. It only measures what a visit costs Brévane to deliver, bill and collect.
+This excludes the cost of parts, overheads and the margin on billed work.
 
 ### Office time per year
 
@@ -107,7 +107,7 @@ Freed time is **capacity, not savings**, because no one is laid off. It becomes 
 | Van running costs (avoided returns and shorter routes) | €20,709 | €29,855 | Cost |
 | Absences billed at the travel fee | €2,528 | €2,528 | Revenue |
 | Pilo subscription | −€9,480 | −€9,480 | Cost |
-| **Cash in the P&L** | **€184,925** | **€239,484** | |
+| **Estimated opportunity after subscription** | **€184,925** | **€239,484** | |
 | Office capacity freed | 4,641 h, or 2.9 FTE (€104,280) | | Capacity, no layoff |
 | Overdue invoices reminded on schedule | €543,792 in Paris, plus €149,267 in Lyon once the history is checked | | Cash timing, not profit |
 | Lyon invoices issued up to 7 days earlier | About €16,088 of working capital ([earlier spec analysis](SPEC.md)) | | Cash timing, not profit |
@@ -125,7 +125,7 @@ Freed time is **capacity, not savings**, because no one is laid off. It becomes 
 
 Following the earlier spec method, half of these hours become paid work at 2.25 h and €100 contribution per repair. That gives 543 repairs in the conservative case and 795 in the upper case. Each avoided out-of-contract return loses about €20 of billed labor.
 
-The capacity row answers the CEO's question in the [November committee](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/cr_codir_2026-11-19.md): can AI absorb the customer service and sales administration workload she cannot hire for?
+The capacity row answers the CEO's question in the [November committee](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/cr_codir_2026-11-19.md): can the workflow absorb the customer service and sales administration workload she cannot hire for?
 
 ### Earlier Paris productivity scenarios
 
@@ -146,7 +146,7 @@ These levers are not included in the gain above. They reuse the same records and
 | Lever | Brévane rule or source | Measured |
 |---|---|---|
 | **Contract renewals** | Contracts signed since 2023 end unless the customer signs the renewal. The contract manager must send the proposal a month before expiry ([contract terms](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/conditions_contrats_2026.md)). | 223 express contracts expired without renewal, worth €306,260 HT a year |
-| **Leak checks for out-of-contract customers** | Mandatory every 12 months from 5 t CO2e. A sale for customers without a contract. The QHSE manager says they are never offered ([memo](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/memo_fluides_frigorigenes_2026.md)). | Up to €476,115 HT at the rate card for overdue or never-checked machines. 2,794 machines have an unknown charge. |
+| **Leak checks for out-of-contract customers** | The pilot screens from 5 t CO2e after 365 days and from 50 t after 182 days, including machines with no recorded check. A sale for customers without a contract. The QHSE manager says they are never offered ([memo](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/memo_fluides_frigorigenes_2026.md)). | Up to €476,115 HT at the rate card for overdue or never-checked machines. 2,794 machines have an unknown charge. |
 | **Contract prospects** | A field sales rep: customers with three breakdowns a year and no contract are the best prospects. | 1,990 customers without an active contract had three or more breakdowns in 12 months. They paid a median €1,282 HT in repairs. |
 | **Van kit** | The 2019 kit was never revised. | Only 7 of the 20 most-installed parts are in the kit. 65% of kit lines in vans are below target. |
 | **Faster quotes** | Sales admin delay rose from 2 days to about a week (September committee). | 44.2% acceptance when sent within 2 days against 30.8% after 7 days |
@@ -155,9 +155,9 @@ These levers are not included in the gain above. They reuse the same records and
 
 **Offer to Brévane.** €790 HT a month for both branches, every user and every role.
 
-- **Included:** SMS, routing, hosting, setup and support.
+- **Included:** SMS, routing, hosting, setup, training and support.
 - **Terms:** monthly and cancellable, with no setup fee and no annual commitment.
-- **Approval:** twelve months cost **€9,480 HT**. That is under the €10,000 threshold above which the [safeguard procedure](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/procedure_sauvegarde_2026-10.md) needs the administrator's approval, so the CEO can sign it herself.
+- **Approval:** twelve months cost **€9,480 HT**. That is under the €10,000 threshold above which the [safeguard procedure](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/procedure_sauvegarde_2026-10.md) requires the administrator's approval for investments. Confirm budget and signing authority before commitment.
 - **Pilot:** 30 days on both branches at the same price.
 - **No guarantees:** no staffing change and no guaranteed savings.
 
@@ -185,11 +185,11 @@ These levers are not included in the gain above. They reuse the same records and
 | Pro | 16 to 80 | €790 | €9,480 |
 | Multi-site | More than 80 | Quote | — |
 
-Every plan stays under €10,000 a year. Customer and office users are unlimited, and up to three SMS per visit are included.
+Starter and Pro stay under €10,000 HT a year. Review each Multi-site quote separately. Customer and office users are unlimited. Three SMS per visit is a cost assumption. Each additional SMS per visit on average costs about €103 a month at this volume. At seven SMS per visit the modeled margin turns negative. Measure actual milestone traffic before renewal.
 
 ## Pilot measurement and renewal
 
-Compare similar routes and workdays before and during the pilot. Track:
+Compare similar routes and workdays before and during the pilot. Target a median of seven days or less from visit to invoice in Lyon and 25% fewer follow-up calls per 100 visits without increasing disputes. Track the following measures.
 
 - arrival inquiries per 100 visits;
 - actual arrivals inside the departure estimate, and visits without an estimate;
@@ -209,15 +209,15 @@ Keep the original estimate for scoring even after later updates. Separate faster
 | A1 | 40 km per visit | Senior technician interview: 120 km a day for about three visits |
 | A2 | €0.35 per km for a van | Running-cost estimate. Vehicles are not split out in the accounts. |
 | A3 | 15% (upper 30%) of part returns avoided | Spec base case. 43% of recent cases had the part in another van. |
-| A4 | 80% (upper 100%) of Lyon unbilled work and unbilled Lyon parts, and 75% (upper 100%) of expiring warranties recovered | Some visits are ambiguous or legitimately free, some claims will be refused, and the first part cited in a note is priced once at catalog |
+| A4 | 80% (upper 100%) of estimated Lyon billing gaps and parts flagged in notes, and 75% (upper 100%) of expiring warranties recovered | Some visits are ambiguous or legitimately free, some claims will be refused, and the first part cited in a note is priced once at catalog |
 | A5 | 3% less travel per visit | Spec base case for routing the nearest eligible technician |
 | A6 | 2 minutes saved on 70% of reports | Spec base case for prefilled reports |
 | A7 | 50% of invoice preparation removed | Batch approval of clean drafts. Time per invoice assumes the billing assistant works only on invoices. |
-| A8 | 3 SMS per visit at €0.045 | Confirmation, approach and report or invoice |
+| A8 | 3 SMS per visit at €0.045 | Illustrative average across all visits, including customers reached by email. The workflow sends one SMS per milestone or material change to confirmed mobile recipients. |
 | A9 | Share of each office task removed | 30% of requests self-booked, 25% fewer follow-up calls (spec target), 50% of arrival questions, 75–100% of lookups and notifications, 90% of Lyon re-entry, 75% of dispute time, 80% of reminder time |
 
-- **Lyon unbilled work.** It is rebuilt from the rate card and the contract valid on the visit date. The rebuilt amount matches 90% of referenced EBP invoices exactly ([spec](SPEC.md#invoicing-sending-and-collections)).
+- **Unmatched Lyon work.** It is rebuilt from the rate card and the contract valid on the visit date. The rebuilt amount matches 90% of referenced EBP invoices exactly ([spec](SPEC.md#invoicing-sending-and-collections)).
 - **Lyon reminders.** A blank Lyon reminder count means unknown, not zero.
 - **Travel times.** Lyon visits use Paris travel times because Lyon records only a single duration.
-- **Not costed.** Saturday surcharges and preventive visits beyond the allowance are new billing rules. The history has no such cases, so they are not costed.
+- **Not costed.** Saturday surcharges and preventive visits beyond the allowance are new billing rules. The estimates do not assume past underbilling from a Saturday date or an uncertain allowance.
 - **Archived research.** The earlier collections proposal is in [COLLECTIONS.md](COLLECTIONS.md).

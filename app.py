@@ -32,10 +32,12 @@ import finance
 import leaks
 import operations
 import predictions
+import roads
 import warranty
 from evidence import read_csv
 
 app = Flask(__name__)
+app.jinja_env.globals["map_view"] = roads.map_view
 app.config.update(
     SECRET_KEY=token_urlsafe(32),
     SESSION_COOKIE_SAMESITE="Lax",
@@ -130,7 +132,9 @@ def guest() -> dict:
 def private(response: Response) -> Response:
     response.headers.update(
         {
-            "Cache-Control": "no-store",
+            "Cache-Control": "public, max-age=3600"
+            if request.endpoint == "static" and request.path.endswith(".webp")
+            else "no-store",
             "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff",
         }
@@ -274,7 +278,6 @@ def board(s: dict, args: dict) -> dict:
     jid = args.get("job", MOREL)
     if jid not in jobs:
         abort(404)
-    job = jobs[jid]
     scan = dispatch.scan(jobs)
     conflicts = {i for group in scan["overlaps"] for i in group}
     query = args.get("q", "").casefold()
@@ -311,6 +314,10 @@ def board(s: dict, args: dict) -> dict:
             j["creneau_prevu"],
         )
 
+    ids.sort(key=rank)
+    if ids and jid not in ids:
+        jid = ids[0]
+    job = jobs[jid]
     part = job["piece_attendue"]
     return {
         "job": job,
@@ -318,7 +325,7 @@ def board(s: dict, args: dict) -> dict:
         "scan": scan,
         "conflicts": conflicts,
         "staff": staff,
-        "ids": sorted(ids, key=rank),
+        "ids": ids,
         "candidates": [
             c
             for c in (dispatch.candidates(s, job) if job.get("date_prevue") else [])
