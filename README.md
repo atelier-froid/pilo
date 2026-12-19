@@ -6,11 +6,11 @@ Open the dispatch board to review appointment conflicts and missing parts. The r
 
 ## Rehearse the demo
 
-1. Open **Rendez-vous** and select Premium. Copy the simulated code, select the site and choose EQ-275562. Report “Ne fait plus de glaçons” with goods at risk. Compare the four-hour window with the Maison Morel tariff.
-2. Open **À traiter → Conflit E054**. Confirm two units with delivery before 4 December. The P1 visits take the holds. Reset in the simulation menu to compare one unit.
-3. Choose Maison Morel. Advance to 4 December at 15:10. Send the tracking link, open it in a second tab, confirm pickup in **Terrain** and add 15 minutes to the preceding stop. Depart and arrive. Location and travel time are simulated.
+1. Open **Rendez-vous → Choisir un profil de démonstration** and select Premium. Copy the simulated code, select the site and choose EQ-275562. Report “Ne fait plus de glaçons” with goods at risk. Compare the four-hour window with the Maison Morel tariff.
+2. Open **Simulation → Conflit E054**. Confirm two units with delivery before 4 December. The P1 visits take the holds. Reset in the simulation menu to compare one unit.
+3. In **Simulation**, select **Passer au 4 déc. à 15 h 10** to open Maison Morel. Send the tracking link, open it in a second tab, confirm pickup in **Terrain** and add 15 minutes to the preceding stop. Depart and arrive. Location is simulated. The route and travel time are cached IGN estimates.
 4. Open the field report, prepare and accept the quote with the buyer code, then choose **Début d’intervention**. Advance **Simulation** to 16:05 and choose **Fin d’intervention**. Confirm the installed part and both signatures. In **Finance**, select **Lyon · EBP** before batch approval and sending. Reset to 1 December for the historical queues.
-5. In **Finance** distinguish first-reminder candidates from authorized sends. Confirm missing EBP history in the replay for LY-F2026-03641. Open **Suivi financier** to inspect DV26-01695, LY26-5211 and INT-IDF-2026-19110. Open **Pilote** for the measured baseline and proposal.
+5. In **Finance** distinguish first-reminder candidates from authorized sends. Confirm missing EBP history in the replay for LY-F2026-03641. Open **Plus → Suivi financier** to inspect DV26-01695, LY26-5211 and INT-IDF-2026-19110. Open **Plus → Pilote** for the measured baseline and proposal.
 
 ```mermaid
 flowchart LR
