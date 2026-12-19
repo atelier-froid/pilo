@@ -36,7 +36,7 @@ def _window(now: datetime, job: Row, prior: list[Row]) -> tuple[datetime, dateti
     # A recorded departure replaces the whole approach to the previous stop.
     start, _ = _slot(job)
     if job.get("phase") == "driving":
-        leave = job["departed"]
+        leave = job.get("earliest_departure", job["departed"])
     else:
         leave = now
         # Carry overruns through consecutive visits, consuming any gap first.
@@ -138,9 +138,14 @@ def _allocate(s: Row, ref: str, quantity: int, available: datetime) -> None:
         if j.get("piece_attendue") == ref and j["statut"] == "en_attente_piece"
     ]
     remaining = quantity - s.get("consumed", {}).get(ref, 0)
-    free = remaining - sum(bool(j.get("held")) for j in claims)
-    if free < 0:
-        raise ValueError("Quantité inférieure aux retraits et réservations en cours.")
+    if remaining < 0:
+        raise ValueError("Quantité inférieure aux retraits déjà confirmés.")
+    # Rebuild uncollected holds against the latest delivery and the current routes.
+    for claim in claims:
+        if claim.get("held"):
+            claim["held"] = False
+            claim.pop("available", None)
+    free = remaining
     selected = (
         dispatch.allocate(s, ref, remaining, max(available, s["now"])) if free else []
     )
@@ -327,7 +332,12 @@ def handle(s: Row, f: Form) -> None:
     elif action == "depart" and info(s, job)["ready"]:
         if f.get("location") not in ("manual", "simulated"):
             raise ValueError("Choisir le mode de localisation.")
-        job.update(phase="driving", departed=now)
+        prior = [j for j in _route(s, job) if j["creneau_prevu"] < job["creneau_prevu"]]
+        earliest = now
+        if any(j.get("delay") and j.get("phase") != "signed" for j in prior):
+            _, high = _window(now, job, prior)
+            earliest = max(now, high - (5 + job.get("minutes", 14)) * MIN)
+        job.update(phase="driving", departed=now, earliest_departure=earliest)
         if f["location"] == "simulated":
             job["fix"] = now
         view = info(s, job)

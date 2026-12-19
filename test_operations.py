@@ -71,6 +71,17 @@ class OperationsTest(TestCase):
         self.act("cancel", next(iter(first)))
         self.assertEqual(self.held(), P1 - first)
 
+    def test_revised_receipt_replaces_the_prior_plan(self) -> None:
+        self.act("hold", CONFLICT, quantity="2", available=TRANSFER)
+        self.act("hold", CONFLICT, quantity="1", available="2026-12-04T11:00")
+        self.assertEqual(len(self.held()), 1)
+        key = next(iter(self.held()))
+        self.s["now"] = datetime.fromisoformat(TRANSFER)
+        with self.assertRaises(ValueError):
+            self.act("pickup", key, self.jobs[key]["technicien"])
+        self.act("hold", CONFLICT, quantity="2", available="2026-12-06T09:00")
+        self.assertFalse(self.held())
+
     def test_late_transfer(self) -> None:
         self.act("hold", CONFLICT, quantity="2", available="2026-12-06T09:00")
         self.assertFalse(self.held())
@@ -90,6 +101,7 @@ class OperationsTest(TestCase):
         self.assertEqual(len(self.s["outbox"]), 1)
         self.assertNotIn(view["previous"], str(self.s["outbox"]))
         self.act("depart", location="manual")
+        self.assertEqual(info(self.s, self.morel)["eta"], "15 h 45 – 15 h 55")
         self.assertFalse(info(self.s, self.morel)["marker"])
         self.act("arrive")
         self.assertEqual(self.morel["arrived"], self.s["now"])
