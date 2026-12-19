@@ -123,14 +123,29 @@ def test_tariff_code_does_not_survive_link_replacement(office) -> None:
     )
 
 
+def test_reissue_needs_verified_site_and_slot_authority(office):
+    item = record(office)
+    form = {"action": "reissue_request", "job": item["reference"]}
+    with pytest.raises(ValueError):
+        access.handle(state(office), form)
+    assert item["link"]["scope"] == "status"
+    path = confirm(office)
+    record(office)["booking"]["verified"] = False
+    with pytest.raises(ValueError):
+        access.handle(state(office), form)
+    assert app.test_client().get(path).status_code == 410
+
+
 def test_expired_link_can_only_be_replaced_for_a_current_recipient(office) -> None:
     phone = app.test_client()
     path = confirm(office)
     assert access.lookup({}, path.split("/")[-1]) is None
     state(office)["now"] += timedelta(days=7)
     assert phone.get(path).status_code == 410
-    phone.post(path, data={"action": "renew"})
+    response = phone.post(path, data={"action": "renew"})
     new = "/demande/" + record(office)["link"]["token"]
+    assert "renouvellement reçue" in response.text and new not in response.text
+    assert new in office.get("/access").text and phone.get(path).status_code == 410
     assert new != path and phone.get(new).status_code == 200
     post(office, "revoke_request", "/access", job=record(office)["reference"])
     assert phone.post(new, data={"action": "renew"}).status_code == 410

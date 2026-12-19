@@ -76,6 +76,25 @@ def test_inspection_is_proposed_then_booked_once_without_billing(
         "field",
         {
             "job": jid,
+            "action": "save_offline",
+            "note": "Mesure à confirmer",
+            "leak_result": "",
+            "charge_kg": "12,50",
+            "tech_signature": tech,
+        },
+    )
+    draft = s["reports"][jid]
+    assert draft["incomplete_reading"] and not draft["tech_signature"]
+    assert draft["refrigerant"]["kg"] == "12.50"
+    assert draft["note"] == "Mesure à confirmer" and not s.get("refrigerants")
+    with pytest.raises(ValueError, match="Complétez"):
+        update(s, "field", {"job": jid, "action": "sync_offline"})
+    assert not s.get("refrigerants") and not s["drafts"]
+    update(
+        s,
+        "field",
+        {
+            "job": jid,
             "action": "sign_technician",
             "tech_signature": tech,
             "leak_result": "clear",

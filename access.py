@@ -36,6 +36,21 @@ def context(s: dict, args: dict) -> dict:
 
 
 def _active(s: dict, record: dict, link: dict) -> bool:
+    if link.get("scope") == "slots":
+        site = record.get("client")
+        data = record.get("booking", {})
+        if not (
+            site
+            and site in booking._clients()
+            and site == link.get("client")
+            and data.get("verified")
+            and data.get("site") == site
+            and site in data.get("allowed_sites", [])
+            and data.get("contact_norm") == link.get("contact")
+        ):
+            return False
+    elif link.get("scope") != "status":
+        return False
     return (
         record.get("link") is link
         and link["contact"] == record["contact_norm"]
@@ -91,6 +106,7 @@ def _withdraw(s: dict, row: dict) -> None:
 def _issue(s: dict, row: dict) -> None:
     _withdraw(s, row)
     row["link"] = booking.request_link(row, s["now"], "slots")
+    row["link"]["client"] = row["client"]
     ref = row["reference"]
     row["status"] = "Lien envoyé"
     s["outbox"]["request:" + ref] = (
@@ -127,10 +143,8 @@ def handle(s: dict, form: dict) -> None:
     if row.get("booking", {}).get("booked_planif_id"):
         raise ValueError("Le rendez-vous est déjà confirmé.")
     if form["action"] == "reissue_request":
-        if (
-            not row.get("booking")
-            or not row.get("link")
-            or not _active(s, row, row["link"])
+        if row.get("link", {}).get("scope") != "slots" or not _active(
+            s, row, row["link"]
         ):
             raise ValueError("Vérifiez à nouveau les droits du contact.")
         _issue(s, row)

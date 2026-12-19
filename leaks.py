@@ -270,13 +270,25 @@ def record(s: dict, job: dict, report: dict | None, form: dict) -> None:
         if not kg and not check:
             pending.pop(jid, None)
             return
-        if (
-            fluid not in GWP
-            or not re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,4})?", kg)
-            or Decimal(kg) <= 0
-        ):
-            raise ValueError("Vérifiez le fluide et la charge en kg.")
         result = RESULTS.get(form.get("leak_result", ""), "") if check else ""
+        valid_charge = (
+            fluid in GWP
+            and re.fullmatch(r"[0-9]{1,6}(?:\.[0-9]{1,4})?", kg)
+            and Decimal(kg) > 0
+        )
+        if action == "save_offline" and (not valid_charge or (check and not result)):
+            # An unfinished reading can be resumed, but cannot carry signatures.
+            pending.pop(jid, None)
+            report.update(
+                incomplete_reading=True,
+                refrigerant={"fluid": fluid, "kg": kg, "result": result},
+                tech_signature="",
+                customer_signature="",
+            )
+            report.pop("offline_form", None)
+            return
+        if not valid_charge:
+            raise ValueError("Vérifiez le fluide et la charge en kg.")
         if check and not result:
             raise ValueError("Précisez le résultat du contrôle d’étanchéité.")
         pending[jid] = {"fluid": fluid, "kg": kg, "result": result}

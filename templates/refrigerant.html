@@ -11,15 +11,15 @@
     </select>
   </label>
   <label>Charge en kg
-    <input name="charge_kg" inputmode="decimal" value="{{reading.kg or equipment.charge_kg}}" {{'required' if job.type == 'controle_etancheite'}}>
+    <input name="charge_kg" inputmode="decimal" value="{{reading.kg if reading else equipment.charge_kg}}" {{'required' if job.type == 'controle_etancheite'}}>
   </label>
   {% if job.type == 'controle_etancheite' %}
   <label>Résultat du contrôle d’étanchéité
     <select name="leak_result" required>
       <option value="">Choisir le résultat</option>
-      <option value="clear">Aucune fuite détectée</option>
-      <option value="leak">Fuite détectée</option>
-      <option value="fixed">Fuite réparée</option>
+      {% for code,label in [('clear','Aucune fuite détectée'),('leak','Fuite détectée'),('fixed','Fuite réparée')] %}
+      <option value="{{code}}" {{'selected' if reading.result == label}}>{{label}}</option>
+      {% endfor %}
     </select>
   </label>
   {% endif %}

@@ -1220,6 +1220,19 @@ def _start_replacement_quote(s: dict, job: dict, diagnosis: str) -> str:
         raise ValueError("Précisez le diagnostic du remplacement.")
     job_id = job["planif_id"]
     qid = f"REM-{job_id}"
+    existing = s["quotes"].get(qid)
+    if existing:
+        if (
+            existing["status"] == "draft"
+            and existing["total"] is None
+            and not existing["lines"]
+        ):
+            existing["diagnosis"] = diagnosis
+        elif existing["diagnosis"] != diagnosis:
+            s["alerts"][f"field:{job_id}:remplacement"] = (
+                f"{job_id} · Diagnostic modifié. Vérifier le devis {qid} avant de poursuivre."
+            )
+        return qid
     s["quotes"][qid] = {
         "id": qid,
         "job_id": job_id,
@@ -2474,6 +2487,8 @@ def handle(s: dict, f: dict) -> None:
             return
         if existing.get("status") != "offline" and not existing.get("offline_pending"):
             raise ValueError("Aucun brouillon hors ligne à synchroniser.")
+        if existing.get("incomplete_reading"):
+            raise ValueError("Complétez le relevé de fluide avant de signer.")
         offline_form = existing.get("offline_form", {})
         merged: dict[str, str] = {
             "action": "sync_offline",

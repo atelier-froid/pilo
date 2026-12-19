@@ -293,6 +293,21 @@ def test_senior_offer_and_replacement_diagnosis_are_separate_from_billing() -> N
     assert not state["reschedule_requests"]
 
 
+@pytest.mark.parametrize("status", ["draft", "approved"])
+def test_final_report_preserves_priced_replacement(status: str) -> None:
+    job_id = "PLAN-2026-0174"
+    state = arrive(job_id)
+    details = {"outcome": "remplacement", "diagnosis": "Machine irréparable"}
+    act(state, "prepare_replacement_quote", job_id, **details)
+    qid = f"REM-{job_id}"
+    quote = state["quotes"][qid]
+    quote.update(total=40500, lines={"Machine": 40500}, status=status)
+    before = deepcopy(quote)
+    act(state, "submit_report", job_id, **details, **SIGNED)
+    assert state["reports"][job_id]["replacement_quote_id"] == qid
+    assert state["quotes"][qid] == before
+
+
 @pytest.mark.parametrize(
     ("job_id", "amount"),
     [("PLAN-2026-0145", 17100), ("PLAN-2026-0152", 9200), ("PLAN-2026-0174", 0)],

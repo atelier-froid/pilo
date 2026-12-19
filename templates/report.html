@@ -58,18 +58,19 @@
 <strong>{% if report.elapsed_min %}{{report.elapsed_min}} min sur place · {% endif %}{{report.status_label}}</strong>
 {% if report.corrected_min %}<small>Chronomètre · {{report.measured_min}} min · Durée corrigée et confirmée · {{report.corrected_min}} min</small>{% endif %}
 {% if report.missing_ref %}<p>Pièce attendue · {{report.missing_ref}}</p>{% endif %}
-{% if report.replacement_quote_id %}<p>Devis de remplacement à préparer · {{report.replacement_quote_id}}</p>{% endif %}
+{% if report.replacement_quote_id %}<p>Devis de remplacement · {{report.replacement_quote_id}}</p>{% endif %}
 {% if report.reason %}<p>{{report.reason}}</p>{% endif %}
 {% if report.diagnosis and report.diagnosis!=report.reason %}<p>{{report.diagnosis}}</p>{% endif %}
 {% for part in report.part_rows %}<p>{{part.label}} · {{part.ref}} × {{part.qty}}</p>{% endfor %}
 {% if report.note %}<p>{{report.note}}</p>{% endif %}
-{% if report.refrigerant %}<p>{{report.refrigerant.fluid}} · {{report.refrigerant.kg}} kg · {{report.refrigerant.result or 'Charge relevée'}}</p>{% endif %}
+{% if report.incomplete_reading %}<p class="notice warn">Brouillon enregistré. Complétez le relevé de fluide avant de signer.</p>
+{% elif report.refrigerant %}<p>{{report.refrigerant.fluid}} · {{report.refrigerant.kg}} kg · {{report.refrigerant.result or 'Charge relevée'}}</p>{% endif %}
 {% if report.tech_signature %}<div class="notice ok">Technicien signataire · {{report.tech_signature}}</div>{% endif %}
 {% if report.customer_signature %}<div class="notice ok">Client signataire · {{report.customer_signature}}</div>{% endif %}
 {% endif %}
 {% if is_signed and (not reschedule or reschedule.status!='planifiee') and (not draft or draft.status not in ['issued', 'sent']) %}
 <form method="post">{{fields()}}<button name="action" value="reopen_report">Corriger et faire signer à nouveau</button></form>
-{% elif report and report.status=='offline' %}
+{% elif report and report.status=='offline' and not report.incomplete_reading %}
 <form method="post">{{fields()}}<button name="action" value="sync_offline" class="primary">Synchroniser le bon</button></form>
 {% elif report and report.tech_signature and report.status=='awaiting_signatures' %}
 <h2>À vous de signer</h2>

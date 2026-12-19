@@ -443,6 +443,13 @@ def requested_visit(token: str):
             for workspace_state in guests.values():
                 if access.renew(workspace_state, token):
                     break
+            # The replacement is delivered to the verified contact only.
+            return render_template(
+                "error.html",
+                message="Demande de renouvellement reçue",
+                renew=False,
+                detail="Si vos coordonnées sont confirmées, consultez votre boîte de réception pour le nouveau lien.",
+            ), 410
         return render_template(
             "error.html", message="Lien indisponible", renew=True
         ), 410
