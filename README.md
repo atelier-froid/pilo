@@ -2,6 +2,14 @@
 
 [Demo guide](DEMO.md) · [Product specification](SPEC.md) · [Business case](BUSINESS.md) · [Collections checks](COLLECTIONS.md)
 
+## What Pilo is
+
+Every repair passes through four people: the customer, the dispatcher, the technician and finance. Each works in a different tool, so information gets lost. Customers call to ask when the technician will come, technicians arrive without the right part, and some repairs are never billed.
+
+Pilo gives all four the same job record, from the request to the payment. It learns from past repairs to set the urgency, predict the part needed and send the technician who can arrive soonest with it. After the repair, it prices the invoice and catches anything left unbilled.
+
+On Brévane's own data, that recovers about **€544k a year with the same staff**. See the [business case](BUSINESS.md).
+
 ## Ten problems Pilo helps Brévane solve
 
 [Lire en français](#version-française)
