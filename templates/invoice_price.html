@@ -1,0 +1,14 @@
+<section class="invoice-price" aria-label="Détail du prix">
+  <h3>Détail du prix <small>Montants HT</small></h3>
+  <dl>
+    {% for line in d.price_lines %}
+    <div>
+      <dt>{{line.label}}{% if line.detail %}<small>{{line.detail}}</small>{% endif %}</dt>
+      <dd>{{line.text}}</dd>
+    </div>
+    {% endfor %}
+    <div class="subtotal"><dt>Total HT</dt><dd>{{d.total_text}}</dd></div>
+    <div><dt>TVA (20 %)</dt><dd>{{d.vat_text}}</dd></div>
+    <div class="grand-total"><dt>Total TTC</dt><dd>{{d.ttc_text}}</dd></div>
+  </dl>
+</section>

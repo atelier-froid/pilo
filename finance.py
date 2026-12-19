@@ -851,9 +851,10 @@ def _send_draft(s: dict[str, Any], draft: dict[str, Any]) -> None:
     branch = str(draft.get("branch") or "Gennevilliers")
     client_name = _client_name(branch, client)
     ttc = _ttc_cents(int(draft.get("total") or 0))
+    issuer = "Sage" if branch == "Gennevilliers" else "EBP"
     s.setdefault("outbox", {})[f"invoice:{number}"] = (
-        f"Facture {number} envoyée par e-mail à {client_name} ({client}) — {money(ttc)} TTC. "
-        "PDF joint et déposé sur l'espace client (simulation)."
+        f"{issuer} (simulation) · Facture {number} envoyée par e-mail à "
+        f"{client_name} ({client}) — {money(ttc)} TTC. PDF joint."
     )
     draft["status"] = "sent"
 
@@ -1162,8 +1163,27 @@ def _price_lines(draft: dict[str, Any], total: int, stored: dict[str, int]) -> l
     if gap := base - sum(lines.values()):
         add("Montant non détaillé", gap)
     if original:
-        add("Ajustement manuel", total - base, draft["correction_reason"])
+        add("Ajustement manuel", total - base, draft.get("correction_reason", ""))
     return rows
+
+
+def customer_price(draft: dict[str, Any]) -> dict[str, Any]:
+    """Expose only the saved invoice amounts and public line details."""
+    total = int(draft.get("total") or 0)
+    ttc = _ttc_cents(total)
+    rows = []
+    for row in _price_lines(draft, total, _stored_lines(draft.get("lines"))):
+        label, detail = row["label"], row["detail"]
+        # Older corrections embedded the internal reason in the label.
+        if label.lstrip().casefold().startswith(("montant corrigé", "ajustement")):
+            label, detail = "Ajustement", ""
+        rows.append({"label": label, "text": row["text"], "detail": detail})
+    return {
+        "price_lines": rows,
+        "total_text": money(total),
+        "vat_text": money(ttc - total),
+        "ttc_text": money(ttc),
+    }
 
 
 def _draft_view(s: dict[str, Any], draft: dict[str, Any], today: date) -> dict[str, Any]:
@@ -1591,7 +1611,6 @@ def handle(s: dict[str, Any], f: dict[str, Any]) -> None:
                 }
             draft["correction_reason"] = reason
             draft["total"] = cents
-            # The customer PDF uses these labels verbatim.
             draft["lines"] = {"Montant corrigé": cents}
         draft["reason"] = reason
         draft["status"] = "review"

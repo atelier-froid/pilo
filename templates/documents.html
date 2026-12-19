@@ -11,7 +11,11 @@
       <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
     </label>
     <small>Code valable 10 minutes · boîte de réception simulée.</small>
+    {% if kind == 'invoice' %}
+    <button class="primary" name="action" value="view_invoice">Voir ma facture</button>
+    {% else %}
     <button class="primary" name="action" value="download">Télécharger le PDF</button>
+    {% endif %}
   </form>
   {% endif %}
   <form method="post" class="stack">
