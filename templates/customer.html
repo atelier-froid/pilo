@@ -47,7 +47,7 @@
 {% else %}
 <small>Votre choix sera confirmé par code SMS.</small>
 {% endif %}
-{% for target,label in customer.actions.items() if not customer.pending or target != customer.pending or customer.slots %}
+{% for target,label in customer.actions.items() if not customer.pending or target != customer.pending or (target=='customer_followup' and customer.slots) %}
   <form method="post" class="stack">
     <input type="hidden" name="target" value="{{target}}">
     {% if target=='customer_followup' %}
