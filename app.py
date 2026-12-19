@@ -38,6 +38,8 @@ app.config.update(
 pages = {"dispatch": "À traiter", "tech": "Terrain"}
 pages["booking"] = "Rendez-vous"
 modules: dict[str, str] = {"booking": "booking"}
+pages["field"] = "Bons"
+modules["field"] = "field"
 PROFILES = (
     ("premium@example.invalid", "Premium", "411LY1886"),
     ("morel@example.invalid", "Maison Morel", "411LY1704"),
@@ -161,6 +163,10 @@ def update(s: dict, page: str, f: dict) -> None:
             raise ValueError("Avancez l’horloge ou réinitialisez la démonstration.")
         s["now"] = when
     elif page in modules:
+        if page == "field":
+            job = s["jobs"][f["job"]]
+            if action == "arrive" or job.get("phase") not in ("arrived", "signed"):
+                raise ValueError("Confirmez votre arrivée depuis la mission.")
         importlib.import_module(modules[page]).handle(s, f)
         if page == "booking" and action == "book" and s.get("booked"):
             jid = s["booked"]
@@ -285,7 +291,9 @@ def board(s: dict, args: dict) -> dict:
         "staff": staff,
         "ids": sorted(ids, key=rank),
         "candidates": [
-            c for c in dispatch.candidates(s, job) if c["tech"] != job["technicien"]
+            c
+            for c in (dispatch.candidates(s, job) if job.get("date_prevue") else [])
+            if c["tech"] != job["technicien"]
         ],
         "purchase": catalog.get(part),
         "info": operations.info(s, job),
@@ -351,6 +359,12 @@ def workspace(page: str):
                 guests[session["guest"]] = trial
             return redirect("/booking" if page == "booking" else request.full_path)
         args = request.args.to_dict()
+        if page == "field":
+            jid = args.get("job", MOREL)
+            if jid not in s["jobs"]:
+                abort(404)
+            if s["jobs"][jid].get("phase") not in ("arrived", "signed"):
+                return redirect(url_for("workspace", page="tech", job=jid))
         ctx = (
             importlib.import_module(modules[page]).context(s, args)
             if page in modules

@@ -1,4 +1,11 @@
 const {watch, version} = document.body.dataset
+const menu = document.querySelector('button.menu')
+if (menu) {
+  menu.hidden = false
+  menu.addEventListener('click', () => {
+    menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'))
+  })
+}
 let editing = false
 document.addEventListener("input", () => { editing = true })
 async function refresh() {
