@@ -35,7 +35,15 @@ app.config.update(
     MAX_CONTENT_LENGTH=2_000_000,
 )
 pages = {"dispatch": "À traiter", "tech": "Terrain"}
-modules: dict[str, str] = {}
+pages["booking"] = "Rendez-vous"
+modules: dict[str, str] = {"booking": "booking"}
+PROFILES = (
+    ("premium@example.invalid", "Premium", "411LY1886"),
+    ("morel@example.invalid", "Maison Morel", "411LY1704"),
+    ("lycee@example.invalid", "Contrat échu", "411LY2090"),
+    ("devis@example.invalid", "Devis DLY-260388", "411LY2132"),
+    ("gerance@fournilmorandparis-20e.fr", "Contact partagé", "CLI-10106"),
+)
 guests: OrderedDict[str, dict] = OrderedDict()
 lock = RLock()
 MOREL = "PLAN-2026-0031"
@@ -88,6 +96,7 @@ def fresh() -> dict:
         "links": {},
         "audit": [],
         "inbox": {},
+        "booking_rights": {email: [ref] for email, _, ref in PROFILES},
     }
 
 
@@ -152,6 +161,18 @@ def update(s: dict, page: str, f: dict) -> None:
         s["now"] = when
     elif page in modules:
         importlib.import_module(modules[page]).handle(s, f)
+        if page == "booking" and action == "book" and s.get("booked"):
+            jid = s["booked"]
+            key = jid + ":tracking"
+            if key not in s["links"]:
+                s["links"][key] = {
+                    "token": token_urlsafe(),
+                    "job": jid,
+                    "scope": "tracking",
+                    "assignment": 0,
+                    "expires": s["now"] + timedelta(days=7),
+                }
+                s["outbox"][key] = f"Confirmation simulée · {jid}"
     else:
         job = s["jobs"][f["job"]]
         if action == "send":
@@ -305,13 +326,18 @@ def workspace(page: str):
                     )
                 )
                 guests[session["guest"]] = trial
-            return redirect(request.full_path)
+            return redirect("/booking" if page == "booking" else request.full_path)
         args = request.args.to_dict()
         ctx = (
             importlib.import_module(modules[page]).context(s, args)
             if page in modules
             else board(s, args)
         )
+        if page == "booking":
+            ctx.update(
+                profiles=PROFILES,
+                booking_link=s["links"].get(s.get("booked", "") + ":tracking"),
+            )
         return render_template(
             "base.html", **{**ctx, "page": page, "pages": pages, "s": s}
         )

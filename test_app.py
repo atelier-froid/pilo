@@ -89,3 +89,37 @@ def test_landline(browser):
     )
     assert len(state(browser)["outbox"]) == 1
     assert money(193592189) == "1 935 921,89 €"
+
+
+def test_premium_guest(browser):
+    def send(action, **fields):
+        response = post(browser, action, path="/booking", **fields)
+        assert response.status_code == 302
+        return browser.get(response.location).text
+
+    assert "Premium" in browser.get("/booking").text
+    page = send("send_code", contact="premium@example.invalid")
+    assert "EQ-275562" not in page
+    page = send("verify_code", code=state(browser)["booking"]["code"])
+    assert "Choisir ce site" in page
+    page = send("select_site", site="411LY1886")
+    assert "EQ-275562" in page
+    need = {
+        "reason": "depannage",
+        "machine": "EQ-275562",
+        "symptom": "Ne fait plus de glaçons",
+    }
+    assert "marchandise" in send("describe", **need)
+    page = send("describe", **need, goods_at_risk="oui")
+    assert "08:00-10:00" in page and "P1" not in page
+    page = send("book", slot="08:00-10:00", date="2026-12-01")
+    s = state(browser)
+    assert "Mon intervention" in page
+    assert len(s["jobs"]) == 191
+    assert browser.get("/?job=" + s["booked"]).status_code == 200
+    token = s["links"][s["booked"] + ":tracking"]["token"]
+    phone = app.test_client()
+    assert "Vos sites" not in phone.get("/suivi/" + token).text
+    assert "EQ-275562" not in phone.get("/booking").text
+    send("reset")
+    assert len(state(browser)["jobs"]) == 191
