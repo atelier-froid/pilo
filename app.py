@@ -31,6 +31,7 @@ import documents
 import finance
 import leaks
 import operations
+import planning
 import predictions
 import roads
 import warranty
@@ -280,29 +281,6 @@ def board(s: dict, args: dict) -> dict:
         abort(404)
     scan = dispatch.scan(jobs)
     conflicts = {i for group in scan["overlaps"] for i in group}
-    query = args.get("q", "").casefold()
-    mode = args.get("show", "")
-    ids = [
-        i
-        for i, j in jobs.items()
-        if (
-            not query
-            or query
-            in " ".join(
-                str(j.get(k, ""))
-                for k in (
-                    "planif_id",
-                    "client_nom",
-                    "technicien",
-                    "piece_attendue",
-                    "equipement_id",
-                )
-            ).casefold()
-        )
-        and (mode != "stock" or i in scan["waiting"])
-        and (mode != "overlap" or i in conflicts)
-        and (not args.get("branch") or j["agence"] == args["branch"])
-    ]
 
     def rank(i: str) -> tuple:
         j = jobs[i]
@@ -314,18 +292,21 @@ def board(s: dict, args: dict) -> dict:
             j["creneau_prevu"],
         )
 
-    ids.sort(key=rank)
-    if ids and jid not in ids:
+    schedule = planning.context(
+        jobs, sorted(jobs, key=rank), args, staff, conflicts, scan["waiting"]
+    )
+    ids = schedule["ids"]
+    if ids and jid not in ids and schedule["view"] != "detail":
         jid = ids[0]
     job = jobs[jid]
     part = job["piece_attendue"]
     return {
+        **schedule,
         "job": job,
         "jid": jid,
         "scan": scan,
         "conflicts": conflicts,
         "staff": staff,
-        "ids": ids,
         "candidates": [
             c
             for c in (dispatch.candidates(s, job) if job.get("date_prevue") else [])

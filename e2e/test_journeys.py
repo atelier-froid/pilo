@@ -47,7 +47,7 @@ def test_navigation(page, base, width):
     page.locator(".clock a").first.click()
     expect(page.locator(".stop.active")).to_contain_text("PLAN-2026-0009")
     page.go_back()
-    expect(page.locator(".stop.active")).to_contain_text("Maison Morel")
+    expect(page.locator("#card-PLAN-2026-0031")).to_contain_text("Maison Morel")
 
 
 def test_tracking_to_invoice(page, phone, base):

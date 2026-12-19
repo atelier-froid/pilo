@@ -6,6 +6,16 @@ if (menu) {
     menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'))
   })
 }
+const filterToggle = document.querySelector('.plan-search button[aria-controls]')
+if (filterToggle) {
+  const fields = document.getElementById(filterToggle.getAttribute('aria-controls'))
+  filterToggle.hidden = false
+  fields.hidden = true
+  filterToggle.addEventListener('click', () => {
+    fields.hidden = !fields.hidden
+    filterToggle.setAttribute('aria-expanded', String(!fields.hidden))
+  })
+}
 const panels = document.querySelectorAll('header details')
 function closePanels(keep) {
   for (const panel of panels) {

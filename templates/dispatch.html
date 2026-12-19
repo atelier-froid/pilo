@@ -1,34 +1,85 @@
 {% from 'actions.html' import act,route,delays with context %}
-{% set mode=request.args.get('show','') %}
-{% set query=request.args.get('q','') %}
-{% set branch=request.args.get('branch','') %}
-<div class="toolbar"><h1>Interventions</h1>
-{% if mode or query or branch %}<a href="/">Effacer les filtres · {{ids|length}} résultat{{'s' if ids|length > 1}}</a>{% endif %}</div>
-<div class="metrics">
-<a href="/" class="metric"><strong>{{s.jobs|length}}</strong><span>Rendez-vous</span></a>
-<a href="/?show=overlap" class="metric" {{'aria-current=true' if mode=='overlap'}}><strong>{{scan.overlaps|length}}</strong><span>Conflits · {{conflicts|length}} visites</span></a>
-<a href="/?show=stock" class="metric" {{'aria-current=true' if mode=='stock'}}><strong>{{scan.waiting|length}}</strong><span>Pièces attendues</span></a>
-{% if s.alerts %}<a href="#alerts" class="metric"><strong>{{s.alerts|length}}</strong><span>Alertes</span></a>{% endif %}
+{% set board_view = view == 'board' %}
+{% set selected_view = 'board' if board_view else 'list' %}
+{% set branches = {'Gennevilliers':'Paris', 'Vénissieux':'Lyon'} %}
+{% set priorities = {'P1':'P1', 'P2':'P2', 'P3':'P3'} %}
+{% set blockers = {'overlap':'Conflits', 'stock':'Pièces attendues'} %}
+{% set extra = [('priority','Priorité',priorities), ('assignee','Technicien',assignee_options), ('kind','Type de visite',kind_options), ('status','Colonne',cols), ('show','Points de vigilance',blockers)] %}
+{% macro options(key, title, labels, empty) -%}
+<select name="{{key}}" aria-label="{{title}}">
+  <option value="">{{empty}}</option>
+  {% for code,label in labels.items() %}<option value="{{code}}" {{'selected' if filters.get(key)==code}}>{{label}}</option>{% endfor %}
+</select>
+{%- endmacro %}
+{% macro visit_url(i) -%}/?{{dict(filters, job=i)|urlencode}}#visit{%- endmacro %}
+<div class="plan-title">
+  <h1>Interventions <small>{{ids|length}}</small></h1>
+  {% if s.alerts %}<a class="badge warn" href="#alerts">Alertes · {{s.alerts|length}}</a>{% endif %}
+  <div class="view-switch" role="group" aria-label="Affichage">
+    <a href="/?{{dict(filters, view='board')|urlencode}}{% if view=='detail' and jid in ids %}#card-{{jid}}{% endif %}" {{'aria-current=page' if board_view}}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2v12m6-12v7m6-7v10"/></svg>Tableau</a>
+    <a href="/?{{dict(filters, view='list')|urlencode}}" {{'aria-current=page' if not board_view}}>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h14M1 8h14M1 13h14"/></svg>Liste</a>
+  </div>
 </div>
+<form class="plan-search" role="search">
+  <input type="hidden" name="view" value="{{selected_view}}">
+  <input type="search" aria-label="Rechercher" placeholder="Client, technicien, pièce…" name="q" value="{{filters.get('q','')}}">
+  {{options('branch','Agence',branches,'Toutes les agences')}}
+  {{options('day','Date',day_options,'Toutes les dates')}}
+  <button type="button" aria-controls="more-filters" aria-expanded="false" hidden>
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1 5h4m4 0h8M1 13h8m4 0h4"/><circle cx="7" cy="5" r="2"/><circle cx="11" cy="13" r="2"/></svg>Filtres
+  </button>
+  <div id="more-filters">
+    {% for key,title,labels in extra %}<label>{{title}}{{options(key,title,labels,'Tous' if key in ['assignee','kind','show'] else 'Toutes')}}</label>{% endfor %}
+  </div>
+  <button type="submit" aria-label="Appliquer"><span>Appliquer</span><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12 12l6 6"/></svg></button>
+</form>
+{% if filters %}
+<div class="row plan-applied">
+  {% for key,title,labels in extra if key in filters %}
+  <a class="badge" aria-label="Retirer le filtre {{title}} · {{labels[filters[key]]}}" href="/?{{dict(filters,view=selected_view, **{key:''})|urlencode}}">{{labels[filters[key]]}} ×</a>
+  {% endfor %}
+  <a href="/?view={{selected_view}}">Effacer les filtres</a>
+</div>
+{% endif %}
+{% if board_view %}
+<div class="lanes">
+{% for key,title in cols.items() if lanes[key] %}
+  <section class="lane {{key}}" aria-labelledby="lane-{{key}}">
+    <h2 id="lane-{{key}}">{{title}} <small>{{lanes[key]|length}}</small></h2>
+    <div class="lane-cards">
+    {% for i in lanes[key] %}{% set j=s.jobs[i] %}
+      <a class="ticket" href="{{visit_url(i)}}" id="card-{{i}}">
+        <span class="ticket-date"><b class="priority {{j.priorite}}">{{j.priorite}}</b>
+          {% if j.date_prevue %}{{j.date_prevue[8:]}}/{{j.date_prevue[5:7]}} · {{j.creneau_prevu|replace('-','–')}}{% else %}À planifier{% endif %}
+        </span>
+        <strong>{{j.client_nom}}</strong>
+        <small>{{staff.get(j.technicien,j.technicien or 'À attribuer')}}</small>
+        {% if i in conflicts %}<span class="blocker">Conflit · {{j.technicien}}</span>{% endif %}
+        {% if i in scan.waiting %}<small>{{j.piece_attendue or 'Pièce à préciser'}}</small>{% endif %}
+        {% if j.phase in ('signed','cancelled','arrived','driving') %}<small>{{{'signed':'Bon signé','cancelled':'Annulée','arrived':'Sur place','driving':'En route'}[j.phase]}}</small>{% endif %}
+      </a>
+    {% endfor %}
+    </div>
+  </section>
+{% else %}<p class="card">Aucune intervention ne correspond à ces filtres.</p>{% endfor %}
+</div>
+{% else %}
 <div class="board"><aside class="list">
-<form class="row">
-{% if mode %}<input type="hidden" name="show" value="{{mode}}">{% endif %}
-<input type="search" aria-label="Rechercher" placeholder="Client, pièce, référence…" name="q" value="{{query}}">
-<select name="branch" aria-label="Agence"><option value="">Toutes les agences</option>
-{% for b,label in [('Gennevilliers','Paris'),('Vénissieux','Lyon')] %}<option value="{{b}}" {{'selected' if branch==b}}>{{label}}</option>{% endfor %}</select>
-<button>Filtrer</button></form>
 {% for i in ids %}{% set j=s.jobs[i] %}
-<a class="stop {{'active' if jid==i}}" {{'aria-current=true' if jid==i}} href="/?job={{i}}&amp;q={{query|urlencode}}&amp;branch={{branch|urlencode}}&amp;show={{mode|urlencode}}#visit">
+<a class="stop {{'active' if jid==i}}" {{'aria-current=true' if jid==i}} href="{{visit_url(i)}}">
 <strong>{{j.client_nom}}</strong>
-<small>{% if j.date_prevue %}{{j.date_prevue[8:]}} déc. · {{j.creneau_prevu}} · {% endif %}{{staff.get(j.technicien,'À attribuer')}}</small>
-<span class="badge {{'warn' if i in conflicts or i in scan.waiting else 'ok' if j.phase in ('signed','arrived','driving') or j.picked else ''}}">{{j.priorite}} · {% if j.phase=='signed' %}Bon signé{% elif j.phase=='arrived' %}Sur place{% elif j.phase=='driving' %}En route{% elif j.phase=='cancelled' %}Annulée{% elif not j.date_prevue %}À planifier{% elif j.held or (j.reservation and not j.reservation.provisional) %}Réservée{% elif i in scan.waiting %}Pièce attendue{% elif i in conflicts %}Conflit{% elif not j.technicien %}À attribuer{% elif j.piece_attendue and not j.picked %}Retrait à confirmer{% else %}Planifiée{% endif %}</span>
+<small>{% if j.date_prevue %}{{j.date_prevue[8:]}}/{{j.date_prevue[5:7]}} · {{j.creneau_prevu}} · {% endif %}{{staff.get(j.technicien,'À attribuer')}}</small>
+<span class="badge {{'warn' if i in conflicts or i in scan.waiting else 'ok' if j.phase in ('signed','arrived','driving') or j.picked else ''}}">{{j.priorite}} · {% if j.phase=='signed' %}Bon signé{% elif j.phase=='arrived' %}Sur place{% elif j.phase=='driving' %}En route{% elif j.phase=='cancelled' %}Annulée{% elif j.statut=='en_cours' %}En cours{% elif not j.date_prevue %}À planifier{% elif j.held or (j.reservation and not j.reservation.provisional) %}Réservée{% elif i in scan.waiting %}Pièce attendue{% elif i in conflicts %}Conflit{% elif not j.technicien %}À attribuer{% elif j.piece_attendue and not j.picked %}Retrait à confirmer{% else %}Planifiée{% endif %}</span>
 <small>{{i}}</small></a>
 {% else %}<p>Aucun résultat</p>{% endfor %}</aside>
-{% if ids %}
+{% if ids or view=='detail' %}
 {% set active=job.creneau_prevu and job.phase not in ('arrived','signed','cancelled') %}
 {% set waiting=jid in scan.waiting %}
 {% set planned=active and job.phase!='driving' %}
 <section id="visit" class="detail stack">
+{% if jid not in ids %}<p class="notice">Cette intervention ne correspond plus aux filtres.</p>{% endif %}
 {% if active and not waiting and info.status!='À replanifier' %}{{route()}}{% endif %}
 <div class="card stack">
 <div class="row"><h2>{{job.client_nom}}</h2><span class="badge {{'warn' if waiting or info.risk else 'ok' if job.phase in ('arrived','signed','driving') else ''}}">{{info.status}}</span></div>
@@ -43,7 +94,7 @@
 {% if active %}
 {% if info.difficult %}<div><span class="badge warn">Intervention délicate</span></div>{% endif %}
 {% if jid in conflicts %}<div class="notice warn">
-{% for g in scan.overlaps if jid in g %}Conflit {{job.technicien}} avec {% for i in g if i!=jid %}<a href="/?job={{i}}">{{i}} ({{s.jobs[i].priorite}})</a> {% endfor %}{% endfor %}
+{% for g in scan.overlaps if jid in g %}Conflit {{job.technicien}} avec {% for i in g if i!=jid %}<a href="{{visit_url(i)}}">{{i}} ({{s.jobs[i].priorite}})</a> {% endfor %}{% endfor %}
 {% if info.status=='À replanifier' %}· Engagement confirmé conservé{% endif %}</div>{% endif %}
 {% include 'transfer.html' %}
 {% if job.piece_attendue and not job.reservation %}
@@ -119,4 +170,5 @@
 </section>
 {% endif %}
 </div>
+{% endif %}
 {% if s.alerts %}<section class="card" id="alerts"><h2>Alertes</h2>{% for text in s.alerts.values() %}<p>{{text}}</p>{% endfor %}</section>{% endif %}

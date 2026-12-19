@@ -10,6 +10,7 @@ def test_depot_previous_and_unresolved(page, base):
     paris = page.locator(".map polyline").first.get_attribute("points")
     expect(page.locator(".map image")).to_have_attribute("href", "/static/paris.webp")
     page.goto(base + "/")
+    page.locator("#card-PLAN-2026-0031").click()
     expect(page.locator(".map image")).to_have_attribute("href", "/static/lyon.webp")
     expect(page.locator("figcaption")).to_contain_text("6,0 km · ≈ 20 min")
     assert page.locator(".map polyline").first.get_attribute("points") != paris
@@ -19,6 +20,7 @@ def test_depot_previous_and_unresolved(page, base):
 
 def test_phone_sharing_omits_start_and_expires(page, phone, base):
     page.goto(base + "/")
+    page.locator("#card-PLAN-2026-0031").click()
     page.locator("button[value=send]").click()
     phone.goto(base + page.locator("a[href*='/suivi/']").first.get_attribute("href"))
     expect(phone.locator(".map")).to_have_count(0)

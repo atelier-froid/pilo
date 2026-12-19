@@ -47,7 +47,7 @@ def test_replay(browser):
     post(browser, "delay", minutes=15)
     page = phone.get(url).text
     assert "15 h 51 – 16 h 01" in page and "PLAN-2026-0048" not in page
-    assert "15 h 51 – 16 h 01" in browser.get("/").text
+    assert "15 h 51 – 16 h 01" in browser.get("/?job=" + MOREL).text
     assert not state(phone)["links"]
     assert phone.post(url, data={"action": "accept"}).status_code == 403
     post(browser, "depart", location="simulated")
