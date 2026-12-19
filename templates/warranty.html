@@ -3,16 +3,16 @@
 {% set serial_needed = brand in ['Frigonord', 'Thermaline'] %}
 {% set photo_needed = not equipment.date_mise_en_service or brand == 'Glacéo' or (serial_needed and not equipment.numero_serie) %}
 {% if photo_needed or serial_needed or brand == 'Vulcane' %}
-<fieldset class="stack" data-for="repare">
-  <legend>En cas de remplacement sous garantie · {{brand}}</legend>
+<fieldset id="warranty" class="stack" data-for="repare">
+  <legend>Garantie · {{brand}}</legend>
   {% if serial_needed and equipment.numero_serie %}
   <p>Série préremplie · {{equipment.numero_serie}}</p>
   {% endif %}
   {% if photo_needed %}
-  <label><input type="checkbox" name="nameplate" value="plaque-{{job_id}}" {{'checked' if report and report.nameplate}}>Joindre la photo de la plaque signalétique (simulation)</label>
+  <label><input type="checkbox" name="nameplate" required value="plaque-{{job_id}}" {{'checked' if report and report.nameplate}}>Joindre la photo de la plaque signalétique (simulation)</label>
   {% endif %}
   {% if brand == 'Vulcane' %}
-  <label><input type="checkbox" name="retained" value="yes" {{'checked' if report and report.retained == 'yes'}}>Pièce défectueuse conservée</label>
+  <label><input type="checkbox" name="retained" required value="yes" {{'checked' if report and report.retained == 'yes'}}>Pièce défectueuse conservée</label>
   <small>Rapporter la pièce au dépôt.</small>
   {% endif %}
 </fieldset>
