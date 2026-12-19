@@ -210,7 +210,13 @@ def request_context(s: dict, link: dict) -> dict:
             and current["client"] == s["jobs"][jid]["client_ref"] == row["client"]
             and row.get("tracking") is current
         )
-        return {"confirmed": True, "tracking": current["token"] if can_track else None}
+        job = s["jobs"][jid]
+        day = "/".join(reversed(job["date_prevue"].split("-")))
+        return {
+            "confirmed": True,
+            "appointment": f"{day} · {job['creneau_prevu']}",
+            "tracking": current["token"] if can_track else None,
+        }
     view = booking.context(_session(s, row), {})
     return {
         "reference": row["reference"],
