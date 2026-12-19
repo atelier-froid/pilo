@@ -14,6 +14,7 @@ import dispatch
 import tracking
 import warranty
 from evidence import invoices, parse_day, read_csv, signals
+from messages import Alert
 
 DEFAULT_JOB_ID = "PLAN-2026-0031"
 GENNEVILLIERS = "Gennevilliers"
@@ -1232,8 +1233,10 @@ def _start_replacement_quote(s: dict, job: dict, diagnosis: str) -> str:
         ):
             existing["diagnosis"] = diagnosis
         elif existing["diagnosis"] != diagnosis:
-            s["alerts"][f"field:{job_id}:remplacement"] = (
-                f"{job_id} · Diagnostic modifié. Vérifier le devis {qid} avant de poursuivre."
+            s["alerts"][f"field:{job_id}:remplacement"] = Alert(
+                "{job} · Diagnostic modifié. Vérifier le devis {qid} avant de poursuivre.",
+                job=job_id,
+                qid=qid,
             )
         return qid
     s["quotes"][qid] = {
@@ -1248,8 +1251,10 @@ def _start_replacement_quote(s: dict, job: dict, diagnosis: str) -> str:
         "lines": {},
         "total": None,
     }
-    s["alerts"][f"field:{job_id}:remplacement"] = (
-        f"{job_id} · Devis de remplacement {qid} à chiffrer avec le diagnostic."
+    s["alerts"][f"field:{job_id}:remplacement"] = Alert(
+        "{job} · Devis de remplacement {qid} à chiffrer avec le diagnostic.",
+        job=job_id,
+        qid=qid,
     )
     return qid
 
@@ -1437,8 +1442,9 @@ def _offer_slots(s: dict, job: dict, outcome: str, ref: str = "") -> None:
     s["reschedule_requests"][job_id] = request
     slots = followup_slots(s, job)
     if not slots:
-        s["alerts"][f"field:{job_id}:slots"] = (
-            f"{job_id} · Aucun créneau disponible dans le délai. Rappeler le client."
+        s["alerts"][f"field:{job_id}:slots"] = Alert(
+            "{job} · Aucun créneau disponible dans le délai. Rappeler le client.",
+            job=job_id,
         )
         return
     if outcome == "a_revoir":
@@ -1510,14 +1516,16 @@ def _finalize_report(
     if not tech_signed or (outcome != "client_absent" and not customer_signed):
         report["status"] = "awaiting_signatures"
         missing = "technicien" if not tech_signed else "client"
-        s["alerts"][f"field:{job_id}:signature"] = (
-            f"Signature {missing} manquante pour {job_id} : facturation bloquée."
+        s["alerts"][f"field:{job_id}:signature"] = Alert(
+            "Signature {label} manquante pour {job} : facturation bloquée.",
+            job=job_id,
+            label=missing,
         )
         if report.get("disputed"):
             _add_alert(
                 s,
                 f"field:{job_id}:dispute",
-                f"Rapport {job_id} contesté par le client : à vérifier.",
+                Alert("Rapport {job} contesté par le client : à vérifier.", job=job_id),
             )
         return
 
@@ -1546,7 +1554,7 @@ def _finalize_report(
         _add_alert(
             s,
             f"field:{job_id}:dispute",
-            f"Rapport {job_id} contesté par le client : à vérifier.",
+            Alert("Rapport {job} contesté par le client : à vérifier.", job=job_id),
         )
 
     if outcome == "client_absent":
@@ -1560,7 +1568,12 @@ def _finalize_report(
         _add_alert(
             s,
             f"field:{job_id}:piece",
-            f"{job_id} · {ref or 'Référence à identifier'} · {task['id']} à traiter.",
+            Alert(
+                "{job} · {label} · {task} à traiter.",
+                job=job_id,
+                label=ref or "Référence à identifier",
+                task=task["id"],
+            ),
         )
     elif outcome == "a_revoir":
         report["followup_id"] = f"FUP-{job_id}"
@@ -1577,7 +1590,7 @@ def _finalize_report(
         _add_alert(
             s,
             f"field:{job_id}:revoir",
-            f"{job_id} · Reprise par un senior à confirmer.",
+            Alert("{job} · Reprise par un senior à confirmer.", job=job_id),
         )
     elif outcome == "remplacement":
         report["replacement_quote_id"] = _start_replacement_quote(

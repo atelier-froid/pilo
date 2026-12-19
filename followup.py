@@ -7,6 +7,7 @@ from functools import cache
 
 from dispatch import BRANCHES
 from evidence import AS_OF, parse_day, read_csv
+from messages import Alert
 from reconcile import quotes, visits
 
 QUEUES = {
@@ -225,8 +226,8 @@ def _quote(task: dict, state: dict, f: dict, s: dict) -> str:
     action, key, q = f["action"], task["key"], task["quote"]
     if action in {"reply", "won", "lost"} and q.sent_age is not None:
         if action == "won":
-            s["alerts"]["schedule:" + key] = (
-                f"{key} · Devis accepté, planifier une intervention."
+            s["alerts"]["schedule:" + key] = Alert(
+                "{job} · Devis accepté, planifier une intervention.", job=key
             )
         return {
             "reply": "Réponse reçue",
@@ -329,7 +330,9 @@ def _claim(s: dict, task: dict, state: dict, f: dict) -> str:
     if task["stage"] == "ticket" and action != "file":
         state["draft"] = " · ".join(details)
         if brand == "Vulcane":
-            s["alerts"][f"return:{key}:{part}"] = f"{key} · Rapporter {part} au dépôt."
+            s["alerts"][f"return:{key}:{part}"] = Alert(
+                "{job} · Rapporter {part} au dépôt.", job=key, part=part
+            )
         return ""
     if brand in {"Polarys", "Inoxa"}:
         if not f.get("portal"):

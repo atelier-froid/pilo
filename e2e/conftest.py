@@ -50,9 +50,9 @@ def phone(browser: Browser) -> Iterator[Page]:
 
 
 @contextmanager
-def guest(browser: Browser) -> Iterator[Page]:
+def guest(browser: Browser, locale: str = "fr-FR") -> Iterator[Page]:
     context = browser.new_context(
-        viewport={"width": 1366, "height": 920}, locale="fr-FR"
+        viewport={"width": 1366, "height": 920}, locale=locale
     )
     errors: list[str] = []
     context.on("weberror", lambda error: errors.append(str(error.error)))

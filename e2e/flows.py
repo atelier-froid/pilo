@@ -15,7 +15,9 @@ def advance(page: Page, when: str) -> None:
 def morel(page: Page, base: str) -> None:
     page.goto(base + "/")
     page.locator(".clock summary").click()
-    page.get_by_role("button", name="Passer au 4 déc.").first.click()
+    page.get_by_role(
+        "button", name=re.compile("Passer au 4 déc|Jump to 4 Dec")
+    ).first.click()
     expect(page.locator(".clock summary")).to_contain_text("15:10")
 
 
@@ -29,7 +31,10 @@ def finish_visit(page: Page) -> None:
     page.locator("a[href*='/field?job=']").first.click()
     page.set_viewport_size({"width": 390, "height": 844})
     page.locator("button[value=prepare_quote]").first.click()
-    match = re.search(r"SMS acheteur simulé · (\d+)", page.locator("body").inner_text())
+    match = re.search(
+        r"(?:SMS acheteur simulé|Simulated buyer text) · (\d+)",
+        page.locator("body").inner_text(),
+    )
     assert match
     page.locator("input[name=code]").fill(match[1])
     page.locator("button[value=approve_quote]").click()

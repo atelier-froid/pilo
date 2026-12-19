@@ -7,6 +7,7 @@ from flask import Flask, render_template
 
 import customer
 import field
+import i18n
 from evidence import read_csv
 
 JID = "PLAN-2026-0031"
@@ -66,6 +67,7 @@ def request(s: dict, link: dict, target: str, **fields: str) -> str:
 
 def page(s: dict, link: dict) -> str:
     app = Flask(__name__)
+    app.context_processor(i18n.context)
     app.jinja_env.filters["money"] = str
     with app.test_request_context():
         return render_template("customer.html", **customer.context(s, link))

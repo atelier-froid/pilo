@@ -1,3 +1,4 @@
+const messages = JSON.parse(document.currentScript.dataset.messages)
 const report = document.querySelector('#report')
 if (report) {
   const eligible = new Set(Array.from(report.querySelectorAll('#parts [data-warranty]'), option => option.value))
@@ -29,7 +30,7 @@ if (report) {
       report.elements.confirm_elapsed.required = changed
     }
     report.querySelector('[value="sign_technician"]').textContent =
-      outcome === 'client_absent' ? 'Signer la tentative de visite' : 'Signer et faire signer'
+      outcome === 'client_absent' ? messages.attempt : messages.sign
   }
   showOutcome()
   report.addEventListener('input', event => {
@@ -55,19 +56,20 @@ function showDraft(values, text) {
   const list = pending.querySelector('dl')
   list.replaceChildren()
   const labels = {
-    outcome: 'Résultat', subreason: 'Motif', elapsed_min: 'Minutes', note: 'Travail',
-    reason: 'Précisions', diagnosis: 'Diagnostic', missing_ref: 'Pièce à commander', missing_qty: 'Quantité',
-    tech_signature: 'Technicien', photo: 'Photo', nameplate: 'Plaque', retained: 'Pièce conservée'
+    outcome: messages.outcome, subreason: messages.reason, elapsed_min: messages.minutes, note: messages.work,
+    reason: messages.details, diagnosis: messages.diagnosis, missing_ref: messages.order, missing_qty: messages.quantity,
+    tech_signature: messages.technician, photo: messages.photo, nameplate: messages.plate, retained: messages.retained
   }
   for (const [name, value] of Object.entries(values)) {
     if (!value) continue
     const label = labels[name] || (name.startsWith('qty_') && name.slice(4)) ||
-      (name.startsWith('extra_ref_') && 'Référence') || (name.startsWith('extra_qty_') && 'Quantité')
+      (name.startsWith('extra_ref_') && messages.reference) || (name.startsWith('extra_qty_') && messages.quantity)
     if (!label) continue
     const term = document.createElement('dt')
     const detail = document.createElement('dd')
     term.textContent = label
-    detail.textContent = value
+    const choice = name === 'outcome' || name === 'subreason'
+    detail.textContent = (choice && messages.choices[value]) || value
     list.append(term, detail)
   }
   pending.hidden = false
@@ -88,10 +90,10 @@ async function replayDraft() {
     return
   }
   if (!report || values.version !== report.elements.version.value || edited) {
-    showDraft(values, 'Le dossier a changé. Comparez votre copie locale avec le bon actuel avant de le modifier.')
+    showDraft(values, messages.changed)
     return
   }
-  showDraft(values, 'Brouillon sur cet appareil. Nouvelle tentative à la reconnexion.')
+  showDraft(values, messages.offline)
   if (!navigator.onLine || !values.offline_id) return
   sending = true
   discard.disabled = true
@@ -113,9 +115,9 @@ async function replayDraft() {
       return
     }
     message.textContent = page.querySelector('[role="alert"]')?.textContent ||
-      'Le bon n’a pas été enregistré. Votre copie reste disponible sur cet appareil.'
+      messages.failed
   } catch {
-    message.textContent = 'Connexion interrompue. Le brouillon reste sur cet appareil.'
+    message.textContent = messages.disconnected
   } finally {
     sending = false
     discard.disabled = false
@@ -130,14 +132,14 @@ if (report) {
     event.preventDefault()
     const saved = sessionStorage.getItem(key)
     if (saved && JSON.parse(saved).version !== report.elements.version.value) {
-      message.textContent = 'Un ancien brouillon est conservé. Comparez puis écartez cette copie avant d’enregistrer.'
+      message.textContent = messages.older
       return
     }
     const values = Object.fromEntries(new FormData(report))
     values.offline_id = crypto.getRandomValues(new Uint32Array(4)).join('-')
     sessionStorage.setItem(key, JSON.stringify(values))
     edited = false
-    showDraft(values, 'Brouillon sur cet appareil. Nouvelle tentative à la reconnexion.')
+    showDraft(values, messages.offline)
   })
 }
 window.addEventListener('online', replayDraft)

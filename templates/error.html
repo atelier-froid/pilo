@@ -1,8 +1,8 @@
-<!doctype html><html lang="fr"><head>{% include 'head.html' %}<title>Pilo</title></head>
-<body><main class="phone stack"><div class="brand">Pilo</div><h1 role="alert">{{message}}</h1>
-{% if detail %}<p>{{detail}}</p>{% endif %}
+<!doctype html><html lang="{{lang}}"><head>{% include 'head.html' %}<title>Pilo</title></head>
+<body><main class="phone stack"><div class="brand">Pilo</div><h1 role="alert">{{ _(message) }}</h1>
+{% if detail %}<p>{{ _(detail) }}</p>{% endif %}
 {% if renew is defined %}
-{% if renew and request.method == "POST" %}<p>Demande de renouvellement reçue. Consultez votre boîte de réception.</p>
-{% elif renew %}<form method="post"><button class="primary" name="action" value="renew">Recevoir un nouveau lien</button></form>
-{% elif not detail %}<p>Appelez votre agence Brévane pour confirmer vos coordonnées.</p>{% endif %}
-{% else %}<a href="{{request.path}}">Actualiser</a>{% endif %}</main></body></html>
+{% if renew and request.method == "POST" %}<p>{{ _('Demande de renouvellement reçue. Consultez votre boîte de réception.') }}</p>
+{% elif renew %}<form method="post"><button class="primary" name="action" value="renew">{{ _('Recevoir un nouveau lien') }}</button></form>
+{% elif not detail %}<p>{{ _('Appelez votre agence Brévane pour confirmer vos coordonnées.') }}</p>{% endif %}
+{% else %}<a href="{{request.path}}">{{ _('Actualiser') }}</a>{% endif %}</main></body></html>

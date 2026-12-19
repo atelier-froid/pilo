@@ -11,87 +11,87 @@
 <div class="toolbar">
   <h1>Finance</h1>
   <form class="row" role="search">
-    <input type="search" aria-label="Client ou référence" name="q" value="{{q}}" placeholder="Client ou référence">
+    <input type="search" aria-label="{{ _('Client ou référence') }}" name="q" value="{{q}}" placeholder="{{ _('Client ou référence') }}">
     <details>
-      <summary>Filtres{% if search.site %} · {{search.site}}{% endif %}{% if search.state %} · {{search.states[search.state]}}{% endif %}</summary>
+      <summary>{{ _('Filtres') }}{% if search.site %} · {{search.site}}{% endif %}{% if search.state %} · {{ _(search.states[search.state]) }}{% endif %}</summary>
       <div class="row">
-        <select aria-label="Agence de facturation" name="site">
-          <option value="">Toutes les agences</option>
+        <select aria-label="{{ _('Agence de facturation') }}" name="site">
+          <option value="">{{ _('Toutes les agences') }}</option>
           {% for city in ['Paris','Lyon'] %}<option {{'selected' if search.site==city}}>{{city}}</option>{% endfor %}
         </select>
-        <select aria-label="Paiement ou retard" name="etat">
-          <option value="">Tous les états</option>
-          {% for key,label in search.states.items() %}<option value="{{key}}" {{'selected' if search.state==key}}>{{label}}</option>{% endfor %}
+        <select aria-label="{{ _('Paiement ou retard') }}" name="etat">
+          <option value="">{{ _('Tous les états') }}</option>
+          {% for key,label in search.states.items() %}<option value="{{key}}" {{'selected' if search.state==key}}>{{ _(label) }}</option>{% endfor %}
         </select>
       </div>
     </details>
-    <button>Rechercher</button>
-    {% if search.active %}<a href="/finance">Effacer</a>{% endif %}
+    <button>{{ _('Rechercher') }}</button>
+    {% if search.active %}<a href="/finance">{{ _('Effacer') }}</a>{% endif %}
   </form>
 </div>
 <div class="metrics">
-  <a class="metric" href="?file=brouillons" {{'aria-current=page' if file=='brouillons' and not search.active}}>Facturation<strong>{{counts.ready + counts.review + counts.issued}}</strong>{{counts.review}} à vérifier · {{counts.issued}} à envoyer</a>
-  <a class="metric" href="?file=retards" {{'aria-current=page' if file=='retards' and not search.active}}>Retards<strong>{{receivables.overdue.count}}</strong>{{receivables.overdue.cents|money}} TTC</a>
-  <a class="metric" href="?file=historique" {{'aria-current=page' if file=='historique' and not search.active}}>Historique à vérifier<strong>{{unknown|length}}</strong>À partir de J+13</a>
-  <a class="metric" href="?file=litiges" {{'aria-current=page' if file=='litiges' and not search.active}}>Litiges en pause<strong>{{reminders.disputed.count}}</strong>{{reminders.disputed.cents|money}} TTC</a>
+  <a class="metric" href="?file=brouillons" {{'aria-current=page' if file=='brouillons' and not search.active}}>{{ _('Facturation') }}<strong>{{counts.ready + counts.review + counts.issued}}</strong>{{counts.review}} {{ _('à vérifier ·') }} {{counts.issued}} {{ _('à envoyer') }}</a>
+  <a class="metric" href="?file=retards" {{'aria-current=page' if file=='retards' and not search.active}}>{{ _('Retards') }}<strong>{{receivables.overdue.count}}</strong>{{receivables.overdue.cents|money}} {{ _('TTC') }}</a>
+  <a class="metric" href="?file=historique" {{'aria-current=page' if file=='historique' and not search.active}}>{{ _('Historique à vérifier') }}<strong>{{unknown|length}}</strong>{{ _('À partir de J+13') }}</a>
+  <a class="metric" href="?file=litiges" {{'aria-current=page' if file=='litiges' and not search.active}}>{{ _('Litiges en pause') }}<strong>{{reminders.disputed.count}}</strong>{{reminders.disputed.cents|money}} {{ _('TTC') }}</a>
 </div>
 {% if live_claims and file=='brouillons' and not q and not search.active %}
-<section class="card stack"><h2>Réclamations pièces</h2>
+<section class="card stack"><h2>{{ _('Réclamations pièces') }}</h2>
 {% for claim in live_claims %}
 <div><a href="/field?job={{claim.key}}">{{claim.key}} · {{claim.part}}</a>
-<strong> · {{claim.cents|money}} HT</strong> · {{claim.brand}} · {{claim.channel}}
-<p>{{claim.note}} · {{claim.deadline.strftime('%d/%m/%Y')}} · {{'Échue' if claim.left<0 else 'Dernier jour' if claim.left==0 else claim.left|string+' jours restants'}}</p></div>
+<strong> · {{claim.cents|money}} {{ _('HT') }}</strong> · {{claim.brand}} · {{ _(claim.channel) }}
+<p>{{ _(claim.note) }} · {{claim.deadline.strftime('%d/%m/%Y')}} · {{ _('Échue') if claim.left<0 else _('Dernier jour') if claim.left==0 else claim.left|string + _(' jours restants') }}</p></div>
 {% endfor %}</section>
 {% endif %}
 {% if focus_invoice %}
 {% set row=focus_invoice %}
 {% if search.selected %}
-<a href="?{{criteria}}&amp;debut={{start}}#suivi">Retour à la liste</a>
+<a href="?{{criteria}}&amp;debut={{start}}#suivi">{{ _('Retour à la liste') }}</a>
 {% elif search.site or search.state %}
-<a href="?{{dict(site=search.site, etat=search.state)|urlencode}}#suivi">Retour à la liste</a>
+<a href="?{{dict(site=search.site, etat=search.state)|urlencode}}#suivi">{{ _('Retour à la liste') }}</a>
 {% else %}
-<a href="?file={{file|urlencode}}&amp;debut={{start}}#{{'brouillons' if file=='brouillons' else 'suivi'}}">Retour à la liste</a>
+<a href="?file={{file|urlencode}}&amp;debut={{start}}#{{'brouillons' if file=='brouillons' else 'suivi'}}">{{ _('Retour à la liste') }}</a>
 {% endif %}
 <section id="facture" class="card stack">
-  <div class="toolbar"><h2>{{row.client_name}}</h2><strong>{{row.ttc_text}} TTC · {{row.ht_text}} HT</strong></div>
-  <small>{{row.number}} · {{row.city}} · {{row.client or 'Client à identifier'}} · {{row.job_ref or 'Bon à rapprocher'}}</small>
-  <div class="row"><span class="badge {{'ok' if row.paid else 'warn' if row.disputed or row.relances_unknown or row.missing_client else ''}}">{{row.action_label}}</span>
-    <span>Échéance du {{row.due_text}}</span><span>Relances importées · {{row.relances_text}}</span>
-    {% if row.sent_steps %}<span>Envois simulés · {{row.sent_steps|join(', ')}}</span>{% endif %}
+  <div class="toolbar"><h2>{{row.client_name}}</h2><strong>{{row.ttc_cents|money}} {{ _('TTC ·') }} {{row.ht_cents|money}} {{ _('HT') }}</strong></div>
+  <small>{{row.number}} · {{row.city}} · {{row.client or _('Client à identifier')}} · {{row.job_ref or _('Bon à rapprocher')}}</small>
+  <div class="row"><span class="badge {{'ok' if row.paid else 'warn' if row.disputed or row.relances_unknown or row.missing_client else ''}}">{{ _(row.action_label) }}</span>
+    <span>{{ _('Échéance du') }} {{row.due_text}}</span><span>{{ _('Relances importées ·') }} {{ _(row.relances_text) }}</span>
+    {% if row.sent_steps %}<span>{{ _('Envois simulés ·') }} {{row.sent_steps|join(', ')}}</span>{% endif %}
   </div>
-  {% if row.paid %}<p>Règlement enregistré le {{row.paid_date_text}}.</p>{% else %}
-  {% if row.disputed %}<p>{{row.dispute_note}}. Vérifier la machine, le contrat à la date du service et les travaux.</p>
-    <form class="row" method="post">{{reference(row)}}<input name="reason" aria-label="Conclusion du contrôle" placeholder="Conclusion du contrôle" required><button class="primary" name="action" value="resolve_dispute">Résoudre le litige</button></form>
+  {% if row.paid %}<p>{{ _('Règlement enregistré le') }} {{row.paid_date_text}}.</p>{% else %}
+  {% if row.disputed %}<p>{{row.dispute_note}}{{ _('. Vérifier la machine, le contrat à la date du service et les travaux.') }}</p>
+    <form class="row" method="post">{{reference(row)}}<input name="reason" aria-label="{{ _('Conclusion du contrôle') }}" placeholder="{{ _('Conclusion du contrôle') }}" required><button class="primary" name="action" value="resolve_dispute">{{ _('Résoudre le litige') }}</button></form>
   {% else %}
     {% if row.missing_client or row.relances_unknown or row.can_send_reminder or row.can_approve_notice %}
     <form class="row" method="post">{{reference(row)}}
-      {% if row.missing_client %}<input name="client" aria-label="Identifiant CRM" placeholder="Identifiant CRM" required><button class="primary" name="action" value="assign_client">Associer le client</button>
-      {% elif row.relances_unknown %}<button class="primary" name="action" value="confirm_no_reminders">Confirmer zéro relance EBP{% if row.days_overdue >= 13 %} et relancer{% endif %} · Simulation</button>
-      {% elif row.can_send_reminder %}<button class="primary" name="action" value="approve_reminder">Approuver la relance{% if row.chain %} · {{row.chain_name}}{% endif %}</button>
-      {% elif row.can_approve_notice %}<button class="primary" name="action" value="approve_notice">Approuver la mise en demeure simulée</button>{% endif %}
+      {% if row.missing_client %}<input name="client" aria-label="{{ _('Identifiant CRM') }}" placeholder="{{ _('Identifiant CRM') }}" required><button class="primary" name="action" value="assign_client">{{ _('Associer le client') }}</button>
+      {% elif row.relances_unknown %}<button class="primary" name="action" value="confirm_no_reminders">{{ _('Confirmer zéro relance EBP') }}{% if row.days_overdue >= 13 %} {{ _('et relancer') }}{% endif %} · Simulation</button>
+      {% elif row.can_send_reminder %}<button class="primary" name="action" value="approve_reminder">{{ _('Approuver la relance') }}{% if row.chain %} · {{row.chain_name}}{% endif %}</button>
+      {% elif row.can_approve_notice %}<button class="primary" name="action" value="approve_notice">{{ _('Approuver la mise en demeure simulée') }}</button>{% endif %}
     </form>
     {% endif %}
-    <details><summary>Signaler un litige</summary>
-    <form class="row" method="post">{{reference(row)}}<input name="reason" aria-label="Motif du litige" placeholder="Motif du litige" required><button name="action" value="pause_reminders">Suspendre les relances</button></form></details>
+    <details><summary>{{ _('Signaler un litige') }}</summary>
+    <form class="row" method="post">{{reference(row)}}<input name="reason" aria-label="{{ _('Motif du litige') }}" placeholder="{{ _('Motif du litige') }}" required><button name="action" value="pause_reminders">{{ _('Suspendre les relances') }}</button></form></details>
   {% endif %}
-  <details><summary>Enregistrer un règlement</summary>
-  <form class="row" method="post">{{reference(row)}}<label>Règlement {{'EBP' if row.city=='Lyon' else 'Sage'}}<input type="date" name="date" min="{{row.invoice_date}}" max="{{today}}" value="{{today}}" required></label><button name="action" value="replay_payment">Simuler le règlement vérifié</button></form></details>
+  <details><summary>{{ _('Enregistrer un règlement') }}</summary>
+  <form class="row" method="post">{{reference(row)}}<label>{{ _('Règlement') }} {{'EBP' if row.city=='Lyon' else 'Sage'}}<input type="date" name="date" min="{{row.invoice_date}}" max="{{today}}" value="{{today}}" required></label><button name="action" value="replay_payment">{{ _('Simuler le règlement vérifié') }}</button></form></details>
   {% endif %}
 </section>
 {% elif not search.active and (file=='brouillons' or focus_draft) %}
 <section id="brouillons" class="card stack">
   <div class="toolbar">
-    <h2>Facturation</h2>
+    <h2>{{ _('Facturation') }}</h2>
     {% if counts.all %}
     <form class="row">
       <input type="hidden" name="file" value="brouillons">
-      <select aria-label="Agence" name="branch" onchange="this.form.submit()">
+      <select aria-label="{{ _('Agence') }}" name="branch" onchange="this.form.submit()">
         {% for key,label in [('', 'Toutes les agences'),('Gennevilliers','Paris · Sage'),('Vénissieux','Lyon · EBP')] %}
-        <option value="{{key}}" {{'selected' if agence==key}}>{{label}}</option>{% endfor %}
+        <option value="{{key}}" {{'selected' if agence==key}}>{{ _(label) }}</option>{% endfor %}
       </select>
-      <select aria-label="Statut" name="vue">{% for key,label in [('all','Tous les statuts'),('ready','Prêt à valider'),('review','À vérifier'),('issued','Émise'),('sent','Envoyée')] %}
-        <option value="{{key}}" {{'selected' if vue==key}}>{{label}}</option>{% endfor %}</select>
-      <button>Filtrer</button>
+      <select aria-label="{{ _('Statut') }}" name="vue">{% for key,label in [('all','Tous les statuts'),('ready','Prêt à valider'),('review','À vérifier'),('issued','Émise'),('sent','Envoyée')] %}
+        <option value="{{key}}" {{'selected' if vue==key}}>{{ _(label) }}</option>{% endfor %}</select>
+      <button>{{ _('Filtrer') }}</button>
     </form>
     {% endif %}
   </div>
@@ -102,71 +102,71 @@
   {% set issued = branch_issued if vue in ['all','issued'] else 0 %}
   {% if (branch_ready and not ready) or (branch_issued and not issued) %}
     <div class="row">
-      {% if branch_ready and not ready %}<a href="?file=brouillons&amp;branch={{agence|urlencode}}&amp;vue=ready">Prêts à valider · {{branch_ready}}</a>{% endif %}
-      {% if branch_issued and not issued %}<a href="?file=brouillons&amp;branch={{agence|urlencode}}&amp;vue=issued">Émises à envoyer · {{branch_issued}}</a>{% endif %}
+      {% if branch_ready and not ready %}<a href="?file=brouillons&amp;branch={{agence|urlencode}}&amp;vue=ready">{{ _('Prêts à valider ·') }} {{branch_ready}}</a>{% endif %}
+      {% if branch_issued and not issued %}<a href="?file=brouillons&amp;branch={{agence|urlencode}}&amp;vue=issued">{{ _('Émises à envoyer ·') }} {{branch_issued}}</a>{% endif %}
     </div>
   {% endif %}
   {% if ready or issued %}
     {% if agence in ['Gennevilliers','Vénissieux'] %}
     <form class="row" method="post" action="?file=brouillons&amp;branch={{agence|urlencode}}">{{guard()}}<input type="hidden" name="branch" value="{{agence}}">
-      {% if ready %}<button class="primary" name="action" value="approve_batch">Valider les prêts · {{ready}}</button>{% endif %}
-      {% if issued %}<button name="action" value="send_batch">Envoyer les factures émises · {{issued}}</button>{% endif %}
-      <small>Transmission simulée à {{'Sage' if agence=='Gennevilliers' else 'EBP'}}</small>
+      {% if ready %}<button class="primary" name="action" value="approve_batch">{{ _('Valider les prêts ·') }} {{ready}}</button>{% endif %}
+      {% if issued %}<button name="action" value="send_batch">{{ _('Envoyer les factures émises ·') }} {{issued}}</button>{% endif %}
+      <small>{{ _('Transmission simulée à') }} {{'Sage' if agence=='Gennevilliers' else 'EBP'}}</small>
     </form>
-    {% else %}<small>Choisissez une agence pour valider ou envoyer un lot.</small>{% endif %}
+    {% else %}<small>{{ _('Choisissez une agence pour valider ou envoyer un lot.') }}</small>{% endif %}
   {% endif %}
   {% for d in drafts %}
   <details {{'open' if d.id==q or drafts|length==1}}>
-    <summary>{{d.client_name}} · {{d.city}} · {{d.id}} · {{d.ttc_text}} TTC · <span class="badge {{'warn' if d.status=='review' else 'ok'}}">{{d.status_label}}</span></summary>
+    <summary>{{d.client_name}} · {{d.city}} · {{d.id}} · {{d.ttc_cents|money}} {{ _('TTC ·') }} <span class="badge {{'warn' if d.status=='review' else 'ok'}}">{{ _(d.status_label) }}</span></summary>
     <div class="stack">
-      <p>{{d.source}} · {{d.date_text}}{% if d.number %} · {{d.number}}{% endif %}</p>
+      <p>{{ _(d.source) }} · {{d.date_text}}{% if d.number %} · {{d.number}}{% endif %}</p>
       {% if d.status=='issued' %}
       {% include 'invoice_price.html' %}
       {% else %}
-      {% for line in d.lines_view %}<div class="toolbar"><span>{{line.label}}</span><strong>{{line.text}} HT</strong></div>{% endfor %}
-      <strong>{{d.total_text}} HT · {{d.ttc_text}} TTC</strong>
+      {% for line in d.lines_view %}<div class="toolbar"><span>{{ _(line.label) }}</span><strong>{{line.cents|money}} {{ _('HT') }}</strong></div>{% endfor %}
+      <strong>{{d.total|money}} {{ _('HT ·') }} {{d.ttc_cents|money}} {{ _('TTC') }}</strong>
       {% endif %}
       {% if d.status in ['ready','review'] %}
-        <small>Cible à 7 jours · {{d.deadline_target_text}} · Fin de mois · {{d.deadline_month_end_text}} · Limite à 6 semaines · {{d.deadline_cutoff_text}}</small>
-        {% if d.block %}<p class="notice warn">{{d.block}}</p>{% endif %}
-        {% if d.reason and d.reason!=d.block %}<p class="muted">{{d.reason}}</p>{% endif %}
-        {% if d.possible_claim %}<p>Garantie constructeur à vérifier.</p>{% endif %}
+        <small>{{ _('Cible à 7 jours ·') }} {{d.deadline_target_text}} {{ _('· Fin de mois ·') }} {{d.deadline_month_end_text}} {{ _('· Limite à 6 semaines ·') }} {{d.deadline_cutoff_text}}</small>
+        {% if d.block %}<p class="notice warn">{{ _(d.block) }}</p>{% endif %}
+        {% if d.reason and d.reason!=d.block %}<p class="muted">{{ _(d.reason) }}</p>{% endif %}
+        {% if d.possible_claim %}<p>{{ _('Garantie constructeur à vérifier.') }}</p>{% endif %}
         {% if not d.block %}
-          <form method="post">{{draft_ref(d)}}<button class="primary" name="action" value="approve_draft">Valider</button></form>
-          <details><summary>Corriger le montant</summary>
+          <form method="post">{{draft_ref(d)}}<button class="primary" name="action" value="approve_draft">{{ _('Valider') }}</button></form>
+          <details><summary>{{ _('Corriger le montant') }}</summary>
             <form class="row" method="post">{{draft_ref(d)}}
-              <label>Montant HT<input name="montant_ht" value="{{d.amount_input}}" inputmode="decimal" required></label>
-              <label>Motif de correction<input name="reason" required></label>
-              <button name="action" value="correct_draft">Corriger</button>
+              <label>{{ _('Montant HT') }}<input name="montant_ht" value="{{d.amount_input}}" inputmode="decimal" required></label>
+              <label>{{ _('Motif de correction') }}<input name="reason" required></label>
+              <button name="action" value="correct_draft">{{ _('Corriger') }}</button>
             </form>
           </details>
         {% endif %}
         {% if not d.sent_back %}
-          <details><summary>Retour au bureau</summary>
+          <details><summary>{{ _('Retour au bureau') }}</summary>
             <form class="row" method="post">{{draft_ref(d)}}
-              <label>Motif du retour<input name="reason" required></label>
-              <button name="action" value="send_back_draft">Renvoyer au bureau</button>
+              <label>{{ _('Motif du retour') }}<input name="reason" required></label>
+              <button name="action" value="send_back_draft">{{ _('Renvoyer au bureau') }}</button>
             </form>
           </details>
         {% endif %}
       {% elif d.status=='issued' %}
-        <form method="post">{{draft_ref(d)}}<button class="primary" name="action" value="send_invoice">Simuler l’envoi via {{'Sage' if d.branch=='Gennevilliers' else 'EBP'}}</button></form>
+        <form method="post">{{draft_ref(d)}}<button class="primary" name="action" value="send_invoice">{{ _('Simuler l’envoi via {issuer}', issuer='Sage' if d.branch=='Gennevilliers' else 'EBP') }}</button></form>
       {% endif %}
     </div>
   </details>
-  {% else %}<p>{{'Aucun résultat pour ces filtres.' if counts.all else 'Les interventions signées apparaîtront ici.'}}</p>{% endfor %}
+  {% else %}<p>{{ _('Aucun résultat pour ces filtres.' if counts.all else 'Les interventions signées apparaîtront ici.') }}</p>{% endfor %}
 </section>
 {% else %}
 <section class="card stack" id="suivi">
   {% set size=search.size %}
   {% if search.active %}
-  <h2>Résultats</h2>
+  <h2>{{ _('Résultats') }}</h2>
   {% set rows, start, total = search.rows, search.start, search.count %}
   {% else %}
-  <div class="toolbar"><h2>Suivi des factures</h2>
+  <div class="toolbar"><h2>{{ _('Suivi des factures') }}</h2>
   {% for name,label,bucket in [('chaines','Enseignes',reminders.chain_pending),('avis','Mises en demeure',reminders.formal_pending),('clients','Clients à identifier',reminders.missing_client)] %}
-    {% if name==file %}<strong>{{label}} · {{bucket.count}}</strong>
-    {% elif bucket.count %}<a href="?file={{name}}#suivi">{{label}} · {{bucket.count}}</a>{% endif %}
+    {% if name==file %}<strong>{{ _(label) }} · {{bucket.count}}</strong>
+    {% elif bucket.count %}<a href="?file={{name}}#suivi">{{ _(label) }} · {{bucket.count}}</a>{% endif %}
   {% endfor %}</div>
   {% set rows={'litiges':disputed_invoices,'historique':unknown,'chaines':chain_due_invoices,'avis':formal_due_invoices,'clients':missing_client_invoices}.get(file,overdue_invoices) %}
   {% set total=rows|length %}
@@ -178,28 +178,28 @@
     <div class="toolbar">
       <a href="{{item.url}}&amp;{{criteria}}&amp;debut={{start}}#facture">{{item.number}} · {{item.client_name}}</a>
       {% if search.active %}
-      <small>{{item.city}} · Échéance {{item.due_text}} · {{'Payée' if item.paid else 'Litige' if item.disputed else 'Retard de ' ~ item.days_overdue ~ ' j' if item.overdue else 'Non échue'}}</small>
-      {% else %}<small>{{item.due_text}} · {{item.action_label}}</small>{% endif %}
-      <strong>{{item.ttc_text}} TTC</strong>
+      <small>{{item.city}} {{ _('· Échéance') }} {{item.due_text}} · {{ _('Payée') if item.paid else _('Litige') if item.disputed else _('Retard de {days} j', days=item.days_overdue) if item.overdue else _('Non échue') }}</small>
+      {% else %}<small>{{item.due_text}} · {{ _(item.action_label) }}</small>{% endif %}
+      <strong>{{item.ttc_cents|money}} {{ _('TTC') }}</strong>
     </div>
-  {% else %}<p>{{'Aucune facture trouvée.' if search.active else 'Aucune facture dans cette file.'}}</p>{% endfor %}
+  {% else %}<p>{{ _('Aucune facture trouvée.' if search.active else 'Aucune facture dans cette file.') }}</p>{% endfor %}
   {% if total %}
   <div class="row">
-    {% if start>0 %}<a href="?{{criteria}}&amp;debut={{start-size}}#suivi">Précédent</a>{% endif %}
-    <span>{{start+1}}–{{[start+size,total]|min}} sur {{total}}</span>
-    {% if start+size<total %}<a href="?{{criteria}}&amp;debut={{start+size}}#suivi">Suivant</a>{% endif %}
+    {% if start>0 %}<a href="?{{criteria}}&amp;debut={{start-size}}#suivi">{{ _('Précédent') }}</a>{% endif %}
+    <span>{{start+1}}–{{[start+size,total]|min}} {{ _('sur') }} {{total}}</span>
+    {% if start+size<total %}<a href="?{{criteria}}&amp;debut={{start+size}}#suivi">{{ _('Suivant') }}</a>{% endif %}
   </div>
   {% endif %}
 </section>
 {% if not search.active %}
-<details class="card"><summary>Encours et calendrier des relances</summary>
-    <div class="toolbar"><h2>Encours TTC</h2><strong>{{receivables.open.cents|money}}</strong></div>
-    <small>{{receivables.open.count}} factures ouvertes au {{today_text}} · Sage et EBP</small>
-    {% for item in receivables.aging %}<div class="toolbar"><span>{{item.label}} · {{item.count}}</span><strong>{{item.cents|money}}</strong></div>{% endfor %}
-    <details><summary>Rapprocher avec le bilan</summary><p>{{cfo.explanation}}</p></details>
-    <p>À partir de J+13, {{reminders.first_confirmed.count}} historiques indiquaient zéro relance et {{reminders.first_unknown.count}} étaient inconnus à l’import.</p>
-    <p>Relances à J+13, J+33 et J+53. Mise en demeure à J+73 après validation.</p>
-    <p>{{reminders.sent_count}} factures ouvertes ont reçu une relance simulée. Les litiges suspendent les envois.</p>
+<details class="card"><summary>{{ _('Encours et calendrier des relances') }}</summary>
+    <div class="toolbar"><h2>{{ _('Encours TTC') }}</h2><strong>{{receivables.open.cents|money}}</strong></div>
+    <small>{{receivables.open.count}} {{ _('factures ouvertes au') }} {{today_text}} {{ _('· Sage et EBP') }}</small>
+    {% for item in receivables.aging %}<div class="toolbar"><span>{{ _(item.label) }} · {{item.count}}</span><strong>{{item.cents|money}}</strong></div>{% endfor %}
+    <details><summary>{{ _('Rapprocher avec le bilan') }}</summary><p>{{ _("Le bilan au 30/11 affiche 3,47 M€ de créances clients. Les exports Sage/EBP reconstituent {open} ouverts au {day}. L'écart de {gap} reste à rapprocher (avoirs, écritures manuelles, factures Lyon non ressaisies ou autres créances) avant de retenir un chiffre définitif.", open=cfo.export_open_cents|money, day=today_text, gap=cfo.gap_cents|money) }}</p></details>
+    <p>{{ _('À partir de J+13, {confirmed} historiques indiquaient zéro relance et {unknown} étaient inconnus à l’import.', confirmed=reminders.first_confirmed.count, unknown=reminders.first_unknown.count) }}</p>
+    <p>{{ _('Relances à J+13, J+33 et J+53. Mise en demeure à J+73 après validation.') }}</p>
+    <p>{{ _('{count} factures ouvertes ont reçu une relance simulée. Les litiges suspendent les envois.', count=reminders.sent_count) }}</p>
 </details>
 {% endif %}
 {% endif %}

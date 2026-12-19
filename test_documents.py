@@ -4,9 +4,10 @@ from base64 import b64decode
 from datetime import datetime, timedelta
 
 import pytest
-from flask import Flask, render_template
+from flask import render_template
 
 import documents
+from app import app
 
 
 @pytest.fixture()
@@ -38,7 +39,7 @@ def replay():
         "audit": [],
         "now": now,
     }
-    with Flask(__name__).test_request_context():
+    with app.test_request_context():
         yield state, link
 
 
@@ -97,6 +98,20 @@ def test_verified_customer_sees_the_same_amounts_and_pdf(replay):
     assert not s["inbox"]
     with pytest.raises(ValueError):
         documents.handle(s, link, form)
+
+
+def test_english_invoice_preview_keeps_french_pdf_amounts(replay):
+    s, link = replay
+    with app.test_request_context(headers={"Accept-Language": "en-GB"}):
+        form = request_code(s, link, "invoice") | {"action": "view_invoice"}
+        page = render_template("documents.html", link=link, **documents.context(s, link))
+        assert "View my invoice" in page and "€130.84" not in page
+        response = documents.handle(s, link, form)
+        assert response
+        preview = response.get_data(as_text=True)
+        for text in ('lang="en"', "Invoice F1", "Download PDF", "VAT (20%)", "€130.84"):
+            assert text in preview
+        assert "130,84 €" in "\n".join(documents._documents(s, link)["invoice"])
 
 
 def test_invoice_preview_needs_a_current_invoice_code(replay):

@@ -1,12 +1,12 @@
-<!doctype html><html lang="fr"><head>{% include 'head.html' %}<title>Ma facture · Pilo</title></head>
+<!doctype html><html lang="{{ lang }}"><head>{% include 'head.html' %}<title>{{ _('Ma facture') }} · Pilo</title></head>
 <body>
 <main class="phone stack">
-  <div class="row"><span class="brand">Pilo</span><a href="{{ request.path }}">Mes documents</a></div>
-  <h1>Facture {{ number }}</h1>
+  <div class="row"><span class="brand">Pilo</span><a href="{{ request.path }}">{{ _('Mes documents') }}</a></div>
+  <h1>{{ _('Facture') }} {{ number }}</h1>
   <strong>{{ customer }}</strong>
-  <p>Intervention du {{ day }}</p>
+  <p>{{ _('Intervention du') }} {{ day }}</p>
   {% include 'invoice_price.html' %}
-  <a class="primary" download="{{ filename }}" href="data:application/pdf;base64,{{ pdf }}">Télécharger le PDF</a>
-  <small>Simulation · Document sans valeur comptable</small>
+  <a class="primary" download="{{ filename }}" href="data:application/pdf;base64,{{ pdf }}">{{ _('Télécharger le PDF') }}</a>
+  <small>{{ _('Simulation · Document sans valeur comptable') }}</small>
 </main>
 </body></html>

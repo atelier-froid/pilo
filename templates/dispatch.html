@@ -6,169 +6,169 @@
 {% set blockers = {'overlap':'Conflits', 'stock':'Pièces attendues'} %}
 {% set extra = [('priority','Priorité',priorities), ('assignee','Technicien',assignee_options), ('kind','Type de visite',kind_options), ('status','Colonne',cols), ('show','Points de vigilance',blockers)] %}
 {% macro options(key, title, labels, empty) -%}
-<select name="{{key}}" aria-label="{{title}}">
-  <option value="">{{empty}}</option>
-  {% for code,label in labels.items() %}<option value="{{code}}" {{'selected' if filters.get(key)==code}}>{{label}}</option>{% endfor %}
+<select name="{{key}}" aria-label="{{ _(title) }}">
+  <option value="">{{ _(empty) }}</option>
+  {% for code,label in labels.items() %}<option value="{{code}}" {{'selected' if filters.get(key)==code}}>{{ _(label) }}</option>{% endfor %}
 </select>
 {%- endmacro %}
 {% macro visit_url(i) -%}/?{{dict(filters, job=i)|urlencode}}#visit{%- endmacro %}
 <div class="plan-title">
-  <h1>Interventions <small>{{ids|length}}</small></h1>
-  {% if s.alerts %}<a class="badge warn" href="#alerts">Alertes · {{s.alerts|length}}</a>{% endif %}
-  <div class="view-switch" role="group" aria-label="Affichage">
+  <h1>{{ _('Interventions') }} <small>{{ids|length}}</small></h1>
+  {% if s.alerts %}<a class="badge warn" href="#alerts">{{ _('Alertes ·') }} {{s.alerts|length}}</a>{% endif %}
+  <div class="view-switch" role="group" aria-label="{{ _('Affichage') }}">
     <a href="/?{{dict(filters, view='board')|urlencode}}{% if view=='detail' and jid in ids %}#card-{{jid}}{% endif %}" {{'aria-current=page' if board_view}}>
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2v12m6-12v7m6-7v10"/></svg>Tableau</a>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2v12m6-12v7m6-7v10"/></svg>{{ _('Tableau') }}</a>
     <a href="/?{{dict(filters, view='list')|urlencode}}" {{'aria-current=page' if not board_view}}>
-      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h14M1 8h14M1 13h14"/></svg>Liste</a>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 3h14M1 8h14M1 13h14"/></svg>{{ _('Liste') }}</a>
   </div>
 </div>
 <form class="plan-search" role="search">
   <input type="hidden" name="view" value="{{selected_view}}">
-  <input type="search" aria-label="Rechercher" placeholder="Client, technicien, pièce…" name="q" value="{{filters.get('q','')}}">
+  <input type="search" aria-label="{{ _('Rechercher') }}" placeholder="{{ _('Client, technicien, pièce…') }}" name="q" value="{{filters.get('q','')}}">
   {{options('branch','Agence',branches,'Toutes les agences')}}
   {{options('day','Date',day_options,'Toutes les dates')}}
   <button type="button" aria-controls="more-filters" aria-expanded="false" hidden>
-    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1 5h4m4 0h8M1 13h8m4 0h4"/><circle cx="7" cy="5" r="2"/><circle cx="11" cy="13" r="2"/></svg>Filtres
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M1 5h4m4 0h8M1 13h8m4 0h4"/><circle cx="7" cy="5" r="2"/><circle cx="11" cy="13" r="2"/></svg>{{ _('Filtres') }}
   </button>
   <div id="more-filters">
-    {% for key,title,labels in extra %}<label>{{title}}{{options(key,title,labels,'Tous' if key in ['assignee','kind','show'] else 'Toutes')}}</label>{% endfor %}
+    {% for key,title,labels in extra %}<label>{{ _(title) }}{{options(key,title,labels,'Tous' if key in ['assignee','kind','show'] else 'Toutes')}}</label>{% endfor %}
   </div>
-  <button type="submit" aria-label="Appliquer"><span>Appliquer</span><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12 12l6 6"/></svg></button>
+  <button type="submit" aria-label="{{ _('Appliquer') }}"><span>{{ _('Appliquer') }}</span><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M12 12l6 6"/></svg></button>
 </form>
 {% if filters %}
 <div class="row plan-applied">
   {% for key,title,labels in extra if key in filters %}
-  <a class="badge" aria-label="Retirer le filtre {{title}} · {{labels[filters[key]]}}" href="/?{{dict(filters,view=selected_view, **{key:''})|urlencode}}">{{labels[filters[key]]}} ×</a>
+  <a class="badge" aria-label="{{ _('Retirer le filtre') }} {{ _(title) }} · {{ _(labels[filters[key]]) }}" href="/?{{dict(filters,view=selected_view, **{key:''})|urlencode}}">{{ _(labels[filters[key]]) }} ×</a>
   {% endfor %}
-  <a href="/?view={{selected_view}}">Effacer les filtres</a>
+  <a href="/?view={{selected_view}}">{{ _('Effacer les filtres') }}</a>
 </div>
 {% endif %}
 {% if board_view %}
 <div class="lanes">
 {% for key,title in cols.items() if lanes[key] %}
   <section class="lane {{key}}" aria-labelledby="lane-{{key}}">
-    <h2 id="lane-{{key}}">{{title}} <small>{{lanes[key]|length}}</small></h2>
+    <h2 id="lane-{{key}}">{{ _(title) }} <small>{{lanes[key]|length}}</small></h2>
     <div class="lane-cards">
     {% for i in lanes[key] %}{% set j=s.jobs[i] %}
       <a class="ticket" href="{{visit_url(i)}}" id="card-{{i}}">
         <span class="ticket-date"><b class="priority {{j.priorite}}">{{j.priorite}}</b>
-          {% if j.date_prevue %}{{j.date_prevue[8:]}}/{{j.date_prevue[5:7]}} · {{j.creneau_prevu|replace('-','–')}}{% else %}À planifier{% endif %}
+          {% if j.date_prevue %}{{j.date_prevue[8:]}}/{{j.date_prevue[5:7]}} · {{j.creneau_prevu|replace('-','–')}}{% else %}{{ _('À planifier') }}{% endif %}
         </span>
         <strong>{{j.client_nom}}</strong>
-        <small>{{staff.get(j.technicien,j.technicien or 'À attribuer')}}</small>
-        {% if i in conflicts %}<span class="blocker">Conflit · {{j.technicien}}</span>{% endif %}
-        {% if i in scan.waiting %}<small>{{j.piece_attendue or 'Pièce à préciser'}}</small>{% endif %}
-        {% if j.phase in ('signed','cancelled','arrived','driving') %}<small>{{{'signed':'Bon signé','cancelled':'Annulée','arrived':'Sur place','driving':'En route'}[j.phase]}}</small>{% endif %}
+        <small>{{staff.get(j.technicien,j.technicien or _('À attribuer'))}}</small>
+        {% if i in conflicts %}<span class="blocker">{{ _('Conflit ·') }} {{j.technicien}}</span>{% endif %}
+        {% if i in scan.waiting %}<small>{{j.piece_attendue or _('Pièce à préciser')}}</small>{% endif %}
+        {% if j.phase in ('signed','cancelled','arrived','driving') %}<small>{{ _({'signed':'Bon signé','cancelled':'Annulée','arrived':'Sur place','driving':'En route'}[j.phase]) }}</small>{% endif %}
       </a>
     {% endfor %}
     </div>
   </section>
-{% else %}<p class="card">Aucune intervention ne correspond à ces filtres.</p>{% endfor %}
+{% else %}<p class="card">{{ _('Aucune intervention ne correspond à ces filtres.') }}</p>{% endfor %}
 </div>
 {% else %}
 <div class="board"><aside class="list">
 {% for i in ids %}{% set j=s.jobs[i] %}
 <a class="stop {{'active' if jid==i}}" {{'aria-current=true' if jid==i}} href="{{visit_url(i)}}">
 <strong>{{j.client_nom}}</strong>
-<small>{% if j.date_prevue %}{{j.date_prevue[8:]}}/{{j.date_prevue[5:7]}} · {{j.creneau_prevu}} · {% endif %}{{staff.get(j.technicien,'À attribuer')}}</small>
-<span class="badge {{'warn' if i in conflicts or i in scan.waiting else 'ok' if j.phase in ('signed','arrived','driving') or j.picked else ''}}">{{j.priorite}} · {% if j.phase=='signed' %}Bon signé{% elif j.phase=='arrived' %}Sur place{% elif j.phase=='driving' %}En route{% elif j.phase=='cancelled' %}Annulée{% elif j.statut=='en_cours' %}En cours{% elif not j.date_prevue %}À planifier{% elif j.held or (j.reservation and not j.reservation.provisional) %}Réservée{% elif i in scan.waiting %}Pièce attendue{% elif i in conflicts %}Conflit{% elif not j.technicien %}À attribuer{% elif j.piece_attendue and not j.picked %}Retrait à confirmer{% else %}Planifiée{% endif %}</span>
+<small>{% if j.date_prevue %}{{j.date_prevue[8:]}}/{{j.date_prevue[5:7]}} · {{j.creneau_prevu}} · {% endif %}{{staff.get(j.technicien,_('À attribuer'))}}</small>
+<span class="badge {{'warn' if i in conflicts or i in scan.waiting else 'ok' if j.phase in ('signed','arrived','driving') or j.picked else ''}}">{{j.priorite}} · {% if j.phase=='signed' %}{{ _('Bon signé') }}{% elif j.phase=='arrived' %}{{ _('Sur place') }}{% elif j.phase=='driving' %}{{ _('En route') }}{% elif j.phase=='cancelled' %}{{ _('Annulée') }}{% elif j.statut=='en_cours' %}{{ _('En cours') }}{% elif not j.date_prevue %}{{ _('À planifier') }}{% elif j.held or (j.reservation and not j.reservation.provisional) %}{{ _('Réservée') }}{% elif i in scan.waiting %}{{ _('Pièce attendue') }}{% elif i in conflicts %}{{ _('Conflit') }}{% elif not j.technicien %}{{ _('À attribuer') }}{% elif j.piece_attendue and not j.picked %}{{ _('Retrait à confirmer') }}{% else %}{{ _('Planifiée') }}{% endif %}</span>
 <small>{{i}}</small></a>
-{% else %}<p>Aucun résultat</p>{% endfor %}</aside>
+{% else %}<p>{{ _('Aucun résultat') }}</p>{% endfor %}</aside>
 {% if ids or view=='detail' %}
 {% set active=job.creneau_prevu and job.phase not in ('arrived','signed','cancelled') %}
 {% set waiting=jid in scan.waiting %}
 {% set planned=active and job.phase!='driving' %}
 <section id="visit" class="detail stack">
-{% if jid not in ids %}<p class="notice">Cette intervention ne correspond plus aux filtres.</p>{% endif %}
+{% if jid not in ids %}<p class="notice">{{ _('Cette intervention ne correspond plus aux filtres.') }}</p>{% endif %}
 {% if active and not waiting and info.status!='À replanifier' %}{{route()}}{% endif %}
 <div class="card stack">
-<div class="row"><h2>{{job.client_nom}}</h2><span class="badge {{'warn' if waiting or info.risk else 'ok' if job.phase in ('arrived','signed','driving') else ''}}">{{info.status}}</span></div>
+<div class="row"><h2>{{job.client_nom}}</h2><span class="badge {{'warn' if waiting or info.risk else 'ok' if job.phase in ('arrived','signed','driving') else ''}}">{{ _(info.status) }}</span></div>
 <strong>{{address[0]}} · {{address[1]}}</strong>
 <small>{{jid}} · {{job.equipement_id}}{% if job.intervention_origine %} · {{job.intervention_origine}}{% endif %}</small>
 {% if job.creneau_prevu %}
-<div class="row">{% if info.ready or job.phase=='driving' %}<h2>{{info.eta}}</h2>{% if info.risk %}<span class="badge warn">Créneau menacé</span>{% endif %}{% endif %}
-<span>Prévu le {{job.date_prevue[8:]}} déc. · {{job.creneau_prevu}}</span></div>
+<div class="row">{% if info.ready or job.phase=='driving' %}<h2>{{ _(info.eta) }}</h2>{% if info.risk %}<span class="badge warn">{{ _('Créneau menacé') }}</span>{% endif %}{% endif %}
+<span>{{ _('Prévu le') }} {{job.date_prevue[8:]}} {{ _('déc. ·') }} {{job.creneau_prevu}}</span></div>
 {% endif %}
 {% if job.technicien %}<strong>{{staff.get(job.technicien,job.technicien)}} · {{job.technicien}} · {{job.priorite}}</strong>{% endif %}
-{% if job.symptom %}<p>{{job.machine_type}} · {{job.symptom}}</p>{% endif %}
+{% if job.symptom %}<p>{{job.machine_type}} · {{ _(job.symptom) }}</p>{% endif %}
 {% if active %}
-{% if info.difficult %}<div><span class="badge warn">Intervention délicate</span></div>{% endif %}
+{% if info.difficult %}<div><span class="badge warn">{{ _('Intervention délicate') }}</span></div>{% endif %}
 {% if jid in conflicts %}<div class="notice warn">
-{% for g in scan.overlaps if jid in g %}Conflit {{job.technicien}} avec {% for i in g if i!=jid %}<a href="{{visit_url(i)}}">{{i}} ({{s.jobs[i].priorite}})</a> {% endfor %}{% endfor %}
-{% if info.status=='À replanifier' %}· Engagement confirmé conservé{% endif %}</div>{% endif %}
+{% for g in scan.overlaps if jid in g %}{{ _('Conflit') }} {{job.technicien}} {{ _('avec') }} {% for i in g if i!=jid %}<a href="{{visit_url(i)}}">{{i}} ({{s.jobs[i].priorite}})</a> {% endfor %}{% endfor %}
+{% if info.status=='À replanifier' %}{{ _('· Engagement confirmé conservé') }}{% endif %}</div>{% endif %}
 {% include 'transfer.html' %}
 {% if job.piece_attendue and not job.reservation %}
-<strong class="{{'notice ok' if job.picked}}">{{'Pièce récupérée' if job.picked else 'Réservée' if job.held else scan.waiting.get(jid,'Reçue · retrait à confirmer')}} · {{job.piece_attendue}}</strong>
+<strong class="{{'notice ok' if job.picked}}">{{ _('Pièce récupérée' if job.picked else 'Réservée' if job.held else scan.waiting.get(jid,'Reçue · retrait à confirmer')) }} · {{job.piece_attendue}}</strong>
 {% endif %}
 {% if info.offer and info.offer.techs and not job.technicien %}
-<a class="primary" href="/tech?job={{jid}}">Ouvrir la mission →</a>
+<a class="primary" href="/tech?job={{jid}}">{{ _('Ouvrir la mission →') }}</a>
 {% elif job.technicien and not waiting and info.status!='À replanifier' %}
-<div class="row"><a class="primary" href="/tech?job={{jid}}&amp;tech={{job.technicien}}">Ouvrir la mission →</a></div>
+<div class="row"><a class="primary" href="/tech?job={{jid}}&amp;tech={{job.technicien}}">{{ _('Ouvrir la mission →') }}</a></div>
 {% endif %}
 {% if jid in ('PLAN-2026-0001','PLAN-2026-0031') and not job.picked %}
-<a href="/?job={{'PLAN-2026-0001' if jid=='PLAN-2026-0031' else 'PLAN-2026-0031'}}">Comparer les deux visites</a>
+<a href="/?job={{'PLAN-2026-0001' if jid=='PLAN-2026-0031' else 'PLAN-2026-0031'}}">{{ _('Comparer les deux visites') }}</a>
 {% endif %}
 {{delays()}}
 {% elif job.phase in ('arrived','signed') %}
-<a class="primary" href="/field?job={{jid}}">Bon d’intervention →</a>
+<a class="primary" href="/field?job={{jid}}">{{ _('Bon d’intervention →') }}</a>
 {% elif not job.creneau_prevu and job.linked_from %}
-<a class="primary" href="/field?job={{job.linked_from}}">Organiser le retour →</a>
+<a class="primary" href="/field?job={{job.linked_from}}">{{ _('Organiser le retour →') }}</a>
 {% endif %}
 </div>
 {% if planned and (waiting or job.held) %}
 <section class="card stack"><h2>Stock · {{job.piece_attendue}}</h2>
 {% set stock=scan.stock.get(job.piece_attendue,{}) %}
-<div class="row"><strong>Paris · {{stock.get('Gennevilliers',0)}}</strong><strong>Lyon · {{stock.get('Vénissieux',0)}}</strong><small>Inventaire indicatif au 1er déc.</small></div>
+<div class="row"><strong>Paris · {{stock.get('Gennevilliers',0)}}</strong><strong>Lyon · {{stock.get('Vénissieux',0)}}</strong><small>{{ _('Inventaire indicatif au 1er déc.') }}</small></div>
 {% for j in claims if j.phase not in ('cancelled','signed') %}
-<a href="/?job={{j.planif_id}}">{{j.priorite}} · {{j.planif_id}} · {{j.date_prevue[8:]}} déc. {{j.creneau_prevu}} · {{'Retirée' if j.picked else 'Réservée' if j.held or j.reservation else 'En attente'}}</a>
+<a href="/?job={{j.planif_id}}">{{j.priorite}} · {{j.planif_id}} · {{j.date_prevue[8:]}} {{ _('déc.') }} {{j.creneau_prevu}} · {{ _('Retirée' if j.picked else 'Réservée' if j.held or j.reservation else 'En attente') }}</a>
 {% endfor %}
 {% if waiting and purchase %}
-{% if 'purchase:' + jid in s.alerts %}<a href="#alerts">Achat demandé · {{purchase|money}} HT</a>
-{% else %}<div class="row">{{act('supply','Demander 1 pièce')}}<small>Achat à valider · {{purchase|money}} HT · délai à confirmer</small></div>{% endif %}
+{% if 'purchase:' + jid in s.alerts %}<a href="#alerts">{{ _('Achat demandé ·') }} {{purchase|money}} {{ _('HT') }}</a>
+{% else %}<div class="row">{{act('supply','Demander 1 pièce')}}<small>{{ _('Achat à valider ·') }} {{purchase|money}} {{ _('HT · délai à confirmer') }}</small></div>{% endif %}
 {% endif %}
 <form method="post" class="stack">{{guard()}}<input type="hidden" name="job" value="{{jid}}">
-<label>Unités confirmées pour cette référence<input name="quantity" type="number" min="1" value="{{s.get('supply',{}).get(job.piece_attendue,[1])[0]}}" required></label>
-<label>Disponibilité confirmée à partir du<input name="available" type="datetime-local" required value="{{s.get('supply',{}).get(job.piece_attendue,[0,s.now])[1].strftime('%Y-%m-%dT%H:%M')}}"></label>
-<button name="action" value="hold" class="primary">Confirmer le transfert simulé</button></form>
+<label>{{ _('Unités confirmées pour cette référence') }}<input name="quantity" type="number" min="1" value="{{s.get('supply',{}).get(job.piece_attendue,[1])[0]}}" required></label>
+<label>{{ _('Disponibilité confirmée à partir du') }}<input name="available" type="datetime-local" required value="{{s.get('supply',{}).get(job.piece_attendue,[0,s.now])[1].strftime('%Y-%m-%dT%H:%M')}}"></label>
+<button name="action" value="hold" class="primary">{{ _('Confirmer le transfert simulé') }}</button></form>
 </section>{% endif %}
 {% if active %}
-<details class="card" {{'open' if info.offer or not job.technicien or info.status=='À replanifier'}}><summary>{{'Proposition en cours' if info.offer else 'Qui envoyer ?'}} · {{info.offer.techs|length if info.offer else candidates|length}} techniciens</summary>
+<details class="card" {{'open' if info.offer or not job.technicien or info.status=='À replanifier'}}><summary>{{ _('Proposition en cours' if info.offer else 'Qui envoyer ?') }} · {{info.offer.techs|length if info.offer else candidates|length}} {{ _('techniciens') }}</summary>
 {% if info.offer %}
-<div class="row"><span class="badge ok">Cercle {{info.offer.circle}}</span>
-<strong>Réponse avant {{info.offer.expires.strftime('%H h %M')}}</strong></div>
-{% if info.offer.priority and info.offer.circle==1 %}<p>Priorité aux seniors du métier jusqu’à {{info.offer.opens.strftime('%H h %M')}}.</p>{% endif %}
+<div class="row"><span class="badge ok">{{ _('Cercle') }} {{info.offer.circle}}</span>
+<strong>{{ _('Réponse avant') }} {{info.offer.expires.strftime(_('%H h %M'))}}</strong></div>
+{% if info.offer.priority and info.offer.circle==1 %}<p>{{ _('Priorité aux seniors du métier jusqu’à') }} {{info.offer.opens.strftime(_('%H h %M'))}}.</p>{% endif %}
 {% elif candidates %}
 {{act('offer','Proposer la mission aux techniciens disponibles',kind='primary')}}
-{% else %}<p>Aucun trajet réalisable. Vérifier la disponibilité et les horaires.</p>{% endif %}
-{% if candidates %}<small>Durée médiane sur place · {{info.duration}} min. Trajet estimé à 44 min sans itinéraire calculé.</small>{% endif %}
+{% else %}<p>{{ _('Aucun trajet réalisable. Vérifier la disponibilité et les horaires.') }}</p>{% endif %}
+{% if candidates %}<small>{{ _('Durée médiane sur place ·') }} {{info.duration}} {{ _('min. Trajet estimé à 44 min sans itinéraire calculé.') }}</small>{% endif %}
 {% for c in candidates if not info.offer or c.tech in info.offer.techs %}<div class="row">
 <strong>{{staff.get(c.tech,c.tech)}} · {{c.tech}}</strong>
-{% if info.offer %}<a href="/tech?job={{jid}}&amp;tech={{c.tech}}">Voir la proposition</a>{% endif %}
-<small>{{c.reason}}</small></div>{% endfor %}
+{% if info.offer %}<a href="/tech?job={{jid}}&amp;tech={{c.tech}}">{{ _('Voir la proposition') }}</a>{% endif %}
+<small>{{ candidate_reason(c.reason) }}</small></div>{% endfor %}
 </details>
 {% endif %}
 {% if job.creneau_prevu and job.phase!='cancelled' %}
-<section class="card stack"><h2>Suivi client</h2>
+<section class="card stack"><h2>{{ _('Suivi client') }}</h2>
 <form method="post" class="stack">{{guard()}}<input type="hidden" name="job" value="{{jid}}">
-{% if mobile %}<strong>Mobile · •••• {{mobile[-2:]}}</strong>{% else %}<p>Fixe ou mobile inconnu · prévoir un rappel</p>{% endif %}
-<details {{'open' if not mobile}}><summary>Confirmer un mobile</summary>
-<input type="tel" name="mobile" placeholder="06…" aria-label="Numéro de démonstration" {{'required' if not mobile}}><label><input type="checkbox" name="verified" value="yes" {{'required' if not mobile}}> Destinataire et numéro vérifiés</label></details>
-<select aria-label="Destinataire confirmé" name="scope"><option value="tracking">Contact sur place · suivi seul</option><option value="documents">Destinataire habilité · documents</option></select>
-<button name="action" value="send">Envoyer le lien de suivi</button></form>
+{% if mobile %}<strong>Mobile · •••• {{mobile[-2:]}}</strong>{% else %}<p>{{ _('Fixe ou mobile inconnu · prévoir un rappel') }}</p>{% endif %}
+<details {{'open' if not mobile}}><summary>{{ _('Confirmer un mobile') }}</summary>
+<input type="tel" name="mobile" placeholder="06…" aria-label="{{ _('Numéro de démonstration') }}" {{'required' if not mobile}}><label><input type="checkbox" name="verified" value="yes" {{'required' if not mobile}}> {{ _('Destinataire et numéro vérifiés') }}</label></details>
+<select aria-label="{{ _('Destinataire confirmé') }}" name="scope"><option value="tracking">{{ _('Contact sur place · suivi seul') }}</option><option value="documents">{{ _('Destinataire habilité · documents') }}</option></select>
+<button name="action" value="send">{{ _('Envoyer le lien de suivi') }}</button></form>
 {% for key,link in s.links.items() if link.job==jid and s.now<link.expires %}
-<div class="row"><img alt="QR code de suivi" width="154" height="154" src="/qr/{{link.token}}">
-<div><p>{{link.channel}} simulé · {{'Suivi seul' if link.scope=='tracking' else 'Documents'}} · {{link.masked}} · 7 jours</p>
-<a target="_blank" rel="noopener" href="/suivi/{{link.token}}">Suivre mon intervention</a>
-<form method="post">{{guard()}}<input type="hidden" name="job" value="{{jid}}"><input type="hidden" name="scope" value="{{link.scope}}"><button name="action" value="revoke">Révoquer</button></form></div></div>
+<div class="row"><img alt="{{ _('QR code de suivi') }}" width="154" height="154" src="/qr/{{link.token}}">
+<div><p>{{ _('{channel} simulé ·', channel=_(link.channel)) }} {{ _('Suivi seul' if link.scope=='tracking' else 'Documents') }} · {{link.masked}} {{ _('· 7 jours') }}</p>
+<a target="_blank" rel="noopener" href="/suivi/{{link.token}}">{{ _('Suivre mon intervention') }}</a>
+<form method="post">{{guard()}}<input type="hidden" name="job" value="{{jid}}"><input type="hidden" name="scope" value="{{link.scope}}"><button name="action" value="revoke">{{ _('Révoquer') }}</button></form></div></div>
 {% endfor %}</section>
 {% endif %}
 {% if active %}
-<details class="card"><summary>Annuler cette visite</summary><form method="post" class="stack">{{guard()}}
-<input type="hidden" name="job" value="{{jid}}"><label>Motif<input required name="reason" maxlength="160"></label>
-<button name="action" value="cancel">Confirmer l’annulation</button></form></details>
+<details class="card"><summary>{{ _('Annuler cette visite') }}</summary><form method="post" class="stack">{{guard()}}
+<input type="hidden" name="job" value="{{jid}}"><label>{{ _('Motif') }}<input required name="reason" maxlength="160"></label>
+<button name="action" value="cancel">{{ _('Confirmer l’annulation') }}</button></form></details>
 {% endif %}
 </section>
 {% endif %}
 </div>
 {% endif %}
-{% if s.alerts %}<section class="card" id="alerts"><h2>Alertes</h2>{% for text in s.alerts.values() %}<p>{{text}}</p>{% endfor %}</section>{% endif %}
+{% if s.alerts %}<section class="card" id="alerts"><h2>{{ _('Alertes') }}</h2>{% for text in s.alerts.values() %}<p>{{ _(text) }}</p>{% endfor %}</section>{% endif %}

@@ -253,7 +253,7 @@ def request_context(s: dict, link: dict) -> dict:
         "machine": view["machine_summary"],
         "site_name": view["site"]["name"],
         "goods_question": view["show_goods_question"],
-        "price_lines": view["price_lines"],
+        "price": view["price"],
         "price_accepted": view["price_accepted"],
         "on_call": (view["price"] or {}).get("on_call"),
         "code_sent": view["price_code_sent"],

@@ -4,6 +4,14 @@
 
 Planning opens in **Tableau**. Each visit appears once, with conflicts flagged even when a part is missing. Select a card for the map and actions, or switch to **Liste**. Use **Filtres** to combine priority, technician, visit type, column and blockers with search, branch and date. The two views share the same selection criteria. Workflow actions move the cards. The replay uses the synthetic Brévane export, Paris local time and simulated messages. Each guest has a separate in-memory workspace. Share the customer QR link to follow one visit in another browser.
 
+## Language
+
+Pilo reads the browser’s ordered language preferences on each request. French and English regional variants are supported. If neither language is requested, Pilo uses French. Change your browser’s preferred language and reload to switch. A customer following a shared link uses their own browser settings.
+
+The examples below use French. Times stay on the Paris replay clock and dates use day/month order. Source records, notes, simulated messages and PDF documents keep their original wording.
+
+Use `{{ _('Prendre rendez-vous') }}` for interface text and add the English wording to [the catalog](translations/en.json). Keep form values and replay keys stable. Pass variable values as named placeholders, for example `{{ _('Échéance sous {days} jours', days=window) }}`.
+
 ## Rehearse the demo
 
 1. Open **Rendez-vous → Choisir un profil de démonstration** and select Premium. Copy the simulated code, select the site and choose EQ-275562. Report “Ne fait plus de glaçons” with goods at risk. Compare the four-hour window with the Maison Morel tariff.

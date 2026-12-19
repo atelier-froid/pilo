@@ -14,6 +14,7 @@ import operations
 import tracking
 from dispatch import candidates, trade
 from evidence import parse_day, read_csv
+from messages import Alert
 
 State = dict[str, Any]
 Row = dict[str, str]
@@ -940,7 +941,12 @@ def _ensure_slots_or_alert(
     machine = str(b.get("machine") or "autre")
     s.setdefault("alerts", {}).setdefault(
         key,
-        f"Aucun créneau ne respecte le délai pour {site['name']} ({machine}) : demande {ref} à traiter immédiatement.",
+        Alert(
+            "Aucun créneau ne respecte le délai pour {site} ({machine}) : demande {ref} à traiter immédiatement.",
+            site=site["name"],
+            machine=machine,
+            ref=ref,
+        ),
     )
 
 
@@ -1654,8 +1660,11 @@ def _handle_book(s: State, b: dict[str, Any], f: dict[str, str]) -> None:
     if job.get("needs_review"):
         alert_key = f"booking-review-{planif_id}"
         reason_text = str(job.get("review_reason", "Demande à vérifier."))
-        s.setdefault("alerts", {})[alert_key] = (
-            f"Rendez-vous {planif_id} pour {site['name']} à vérifier : {reason_text}"
+        s.setdefault("alerts", {})[alert_key] = Alert(
+            "Rendez-vous {job} pour {site} à vérifier : {label}",
+            job=planif_id,
+            site=site["name"],
+            label=reason_text,
         )
 
 
@@ -1716,8 +1725,12 @@ def _handle_submit_unknown(s: State, b: dict[str, Any], f: dict[str, str]) -> No
     b["unknown_ref"] = ref
     b["step"] = "unknown_sent"
     b["message"] = "Demande reçue."
-    s.setdefault("alerts", {})[f"booking-unknown-{ref}"] = (
-        f"Nouvelle demande à vérifier : {name} — {address} — {machine_type} {machine_brand} — {description}"
+    s.setdefault("alerts", {})[f"booking-unknown-{ref}"] = Alert(
+        "Nouvelle demande à vérifier : {name} — {address} — {equipment} — {description}",
+        name=name,
+        address=address,
+        equipment=f"{machine_type} {machine_brand}",
+        description=description,
     )
 
 

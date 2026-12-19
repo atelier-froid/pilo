@@ -1,27 +1,27 @@
-<!doctype html><html lang="fr"><head>{% include 'head.html' %}<title>Mon intervention · Pilo</title></head>
+<!doctype html><html lang="{{lang}}"><head>{% include 'head.html' %}<title>{{ _('Mon intervention · Pilo') }}</title></head>
 <body data-watch="{{request.view_args.token}}" data-version="{{version}}">
 <main class="phone stack">
-<div class="row"><span class="brand">Pilo</span><small>{{'Documents' if link.scope == 'documents' else 'Suivi simulé'}}</small></div>
+<div class="row"><span class="brand">Pilo</span><small>{{ _('Documents' if link.scope == 'documents' else 'Suivi simulé') }}</small></div>
 <h1>{{job.client_nom}}</h1><strong>{{address[0]}} · {{address[1]}}</strong>
 {% if link.scope == 'tracking' %}
 {% if info.marker %}{% with shared=true %}{% include 'road.html' %}{% endwith %}
-{% elif job.phase not in ('arrived','signed','cancelled') %}<div class="van" role="img" aria-label="Véhicule Pilo"></div>{% endif %}
-<span class="badge {{'ok' if job.phase in ('driving','arrived','signed') else 'warn' if not info.ready}}">{{info.status}}</span>
-{% if info.ready or job.phase == 'driving' %}<strong>Arrivée estimée</strong><h1>{{info.eta}}</h1>{% elif job.phase == 'planned' %}<strong>Horaire à confirmer</strong>{% endif %}
-<p>Créneau prévu le {{job.date_prevue[8:]}}/{{job.date_prevue[5:7]}} · {{job.creneau_prevu}}</p>
-<small>Actualisé à {{now.strftime('%H:%M')}} · {{job.planif_id}}</small>
-{% if name %}<strong>{{name}} · Technicien Brévane</strong>{% endif %}
-{% if job.phase=='driving' and job.nearby %}<p>Arrivée prévue d’ici environ 15 minutes.</p>{% endif %}
-{% if job.labor_start %}<p>Début d’intervention à {{job.labor_start.strftime('%H h %M')}}</p>{% endif %}
-{% if job.labor_end %}<p>Fin d’intervention à {{job.labor_end.strftime('%H h %M')}}</p>{% endif %}
-{% if customer.outcome %}<strong>{{customer.outcome}}</strong>{% endif %}
-{% if customer.next_step %}<p>{{customer.next_step}}</p>{% endif %}
-{% if job.picked %}<div class="notice ok">Pièce récupérée</div>{% endif %}
-{% if job.phase not in ('driving','arrived','signed','cancelled') %}<p>Nous vous préviendrons au départ.</p>{% endif %}
+{% elif job.phase not in ('arrived','signed','cancelled') %}<div class="van" role="img" aria-label="{{ _('Véhicule Pilo') }}"></div>{% endif %}
+<span class="badge {{'ok' if job.phase in ('driving','arrived','signed') else 'warn' if not info.ready}}">{{ _(info.status) }}</span>
+{% if info.ready or job.phase == 'driving' %}<strong>{{ _('Arrivée estimée') }}</strong><h1>{{ _(info.eta) }}</h1>{% elif job.phase == 'planned' %}<strong>{{ _('Horaire à confirmer') }}</strong>{% endif %}
+<p>{{ _('Créneau prévu le') }} {{job.date_prevue[8:]}}/{{job.date_prevue[5:7]}} · {{job.creneau_prevu}}</p>
+<small>{{ _('Actualisé à') }} {{now.strftime('%H:%M')}} · {{job.planif_id}}</small>
+{% if name %}<strong>{{name}} {{ _('· Technicien Brévane') }}</strong>{% endif %}
+{% if job.phase=='driving' and job.nearby %}<p>{{ _('Arrivée prévue d’ici environ 15 minutes.') }}</p>{% endif %}
+{% if job.labor_start %}<p>{{ _('Début d’intervention à') }} {{job.labor_start.strftime(_('%H h %M'))}}</p>{% endif %}
+{% if job.labor_end %}<p>{{ _('Fin d’intervention à') }} {{job.labor_end.strftime(_('%H h %M'))}}</p>{% endif %}
+{% if customer.outcome %}<strong>{{ _(customer.outcome) }}</strong>{% endif %}
+{% if customer.next_step %}<p>{{ _(customer.next_step) }}</p>{% endif %}
+{% if job.picked %}<div class="notice ok">{{ _('Pièce récupérée') }}</div>{% endif %}
+{% if job.phase not in ('driving','arrived','signed','cancelled') %}<p>{{ _('Nous vous préviendrons au départ.') }}</p>{% endif %}
 {% else %}
 <small>{{job.planif_id}} · {{job.date_prevue[8:]}}/{{job.date_prevue[5:7]}}</small>
 {% endif %}
-{% if error %}<p role="alert" class="notice warn">{{error}}</p>{% endif %}
+{% if error %}<p role="alert" class="notice warn">{{ _(error) }}</p>{% endif %}
 {% include 'customer.html' %}
 {% include 'documents.html' %}
 </main></body></html>

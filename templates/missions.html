@@ -4,10 +4,10 @@
 {% set address = directory.get(job.client_ref) %}
 <a class="mission {{'featured' if featured else 'closed' if closed}}"
    href="{{url_for('workspace', page='tech', job=job.planif_id, tech=viewer, day=day)}}">
-  {% if featured %}<small>{{days.get(job.date_prevue,'À planifier')}}</small>{% endif %}
+  {% if featured %}<small>{{ _(days.get(job.date_prevue,'À planifier')) }}</small>{% endif %}
   <span class="mission-time">
     <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
-    {{(job.creneau_prevu or '')|replace(':',' h ')|replace('-',' – ') or 'Horaire à confirmer'}}
+    {{(job.creneau_prevu or '')|replace(':',(' h ' if lang=='fr' else ':'))|replace('-',' – ') or _('Horaire à confirmer')}}
   </span>
   <strong>{{job.client_nom}}</strong>
   {% if featured and address %}
@@ -16,36 +16,36 @@
     {{address[0]}}, {{address[1]}}
   </span>
   {% endif %}
-  <small>{{kinds.get(job.type,job.type)}} · {{job.planif_id}}</small>
-  <span class="badge {{'ok' if job.phase=='signed' else 'warn' if not closed and status not in ('Planifiée','En route','Sur place')}}">{{status}}</span>
-  {% if featured %}<span class="primary">Ouvrir la mission →</span>{% endif %}
+  <small>{{ _(kinds.get(job.type,job.type)) }} · {{job.planif_id}}</small>
+  <span class="badge {{'ok' if job.phase=='signed' else 'warn' if not closed and status not in ('Planifiée','En route','Sur place')}}">{{ _(status) }}</span>
+  {% if featured %}<span class="primary">{{ _('Ouvrir la mission →') }}</span>{% endif %}
 </a>
 {% endmacro %}
 
 <section class="phone missions">
-  <h1>Mes missions</h1>
+  <h1>{{ _('Mes missions') }}</h1>
   <form class="mission-filters">
-    <select name="tech" aria-label="Technicien de démonstration">
+    <select name="tech" aria-label="{{ _('Technicien de démonstration') }}">
       {% for code,label in technicians.items() %}<option value="{{code}}" {{'selected' if code==viewer}}>{{label}}</option>{% endfor %}
     </select>
     <select name="day" aria-label="Date">
-      <option value="">Toutes les dates</option>
-      {% for key,label in days.items() %}<option value="{{key}}" {{'selected' if key==day}}>{{label}}</option>{% endfor %}
+      <option value="">{{ _('Toutes les dates') }}</option>
+      {% for key,label in days.items() %}<option value="{{key}}" {{'selected' if key==day}}>{{ _(label) }}</option>{% endfor %}
     </select>
-    <button type="submit">Afficher</button>
+    <button type="submit">{{ _('Afficher') }}</button>
   </form>
   {% if lead %}
-    <h2>{{'Mission en cours' if lead.phase in ('driving','arrived') else 'Prochaine visite'}}</h2>
+    <h2>{{ _('Mission en cours' if lead.phase in ('driving','arrived') else 'Prochaine visite') }}</h2>
     {{mission(lead, true)}}
   {% elif not groups %}
-    <p>Aucune mission attribuée{{' à cette date' if day}}.</p>
-    {% if day %}<a class="missions-back" href="{{url_for('workspace', page='tech', tech=viewer)}}">Voir toutes les dates</a>{% endif %}
+    <p>{{ _('Aucune mission attribuée à cette date.') if day else _('Aucune mission attribuée.') }}</p>
+    {% if day %}<a class="missions-back" href="{{url_for('workspace', page='tech', tech=viewer)}}">{{ _('Voir toutes les dates') }}</a>{% endif %}
   {% else %}
-    <p>Aucune visite à venir{{' à cette date' if day}}.</p>
+    <p>{{ _('Aucune visite à venir à cette date.') if day else _('Aucune visite à venir.') }}</p>
   {% endif %}
   {% for key,visits in groups.items() %}
   <section class="mission-day">
-    <h2>{{days.get(key,'À planifier')}}</h2>
+    <h2>{{ _(days.get(key,'À planifier')) }}</h2>
     {% for job in visits %}{{mission(job)}}{% endfor %}
   </section>
   {% endfor %}
