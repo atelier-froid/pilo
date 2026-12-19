@@ -310,7 +310,7 @@ def test_individual_invoice_detail_on_phone(page: Page, base: str) -> None:
         "271,22 €", "86,00 €", "0,00 €", "357,22 €", "71,44 €", "428,66 €"
     ])
     assert page.evaluate("document.documentElement.scrollWidth") <= 320
-    expect(page.get_by_role("button", name="Envoyer la facture", exact=True)).to_be_visible()
+    expect(page.get_by_role("button", name="Simuler l’envoi via EBP", exact=True)).to_be_visible()
     expect(page.locator("button[value=send_batch]")).to_have_count(0)
     page.reload()
     expect(preview).to_be_visible()

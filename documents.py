@@ -1,20 +1,17 @@
 """Job-scoped PDF downloads in a single replay, under the workspace lock."""
 
+from base64 import b64encode
 from datetime import timedelta
 from io import BytesIO
 from secrets import compare_digest, randbelow
 from textwrap import wrap
 
-from flask import Response, send_file
+from flask import Response, render_template, send_file
 from reportlab.pdfgen.canvas import Canvas  # type: ignore[import-untyped]
 
+from finance import customer_price
+
 TITLES = {"report": "Rapport signé", "invoice": "Facture"}
-
-
-def _money(cents: int) -> str:
-    units, fraction = divmod(abs(cents), 100)
-    value = f"{units:,}".replace(",", " ")
-    return ("-" if cents < 0 else "") + f"{value},{fraction:02d} €"
 
 
 def _documents(s: dict, link: dict) -> dict[str, tuple]:
@@ -41,18 +38,20 @@ def _documents(s: dict, link: dict) -> dict[str, tuple]:
         and draft.get("number")
         and draft.get("client") == client
     ):
-        total = draft["total"]
-        tax = (total * 20 + 50) // 100
+        price = customer_price(draft)
+        lines = []
+        for line in price["price_lines"]:
+            row = f"{line['label']} · {line['text']} HT"
+            if line["detail"]:
+                row += f"\n{line['detail']}"
+            lines.append(row)
         docs["invoice"] = (
-            *header,
+            job["client_nom"],
             f"N° {draft['number']} · Intervention du {draft['date']:%d/%m/%Y}",
-            *(
-                f"{label} · {_money(cents)} HT"
-                for label, cents in draft["lines"].items()
-            ),
-            f"Total HT · {_money(total)}",
-            f"TVA 20 % · {_money(tax)}",
-            f"Total TTC · {_money(total + tax)}",
+            *lines,
+            f"Total HT · {price['total_text']}",
+            f"TVA 20 % · {price['vat_text']}",
+            f"Total TTC · {price['ttc_text']}",
         )
     return docs
 
@@ -60,7 +59,7 @@ def _documents(s: dict, link: dict) -> dict[str, tuple]:
 def _revision(s: dict, jid: str, kind: str, rows: tuple) -> tuple:
     report = s["reports"].get(jid, {})
     record = report if kind == "report" else s["drafts"][report.get("draft_id") or jid]
-    return record.get("id"), record.get("version"), rows
+    return s["jobs"][jid]["client_ref"], record.get("id"), record.get("version"), rows
 
 
 def context(s: dict, link: dict) -> dict:
@@ -78,7 +77,7 @@ def context(s: dict, link: dict) -> dict:
     }
 
 
-def _pdf(kind: str, rows: tuple) -> Response:
+def _pdf_bytes(kind: str, rows: tuple) -> bytes:
     data = BytesIO()
     pdf = Canvas(data, pagesize=(595, 842))
     pdf.setTitle(TITLES[kind])
@@ -101,20 +100,39 @@ def _pdf(kind: str, rows: tuple) -> Response:
                 y -= 18
         y -= 8
     pdf.save()
-    data.seek(0)
-    name = "rapport" if kind == "report" else "facture"
+    return data.getvalue()
+
+
+def _deliver(s: dict, jid: str, kind: str, rows: tuple, preview: bool) -> Response:
+    data = _pdf_bytes(kind, rows)
+    if kind == "invoice":
+        draft = s["drafts"][s["reports"].get(jid, {}).get("draft_id") or jid]
+        filename = f"facture-{draft['number']}.pdf"
+    else:
+        filename = f"rapport-{jid}.pdf"
+    if preview:
+        return Response(render_template(
+            "invoice.html",
+            customer=rows[0],
+            number=draft["number"],
+            day=draft["date"].strftime("%d/%m/%Y"),
+            d=customer_price(draft),
+            filename=filename,
+            pdf=b64encode(data).decode("ascii"),
+        ))
     return send_file(
-        data,
+        BytesIO(data),
         mimetype="application/pdf",
         as_attachment=True,
-        download_name=f"{name}-{rows[0]}.pdf",
+        download_name=filename,
     )
 
 
 def handle(s: dict, link: dict, form: dict) -> Response | None:
     kind = form.get("document", "")
     rows = _documents(s, link).get(kind)
-    if not rows or form.get("action") not in ("code", "download"):
+    preview = kind == "invoice" and form.get("action") == "view_invoice"
+    if not rows or (not preview and form.get("action") not in ("code", "download")):
         raise ValueError("Document indisponible.")
     jid = link["job"]
     key = jid + ":documents"
@@ -146,7 +164,7 @@ def handle(s: dict, link: dict, form: dict) -> Response | None:
             or not compare_digest(pending["code"], supplied)
         ):
             raise ValueError("Code invalide ou expiré. Demandez un nouveau code.")
-        response = _pdf(kind, rows)
+        response = _deliver(s, jid, kind, rows, preview)
         event = "Code vérifié"
     s["version"] += 1
     s["audit"].append(

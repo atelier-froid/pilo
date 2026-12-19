@@ -92,10 +92,27 @@ def test_tracking_to_invoice(page, phone, base):
         )
         assert code
         phone.locator("input[name=code]").fill(code[1])
+        if category == "invoice":
+            expect(phone.locator(".invoice-price")).to_have_count(0)
+            phone.get_by_role("button", name="Voir ma facture").click()
+            price = phone.get_by_role("region", name="Détail du prix")
+            expect(price).to_contain_text("1 × 271,22 €")
+            expect(price).to_contain_text("2 × 43,00 € par demi-heure")
+            expect(price.locator("dd")).to_have_text([
+                "271,22 €", "86,00 €", "0,00 €", "357,22 €", "71,44 €", "428,66 €"
+            ])
+            assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            control = phone.get_by_role("link", name="Télécharger le PDF")
+        else:
+            control = phone.locator("button[value=download]")
         with phone.expect_download() as download:
-            phone.locator("button[value=download]").click()
+            control.click()
         assert download.value.path().read_bytes().startswith(b"%PDF")
-        phone.reload()
+        if category == "invoice":
+            phone.get_by_role("link", name="Mes documents").click()
+            expect(phone.locator(".invoice-price")).to_have_count(0)
+        else:
+            phone.reload()
     # The final download consumes a code. Wait for the staff view to catch up.
     expect(page.get_by_text("SMS simulés · codes de vérification")).to_have_count(0)
     page.locator(".clock summary").click()

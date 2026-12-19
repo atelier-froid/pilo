@@ -121,20 +121,7 @@
     <div class="stack">
       <p>{{d.source}} · {{d.date_text}}{% if d.number %} · {{d.number}}{% endif %}</p>
       {% if d.status=='issued' %}
-      <section class="invoice-price" aria-label="Détail du prix">
-        <h3>Détail du prix <small>Montants HT</small></h3>
-        <dl>
-          {% for line in d.price_lines %}
-          <div>
-            <dt>{{line.label}}{% if line.detail %}<small>{{line.detail}}</small>{% endif %}</dt>
-            <dd>{{line.text}}</dd>
-          </div>
-          {% endfor %}
-          <div class="subtotal"><dt>Total HT</dt><dd>{{d.total_text}}</dd></div>
-          <div><dt>TVA (20 %)</dt><dd>{{d.vat_text}}</dd></div>
-          <div class="grand-total"><dt>Total TTC</dt><dd>{{d.ttc_text}}</dd></div>
-        </dl>
-      </section>
+      {% include 'invoice_price.html' %}
       {% else %}
       {% for line in d.lines_view %}<div class="toolbar"><span>{{line.label}}</span><strong>{{line.text}} HT</strong></div>{% endfor %}
       <strong>{{d.total_text}} HT · {{d.ttc_text}} TTC</strong>
@@ -163,7 +150,7 @@
           </details>
         {% endif %}
       {% elif d.status=='issued' %}
-        <form method="post">{{draft_ref(d)}}<button class="primary" name="action" value="send_invoice">Envoyer la facture</button></form>
+        <form method="post">{{draft_ref(d)}}<button class="primary" name="action" value="send_invoice">Simuler l’envoi via {{'Sage' if d.branch=='Gennevilliers' else 'EBP'}}</button></form>
       {% endif %}
     </div>
   </details>

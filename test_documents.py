@@ -1,5 +1,6 @@
 """Verify the document view, challenge and PDF using an isolated replay."""
 
+from base64 import b64decode
 from datetime import datetime, timedelta
 
 import pytest
@@ -61,13 +62,51 @@ def test_download(replay, kind):
     s, link = replay
     form = request_code(s, link, kind)
     page = render_template("documents.html", link=link, **documents.context(s, link))
-    assert "Télécharger le PDF" in page and form["code"] not in page
+    action = "Voir ma facture" if kind == "invoice" else "Télécharger le PDF"
+    assert action in page and form["code"] not in page
+    assert "130,84 €" not in page and "base64," not in page
     response = documents.handle(s, link, form)
     assert response and response.mimetype == "application/pdf"
     assert "attachment" in response.headers["Content-Disposition"]
     assert b"".join(response.iter_encoded()).startswith(b"%PDF-")
     assert not s["inbox"]
     assert form["code"] not in str(s["audit"]) and link["token"] not in str(s["audit"])
+    with pytest.raises(ValueError):
+        documents.handle(s, link, form)
+
+
+def test_verified_customer_sees_the_same_amounts_and_pdf(replay):
+    s, link = replay
+    draft = s["drafts"]["J1"]
+    draft.update(
+        original_price={"total": 11000, "lines": {"Pièce": 11000}},
+        price_details={"Pièce": "2 × 55,00 €"},
+        correction_reason="Remise interne",
+    )
+    form = request_code(s, link, "invoice") | {"action": "view_invoice"}
+    response = documents.handle(s, link, form)
+    assert response and response.mimetype == "text/html"
+    page = response.get_data(as_text=True)
+    rows = "\n".join(documents._documents(s, link)["invoice"])
+    for item in ("2 × 55,00 €", "Ajustement", "-0,97 €", "109,03 €", "21,81 €", "130,84 €"):
+        assert item in page and item in rows
+    assert "interne" not in page + rows
+    assert "C1" not in rows and "J1" not in rows
+    assert 'download="facture-F1.pdf"' in page
+    assert b64decode(page.split("base64,")[1].split('"')[0]).startswith(b"%PDF-")
+    assert not s["inbox"]
+    with pytest.raises(ValueError):
+        documents.handle(s, link, form)
+
+
+def test_invoice_preview_needs_a_current_invoice_code(replay):
+    s, link = replay
+    for kind in ("report", "invoice"):
+        form = request_code(s, link, kind) | {"action": "view_invoice"}
+        with pytest.raises(ValueError):
+            documents.handle(s, link, form if kind == "report" else form | {"code": ""})
+    form = request_code(s, link, "invoice") | {"action": "view_invoice"}
+    s["drafts"]["J1"]["price_details"] = {"Pièce": "1 × 40,03 €"}
     with pytest.raises(ValueError):
         documents.handle(s, link, form)
 
