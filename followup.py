@@ -5,6 +5,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from functools import cache
 
+from dispatch import BRANCHES
 from evidence import AS_OF, parse_day, read_csv
 from reconcile import quotes, visits
 
@@ -13,6 +14,7 @@ QUEUES = {
     "billing": ("Facturation", "Finance", "À rapprocher ou vérifier"),
     "claims": ("Réclamations pièces", "Finance", "Avoirs potentiels"),
 }
+DEADLINES = {"late": "En retard", "week": "D’ici 7 jours", "later": "Après 7 jours"}
 CHANNELS = {
     "Polarys": "Portail en ligne",
     "Glacéo": "Formulaire PDF par courriel et photo de la plaque signalétique",
@@ -105,10 +107,12 @@ def _records() -> dict:
                 )
             records[key] = task
     for key, task in records.items():
+        lyon = task["client"].startswith("411LY")
         task.update(
             key=key,
             name=customers.get(task["client"]) or task["client"],
-            city="Lyon" if task["client"].startswith("411LY") else "Paris",
+            branch="Vénissieux" if lyon else "Gennevilliers",
+            city="Lyon" if lyon else "Paris",
             deadline=AS_OF + timedelta(days=task["left"]),
         )
     return records
@@ -168,21 +172,29 @@ def claims(s: dict) -> list[dict]:
 def context(s: dict, args: dict) -> dict:
     tasks = {k: _view(s, k) for k in _records()}
     selected = tasks.get(args.get("job"))
-    group = selected["group"] if selected else args.get("queue", "claims")
+    group = args.get("queue", selected["group"] if selected else "claims")
     if group not in QUEUES:
         group = "claims"
     metrics = {}
     for name in QUEUES:
         active = [t for t in tasks.values() if t["group"] == name and not t["status"]]
         metrics[name] = (len(active), sum(t["cents"] for t in active))
-    query = args.get("q", "").strip().casefold()
-    archive = bool(selected["status"]) if selected else bool(args.get("archive"))
+    query = args.get("q", "").strip()
+    branch = args["branch"] if args.get("branch") in BRANCHES else ""
+    deadline = args["deadline"] if args.get("deadline") in DEADLINES else ""
+    archive = args.get("archive") == "1"
+    if selected and "queue" not in args and "archive" not in args:
+        archive = bool(selected["status"])
     rows = [
         t
         for t in tasks.values()
         if t["group"] == group
         and bool(t["status"]) == archive
-        and query
+        and (not branch or t["branch"] == branch)
+        and (deadline != "late" or t["left"] < 0)
+        and (deadline != "week" or 0 <= t["left"] <= 7)
+        and (deadline != "later" or t["left"] > 7)
+        and query.casefold()
         in " ".join((t["key"], t["name"], t["client"], t.get("part", ""))).casefold()
     ]
     rows.sort(
@@ -197,10 +209,13 @@ def context(s: dict, args: dict) -> dict:
         "metrics": metrics,
         "group": group,
         "rows": rows,
-        "focus": selected or (rows[0] if rows else None),
+        "focus": selected if selected in rows else next(iter(rows), None),
         "archive": archive,
         "elapsed": (s["now"].date() - AS_OF).days,
         "query": query,
+        "branch": branch,
+        "deadline": deadline,
+        "deadlines": DEADLINES,
         "tomorrow": s["now"].date() + timedelta(days=1),
         "claim_rows": [row for row in tasks.values() if row["group"] == "claims"],
     }

@@ -1,3 +1,5 @@
+{% from 'worklists.html' import filters, pages as paginate %}
+{% set params = dict(q=query, branch=branch, fluid=fluid, group=group)|urlencode %}
 <div class="toolbar">
   <h1>Contrôles d’étanchéité</h1>
   {% if register %}<a href="#registre">Registre des fluides · {{register|length}}</a>{% endif %}
@@ -14,15 +16,18 @@
   <aside class="list">
     <form class="row">
       <input name="q" value="{{query}}" placeholder="Machine, client ou contrat" aria-label="Rechercher dans toutes les listes">
-      <button>Rechercher</button>
+      <input type="hidden" name="scope" value="{{group}}">
+      {% call filters(branch, fluid) %}
+      <select name="fluid" aria-label="Fluide">
+        <option value="">Tous les fluides</option>
+        {% for name in fluids %}<option {{'selected' if name == fluid}}>{{name}}</option>{% endfor %}
+      </select>
+      {% endcall %}
     </form>
-    <div class="toolbar">
-      <small>{{matches}} machines</small>
-      {% if offset %}<a href="?q={{query|urlencode}}&amp;group={{group}}&amp;offset={{offset-40}}">Précédentes</a>{% endif %}
-      {% if offset+40 < matches %}<a href="?q={{query|urlencode}}&amp;group={{group}}&amp;offset={{offset+40}}">Suivantes</a>{% endif %}
-    </div>
+    {% if query or branch or fluid %}<p><a href="?group={{group or 'due'}}">Effacer les filtres</a></p>{% endif %}
+    {% if matches %}{{paginate(params, offset, page_size, matches, 'machine')}}{% endif %}
     {% for row in rows %}
-    <a class="stop {{'active' if focus and focus.id == row.id}}" href="?equipment={{row.id}}&amp;group={{group}}&amp;offset={{offset}}&amp;q={{query|urlencode}}#machine">
+    <a class="stop {{'active' if focus and focus.id == row.id}}" href="?equipment={{row.id}}&amp;{{params}}&amp;offset={{offset}}#machine">
       <strong>{{row.name}}</strong><small>{{row.city}} · {{row.id}} · {{row.machine.fluide}}</small>
       <span class="badge {{'warn' if not row.job and row.group == 'due'}}">
         {{'Planifié' if row.job else 'Charge à relever' if not row.months else row.due.strftime('%d/%m/%Y') if row.due else 'Date inconnue'}}
@@ -50,7 +55,7 @@
     {% elif focus.warning %}<p class="notice warn">{{focus.warning}}. Vérifier la couverture avant toute planification.</p>
     {% elif slots %}
     <h3>Proposition P3 · Contrôle inclus</h3>
-    <form method="post" class="stack" action="?equipment={{focus.id}}&amp;group={{group}}&amp;offset={{offset}}&amp;q={{query|urlencode}}#machine">{{guard()}}
+    <form method="post" class="stack" action="?equipment={{focus.id}}&amp;{{params}}&amp;offset={{offset}}#machine">{{guard()}}
       <input type="hidden" name="equipment" value="{{focus.id}}">
       <input type="hidden" name="job" value="{{focus.id}}">
       <label>Créneau disponible

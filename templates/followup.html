@@ -1,3 +1,6 @@
+{% from 'worklists.html' import filters %}
+{% set params = dict(q=query, branch=branch, deadline=deadline)|urlencode %}
+{% set queue = '?queue=' ~ group ~ ('&archive=1' if archive else '') %}
 <div class="toolbar">
   <h1>Suivi financier</h1>
   <small>Export du 1ᵉʳ décembre · Montants HT à vérifier</small>
@@ -24,16 +27,26 @@
   <aside class="list">
     <div class="toolbar">
       <h2>{{'Historique' if archive else queues[group][0]}}</h2>
-      <a href="?queue={{group}}{{'' if archive else '&archive=1'}}">{{'À traiter' if archive else 'Historique'}}</a>
+      <a href="?queue={{group}}{{'' if archive else '&archive=1'}}&amp;{{params}}">{{'À traiter' if archive else 'Historique'}}</a>
     </div>
     <form class="row">
       <input type="hidden" name="queue" value="{{group}}">
       {% if archive %}<input type="hidden" name="archive" value="1">{% endif %}
       <input name="q" value="{{query}}" placeholder="Client, référence, pièce" aria-label="Recherche">
-      <button>Rechercher</button>
+      {% call filters(branch, deadline) %}
+      <select name="deadline" aria-label="Échéance">
+        <option value="">Toutes les échéances</option>
+        {% for key, label in deadlines.items() %}
+        <option value="{{key}}" {{'selected' if deadline == key}}>{{label}}</option>
+        {% endfor %}
+      </select>
+      {% endcall %}
     </form>
+    {% if query or branch or deadline %}
+    <div class="toolbar"><small>{{rows|length}} dossier{{'s' if rows|length > 1}}</small><a href="{{queue}}">Effacer les filtres</a></div>
+    {% endif %}
     {% for item in rows %}
-    <a class="stop {{'active' if t and item.key == t.key}}" href="?job={{item.key}}&amp;q={{query|urlencode}}{{'&archive=1' if archive}}#dossier">
+    <a class="stop {{'active' if t and item.key == t.key}}" href="{{queue}}&amp;job={{item.key}}&amp;{{params}}#dossier">
       <strong>{{item.name}}</strong>
       <small>{{item.key}} · {{item.city}}</small>
       <span class="badge {{'warn' if item.left <= 7 and not item.status}}">{{item.status or item.reason}}</span>
@@ -42,6 +55,7 @@
     {% else %}<p>Aucun dossier dans cette sélection.</p>{% endfor %}
   </aside>
   {% if t %}
+  {% set target = '?job=' ~ t.key ~ '&' ~ params ~ '#dossier' %}
   {% macro ref() %}{{guard()}}<input type="hidden" name="job" value="{{t.key}}">{% endmacro %}
   <div class="detail" id="dossier">
     <section class="card">
@@ -84,7 +98,7 @@
       {% elif t.state.draft %}<p class="notice ok">Brouillon · {{t.state.draft}}</p>{% endif %}
       {% if group == 'quotes' %}
       {% if not t.state.draft %}
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="stack">{{ref()}}
+      <form method="post" action="{{target}}" class="stack">{{ref()}}
         {% if q.warning %}<label><input type="checkbox" name="thread" required> Fil confirmé avec le client</label>{% endif %}
         {% if q.sent_age is not none %}
           {% if not q.outbound %}<label><input type="checkbox" name="delivery" required> Remise vérifiée</label>{% endif %}
@@ -96,14 +110,14 @@
       {% endif %}
       {% if q.sent_age is not none %}
       <details {{'open' if t.state.draft}}><summary>Réponse du client</summary>
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="row">{{ref()}}
+      <form method="post" action="{{target}}" class="row">{{ref()}}
         <button name="action" value="reply">Simuler une réponse</button>
         <button name="action" value="won">Accord reçu</button>
         <button name="action" value="lost">Refus reçu</button>
       </form></details>
       {% endif %}
       {% elif group == 'billing' %}
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="stack">{{ref()}}
+      <form method="post" action="{{target}}" class="stack">{{ref()}}
         {% if t.candidates %}
         <label>Facture EBP<select name="invoice">{% for n in t.candidates %}<option>{{n}}</option>{% endfor %}</select></label>
         <label><input type="checkbox" name="verified" required> Client, prestation, date et montant vérifiés</label>
@@ -117,7 +131,7 @@
         {% endif %}
       </form>
       {% else %}
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="stack">{{ref()}}
+      <form method="post" action="{{target}}" class="stack">{{ref()}}
         {% if not t.state.draft %}
         <button class="primary" name="action" value="prepare">{{'Rejouer la clôture et envoyer' if t.stage == 'ready' else 'Préparer la demande'}}</button>
         {% else %}
@@ -142,7 +156,7 @@
         <a class="primary" href="/finance?focus={{t.key}}">Ouvrir le brouillon</a>
       {% endif %}
       {% if t.stage == 'pending' %}
-      <form method="post" action="?job={{t.key}}&amp;archive=1" class="stack">{{ref()}}
+      <form method="post" action="{{target}}" class="stack">{{ref()}}
         <label>Référence de l’avoir reçu<input name="credit_ref" maxlength="80" required></label>
         <label>Montant reçu en euros HT<input name="amount" inputmode="decimal" required></label>
         <label><input type="checkbox" name="verified" required>Avoir vérifié pour {{t.key}} et {{t.part}}</label>
@@ -152,9 +166,9 @@
     </section>
     {% if not t.status %}
     <details class="card"><summary>Attribuer, reporter ou écarter</summary>
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="row">{{ref()}}<label>Responsable<input name="owner" required></label><button name="action" value="assign">Attribuer</button></form>
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="row">{{ref()}}<label>Prochaine revue<input type="date" name="until" min="{{tomorrow}}" required></label><button name="action" value="defer">Reporter</button></form>
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="row">{{ref()}}<label>Motif<input name="reason" required></label><button name="action" value="dismiss">Écarter</button></form>
+      <form method="post" action="{{target}}" class="row">{{ref()}}<label>Responsable<input name="owner" required></label><button name="action" value="assign">Attribuer</button></form>
+      <form method="post" action="{{target}}" class="row">{{ref()}}<label>Prochaine revue<input type="date" name="until" min="{{tomorrow}}" required></label><button name="action" value="defer">Reporter</button></form>
+      <form method="post" action="{{target}}" class="row">{{ref()}}<label>Motif<input name="reason" required></label><button name="action" value="dismiss">Écarter</button></form>
     </details>
     {% endif %}
     {% if t.state.history %}

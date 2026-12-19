@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import booking
 import operations
+from dispatch import BRANCHES
 from evidence import parse_day
 
 GWP = {"R404A": 3922, "R134a": 1430, "R452A": 2140, "R449A": 1397, "R290": 3, "R744": 1}
@@ -17,6 +18,7 @@ RESULTS = {
     "fixed": "Fuite réparée",
 }
 WINDOW = 30
+PAGE_SIZE = 40
 
 
 def tonnes(fluid: str, kg: str) -> Decimal:
@@ -139,15 +141,21 @@ def context(s: dict, args: dict) -> dict:
             "lyon": lyon,
         }
     selected = rows.get(args.get("equipment", ""))
-    query = args.get("q", "").strip().casefold()
-    group = args.get("group", "" if query else "due")
-    if selected and (group or not query):
-        group = selected["group"]
+    query = args.get("q", "").strip()
+    branch = args["branch"] if args.get("branch") in BRANCHES else ""
+    fluid = args["fluid"] if args.get("fluid") in GWP else ""
+    # Text search spans all lists. A filter alone refines the current list.
+    default_group = selected["group"] if selected else "due"
+    group = args.get("group", "" if query else args.get("scope") or default_group)
+    if group not in ("", "due", "soon", "review", "missing"):
+        group = "due"
     filtered = [
         r
         for r in rows.values()
         if (not group or group == r["group"])
-        and query
+        and (not branch or r["machine"]["agence"] == branch)
+        and (not fluid or r["machine"]["fluide"] == fluid)
+        and query.casefold()
         in " ".join(
             (
                 r["name"],
@@ -165,19 +173,23 @@ def context(s: dict, args: dict) -> dict:
         else 0
     )
     if selected and selected in filtered:
-        offset = filtered.index(selected) // 40 * 40
-    elif offset >= len(filtered):
+        offset = filtered.index(selected) // PAGE_SIZE * PAGE_SIZE
+    elif offset >= len(filtered) or offset % PAGE_SIZE:
         offset = 0
-    page = filtered[offset : offset + 40]
-    focus = selected or (page[0] if page else None)
+    page = filtered[offset : offset + PAGE_SIZE]
+    focus = selected if selected in page else next(iter(page), None)
     return {
         "counts": counts,
         "rows": page,
         "focus": focus,
         "group": group,
         "offset": offset,
+        "page_size": PAGE_SIZE,
         "matches": len(filtered),
         "query": query,
+        "branch": branch,
+        "fluid": fluid,
+        "fluids": sorted(GWP),
         "window": WINDOW,
         "slots": _slots(s, focus)[:4] if focus else [],
         "register": sorted(
