@@ -504,6 +504,7 @@ def _price_job(
     formule = _trim(contract.get("formule")) if contract else ""
     lines: dict[str, int] = {}
     calc: list[dict[str, Any]] = []
+    price_details: dict[str, str] = {}
 
     def add_calc(label: str, amount: int | None, source: str) -> None:
         calc.append({"label": label, "amount": amount, "source": source})
@@ -597,6 +598,7 @@ def _price_job(
         else:
             amount = unit * qty
             lines[label] = amount
+            price_details[label] = f"{qty} × {_eur(unit)}"
             cover = (
                 f"Contrat {contract['contrat_id']} {formule}"
                 if contract
@@ -644,6 +646,7 @@ def _price_job(
             label += " · astreinte +50 %"
         amount = units * half_hour
         lines[label] = amount
+        price_details[label] = f"{units} × {_eur(half_hour)} par demi-heure"
         add_calc(
             label,
             amount,
@@ -682,6 +685,7 @@ def _price_job(
 
     return {
         "lines": lines,
+        "price_details": price_details,
         "total": total,
         "reasons": _dedupe(reasons),
         "calc": calc,
@@ -1174,6 +1178,12 @@ def _upsert_draft(
         "branch": _branch_name(job.get("agence")),
         "client": _trim(job.get("client_ref")),
         "lines": dict(pricing["lines"]),
+        "price_details": dict(pricing.get("price_details", {})),
+        "included": [
+            item["label"]
+            for item in pricing["calc"]
+            if item["amount"] == 0 and item["label"] not in pricing["lines"]
+        ],
         "total": int(pricing["total"]),
         "date": _service_day(s, job),
         "reason": "; ".join(reasons),

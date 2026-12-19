@@ -1125,16 +1125,55 @@ def _draft_date(value: object, fallback: date) -> date:
     return fallback
 
 
+def _stored_lines(raw: object) -> dict[str, int]:
+    lines: dict[str, int] = {}
+    if isinstance(raw, dict):
+        for label, amount in raw.items():
+            if not isinstance(label, str) or not label.strip():
+                continue
+            try:
+                lines[label] = int(str(amount))
+            except ValueError:
+                continue
+    return lines
+
+
+def _price_lines(draft: dict[str, Any], total: int, stored: dict[str, int]) -> list[dict[str, Any]]:
+    """Reconcile the signed prices with the current HT amount without repricing."""
+    original = draft.get("original_price")
+    lines = original["lines"].copy() if original else stored.copy()
+    base = original["total"] if original else total
+
+    details = draft.get("price_details")
+    included = draft.get("included")
+    if isinstance(included, list):
+        for label in included:
+            if isinstance(label, str) and label.strip():
+                lines.setdefault(label, 0)
+
+    rows: list[dict[str, Any]] = []
+
+    def add(label: str, cents: int, detail: str = "") -> None:
+        rows.append({"label": label, "cents": cents, "text": money(cents), "detail": detail})
+
+    for label, cents in lines.items():
+        detail = details.get(label) if isinstance(details, dict) else None
+        add(label, cents, detail if isinstance(detail, str) else "")
+    if gap := base - sum(lines.values()):
+        add("Montant non détaillé", gap)
+    if original:
+        add("Ajustement manuel", total - base, draft["correction_reason"])
+    return rows
+
+
 def _draft_view(s: dict[str, Any], draft: dict[str, Any], today: date) -> dict[str, Any]:
     state = _state(s)
     draft_id = str(draft.get("id") or "")
     service_date = _draft_date(draft.get("date"), today)
     total = int(draft.get("total") or 0)
     ttc = _ttc_cents(total)
-    lines = draft.get("lines")
-    if not isinstance(lines, dict):
-        lines = {}
-    lines_view = [{"label": label, "cents": int(cents), "text": money(int(cents))} for label, cents in lines.items()]
+    lines = _stored_lines(draft.get("lines"))
+    lines_view = [{"label": label, "cents": cents, "text": money(cents)} for label, cents in lines.items()]
     target = service_date + timedelta(days=7)
     month_end = _month_end(service_date)
     cutoff = service_date + timedelta(days=42)
@@ -1149,11 +1188,14 @@ def _draft_view(s: dict[str, Any], draft: dict[str, Any], today: date) -> dict[s
         "city": "Paris" if draft.get("branch") == "Gennevilliers" else "Lyon",
         "client": str(draft.get("client") or ""),
         "client_name": _client_name(str(draft.get("branch") or "Gennevilliers"), str(draft.get("client") or "")),
-        "lines": dict(lines),
+        "lines": lines,
         "lines_view": lines_view,
+        "price_lines": _price_lines(draft, total, lines),
         "total": total,
         "total_text": money(total),
         "amount_input": f"{total / 100:.2f}",
+        "vat_cents": ttc - total,
+        "vat_text": money(ttc - total),
         "ttc_cents": ttc,
         "ttc_text": money(ttc),
         "date": service_date,
@@ -1542,8 +1584,15 @@ def handle(s: dict[str, Any], f: dict[str, Any]) -> None:
                 raise ValueError("Montant invalide.") from exc
             if cents < 0:
                 raise ValueError("Montant invalide.")
+            if "original_price" not in draft:
+                draft["original_price"] = {
+                    "lines": _stored_lines(draft.get("lines")),
+                    "total": int(draft.get("total") or 0),
+                }
+            draft["correction_reason"] = reason
             draft["total"] = cents
-            draft["lines"] = {f"Montant corrigé — {reason}": cents}
+            # The customer PDF uses these labels verbatim.
+            draft["lines"] = {"Montant corrigé": cents}
         draft["reason"] = reason
         draft["status"] = "review"
         return
