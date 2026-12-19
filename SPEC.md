@@ -10,6 +10,8 @@ Pilo gives the dispatcher, technician and customer one answer that changes as th
 
 **First action for dispatch.** Open *À traiter* to see which visits cannot go ahead, what Pilo has already protected and the decisions that need a person. A confirmed stock change or a technician delay should update the plan without anyone rebuilding the schedule.
 
+**First action for the office.** Open [*À traiter → Suivi financier*](#financial-follow-up) to find a quote awaiting action, a completed repair missing a verified invoice or a part replacement nearing its warranty deadline. Each task stays attached to its original quote or visit.
+
 ## What goes wrong today
 
 The [Paris dispatcher](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/06_planificateur_idf.md) estimates 90 minutes a day answering arrival questions and another hour rescheduling visits when parts arrive. The [Lyon dispatcher](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/07_planificatrice_lyon.md) collects paper reports and sometimes cannot see contract coverage. Paris already has a [mobile reporting app](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/deploiement_app_terrain_2025-10.md). Reuse its reports when available.
@@ -70,9 +72,15 @@ flowchart TD
   J -->|Follow-up needed| B
   J -->|Resolved| K[Check coverage and draft invoice]
   K --> L[Finance review and handoff]
+  C -->|Overdue or unanswered| Q[Sales review]
+  J -->|Part installed| R[Check manufacturer warranty]
+  R -->|Potential claim| S[Purchasing reviews evidence]
+  L -->|No invoice confirmation| T[Reconcile with Sage or EBP]
 ```
 
 ### 1. Request and quote
+
+The customer can select *Demander un devis*, identify the site and machine, describe the need and optionally add a photo. Return a request reference and a private status link. Start the sales clock at receipt, including requests entered by staff. Keep one history across revisions.
 
 Start from an incoming request, existing scheduled visit or accepted quote. Match the branch, customer, equipment, original visit and contract valid on the service date. Show the source of each match. Ask staff to resolve ambiguous machine descriptions or duplicate customers.
 
@@ -168,6 +176,62 @@ Apply the [contract terms](https://github.com/abhinxx/kaoly-hackathon-2026/blob/
 - Route unknown coverage, ambiguous prior bills, changed prices or a disputed report to finance. A fully covered repair closes with a service record. Flag unsigned or unbilled work before month-end and the six-week cutoff.
 - Finance approves the handoff to Sage in Paris or EBP in Lyon. A production invoice appears after the accounting system confirms issuance. In the demo show a labeled draft and a simulated handoff only.
 
+## Financial follow-up
+
+Use the existing office view. Sales owns *Devis*, finance owns *Facturation* and purchasing owns *Garanties*. Show the customer, branch, source ID, reason, evidence, amount HT when supported, owner, deadline and one next action. Sort by time left, with urgent and overdue cases first. Keep purchasing costs and internal decisions off the customer link.
+
+Recheck on import, each morning and whenever a quote, reply, report, invoice, part or claim changes. Update the existing task by branch, workflow and source ID. Include the quote version or installed part reference where relevant. Recheck the latest evidence before approval. An operator can assign, defer with a next review date or dismiss with a reason. Keep a dated decision history. A matching reply, invoice or claim cancels any obsolete draft.
+
+At the close of **1 December 2026 in Paris**, the pinned export yields **152 review tasks** across 125 quotes, nine visits and 18 potential claims. Recheck for duplicates and newer evidence before acting. The 3, 7, 21 and 30-day thresholds are adjustable pilot choices. The six-week billing cutoff and 60-day claim deadline come from Brévane’s policies.
+
+### Devis · Sales
+
+Scan [quotes](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/commerce/devis.csv) with no recorded response. Use elapsed calendar days. Show request age separately from time since sending.
+
+| Trigger | Initial cases | Face value HT | Action |
+|---|---:|---:|---|
+| Unsent, `a_envoyer`, at least 3 days since request | 26 | €395,244.01 | *Préparer le devis*. Identify missing pricing or approval. Never remind a customer about an unsent quote. |
+| Pending, `en_attente`, at least 7 days since sending | 47 | €426,247.37 | *Préparer une relance*. Show the last exchange and draft a short French follow-up. |
+| No response, `sans_reponse`, 7–30 days since sending inclusive | 51 | €717,113.09 | *Vérifier l’intérêt*. Confirm the offer is current and the need remains open before drafting. |
+
+The 124 age-based cases represent €1,538,604.47 HT in offers. Of the 98 marked sent, 45 have an outgoing message from the quotes mailbox with the exact reference in the subject. For the other 53, require sales to verify delivery history before drafting a reminder. Missing mail in the export leaves delivery unknown.
+
+Check linked threads for customer deadlines or competing bids even before day seven. When the reference is absent, suggest a match only if the sender matches a known contact and the original request matches the date and subject. Require manual confirmation. Three threads mention competition. Prioritize existing tasks `DV26-01623` and `DV26-01663` and add one early review for `DV26-01695` (€18,261.44 HT). Its warning predates the recorded send date. Check whether the customer received the offer and still needs it.
+
+Hold conflicting evidence, complaints, superseded offers and prior follow-ups for review. Respect the €20,000 approval rule. Acceptance hands off to scheduling once. Refusal ends follow-up. Keep older unanswered offers in historical analysis.
+
+Of 2,455 quotes sent from 1 October 2025 through 30 September 2026, 176 of 398 sent within two calendar days of the request were accepted (44.2%), versus 346 of 1,122 sent after at least seven days (30.8%). Quote complexity may affect both speed and acceptance. Compare similar work by branch, type and price band during the pilot and measure incremental margin on accepted work.
+
+### Facturation · Finance
+
+At closeout, check for a signed report and confirmed invoice reference. Track missing confirmations from the following day. Escalate unresolved cases at month-end or day 21, whichever comes first. Show days remaining before the six-week cutoff. At day 42 block new drafts and retain the record for loss analysis under the [billing policy](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/conditions_contrats_2026.md).
+
+For the historical scan, take unique, completed and resolved initial breakdowns with a verified customer–machine match, no contract on the customer, machine or visit, and no structured part usage. Look for an exact job reference in the branch’s entire invoice export, including paid invoices. Keep ambiguous links separate from confirmed billing gaps.
+
+For invoices without a job reference, look for a service bill for the same customer issued from the visit date through day 42 with the exact expected amount HT. Include alternative customer IDs sharing a normalized 14-digit SIRET for manual review. For Lyon use €69 plus €43 per started half hour, with a two-unit minimum.
+
+- **Nine Lyon visits aged 21–41 days** lack a direct invoice match. Six have plausible EBP matches totaling €1,274 HT. Show *Rapprocher les factures* and block new drafts until finance resolves each match.
+- **Three of the nine** remain unmatched. Check `LY26-5251` (€327), `LY26-5231` (€155) and `LY26-5307` (€155). The €637 HT estimate remains unverified.
+- **235 visits aged 42–365 days** lack a direct link, including 33 in Paris and 202 in Lyon. Of these, 137 have plausible matches. Keep the entire historical cohort out of collectible totals.
+
+Finance checks alternative customer IDs, service dates, rate calculations, existing drafts, bundled bills, free work and disputes. *Associer une facture* records the verified reference. *Confirmer l’absence de facture* requires an operator, a reason and proof of billable work before opening the existing draft workflow. Missing signatures go back to the office. Track confirmed invoices and subsequent payments separately.
+
+### Garanties · Purchasing
+
+On installation, join [parts used](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/interventions/pieces_utilisees.csv) with the visit, machine, catalog and [filed claims](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/stock/garanties_constructeur.csv). Check the [manufacturer memo](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/garanties_fabricants.md) independently of the customer’s maintenance plan.
+
+1. Require a unique completed, resolved visit, exact customer and equipment match, a recorded replacement and matching manufacturer. Verify commissioning on or before replacement and replacement before the warranty anniversary. Allow 24 months for Polarys, Glacéo and Vulcane, 12 for Frigonord, Thermaline, Inoxa and Kalda. Exclude consumables. Route missing dates, uncertain compatibility or unclear ownership to verification.
+2. Suppress a new filing for any existing claim on the same visit and part, including pending and rejected claims. Check machine identity and prior claims before proceeding. Show the replacement date plus 60 calendar days as the deadline. Highlight the last seven days, flag day 60 as due today and archive expired opportunities.
+3. *Préparer la demande* assembles proof of installation, purchase cost and machine details. Require a nameplate photo for Glacéo, defective-part return for Vulcane and serial number for Frigonord or Thermaline. Show the manufacturer’s filing channel and any missing evidence. Purchasing approves submission and reconciles the credit note.
+
+The initial scan finds **18 potential claims** across 16 Paris and two Lyon visits. For these single-part cases the catalog purchase cost plus €65 labor per case totals **€4,722.50 HT** before evidence checks. Four worth €1,085.65 have seven days or less left. Review Kalda `INT-IDF-2026-19110` and Polarys `INT-IDF-2026-18971` first. Both are due on 1 December (€274.11 combined).
+
+Among replacements from 1 December 2025 through 30 November 2026, 80 potential claims worth €17,816.04 HT had already expired without a matching filing by the replay date. Use these to measure missed deadlines. Count only verified credit notes as realized value.
+
+### Measuring recovery
+
+Keep quote face value, possible billing gaps and potential warranty credits separate. Exclude them from the dispatch forecast below. Report incremental margin on won work, verified additional billings, cash received and posted supplier credits in separate columns. Reconcile by work order and cost line before attributing any gain. Never count the same repair as both additional dispatch capacity and a recovered sale.
+
 ## Data and synchronization
 
 Read the [source dictionary](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/SCHEMA.json). Use branch-qualified source IDs, employee numbers and equipment IDs. Parse Lyon semicolons, comma decimals and mixed dates. Deduplicate Paris visit IDs. Keep uncertain initials, missing job references and free-text equipment names visible for review.
@@ -178,6 +242,7 @@ Read the [source dictionary](https://github.com/abhinxx/kaoly-hackathon-2026/blo
 | Planned and historical interventions, staff roster and schedule | Prior stop, work remaining, attendance, priority and linked return visits |
 | Parts catalog, vans, depots and usage | Availability snapshot, pickup, cost and consumption |
 | Sage and EBP invoice extracts | Detect prior billing and hold uncertain matches |
+| Quote versions, inbox threads, installed parts and manufacturer claims | Check prior responses, evidence requirements, deadlines and duplicate filings |
 
 One work order has many visits. Each visit owns its offers, assignment, reservations, ETA and signed report. Record changes with an actor, time, source and version. Publish accepted updates to all three views within five seconds under normal connectivity. Reject stale actions, reload current state on reconnect and deduplicate retries. Use job-scoped, expiring customer links and revoke tracking access when the assignment changes.
 
@@ -230,11 +295,16 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 | Delay the preceding visit, then deny location permission | The window changes once across views. Manual departure remains possible. No fabricated live marker appears. |
 | Mark arrival, then submit the signed form twice | Tracking ends. One report, one stock movement and at most one draft exist. A missing signature holds billing. |
 | Open Paris `PLAN-2026-0008` | Return to `EQ-110282`, active Confort `CT-IDF-0155`. Exclude travel and labor. If one approved `COMP-KAL-114` is installed, its catalog price is €718.11 HT before adjustments. |
+| Open `DV26-01439` and `DV26-01278` | The first needs preparation. The second needs a response check. Simulating a reply invalidates any pending reminder. |
+| Replay `M036742` and `M036743` twice | Show one sales review for `DV26-01695` just three days after recorded sending. Require confirmation of the thread and delivery before outreach. |
+| Compare `LY26-5211` and `LY26-5231` | Suggest `LY-F2026-04025` (€241 HT) for the first and block duplicate billing. The second requires proof before drafting. Linking a verified invoice closes the task. |
+| Open `INT-IDF-2026-19110` on 1 December | Kalda part `RESIS-KAL-100` was replaced on 2 October. Show €28.24 + €65 = €93.24 HT due for filing today. Advancing one day disables filing. |
+| Import a pending claim twice and run all checks again | No new warranty draft or duplicate task. The pending claim contributes zero realized credit. |
 | Open a second guest session or an expired link | No other visitor’s changes or coordinates are visible. Reset restores the original schedule and invalidates old links. |
 
 ## Delivery and business case
 
-**Build order.** First ship the conflict scan, inventory reconciliation, feasible assignments and ETA updates. Connect the Lyon form and signatures, Paris pricing check, one quote approval and guest reset in the same hosted app. Keep external notifications in an in-app outbox. Next evaluate duration and parts predictions, then first-visit resolution. Supplier ordering, accounting writeback, background GPS, traffic feeds, predictive maintenance and payment collection come after the pilot.
+**Build order.** First ship the conflict scan, inventory reconciliation, feasible assignments and ETA updates. Connect the Lyon form and signatures, Paris pricing check, one quote approval and guest reset in the same hosted app. Add the three office queues with one verifiable example each. Keep outbound actions in the demo outbox. Next evaluate duration and parts predictions, then first-visit resolution. Supplier ordering, accounting writeback, background GPS, traffic feeds, predictive maintenance and payment collection come after the pilot.
 
 **Offer to Marion.** Proposed 30-day pilot for both branches at **€990 HT**, including setup, training and support. Offer continuation at €990 HT per month by explicit agreement, or €11,880 HT over 12 months. Confirm required spending approvals before commitment. No staffing change or guaranteed savings. The earlier €690 Paris-only model does not establish a two-branch return.
 
