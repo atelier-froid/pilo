@@ -4,7 +4,7 @@
 <div class="row"><span class="brand">Pilo</span><small>{{'Documents' if link.scope == 'documents' else 'Suivi simulé'}}</small></div>
 <h1>{{job.client_nom}}</h1><strong>{{address[0]}} · {{address[1]}}</strong>
 {% if link.scope == 'tracking' %}
-{% if info.marker %}<div class="map"><span class="marker"></span><span class="maplabel">Position simulée · {{now.strftime('%H:%M')}}</span></div>
+{% if info.marker %}{% with shared=true %}{% include 'road.html' %}{% endwith %}
 {% elif job.phase not in ('arrived','signed','cancelled') %}<div class="van" role="img" aria-label="Véhicule Pilo"></div>{% endif %}
 <span class="badge {{'ok' if job.phase in ('driving','arrived','signed') else 'warn' if not info.ready}}">{{info.status}}</span>
 {% if info.ready or job.phase == 'driving' %}<strong>Arrivée estimée</strong><h1>{{info.eta}}</h1>{% elif job.phase == 'planned' %}<strong>Horaire à confirmer</strong>{% endif %}

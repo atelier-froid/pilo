@@ -5,8 +5,7 @@
 <button class="{{kind}}" name="action" value="{{action}}">{{label}}</button></form>
 {% endmacro %}
 {% macro route() %}
-<div class="map">{% if info.marker %}<span class="marker"></span>{% endif %}
-<span class="maplabel">Trajet illustratif · {{info.source}}</span></div>
+{% with shared=false %}{% include 'road.html' %}{% endwith %}
 {% endmacro %}
 {% macro delays() %}
 {% if info.ready and info.previous and s.jobs[info.previous].phase!='signed' %}

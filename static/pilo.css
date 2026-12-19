@@ -238,57 +238,22 @@ main:has(> .phone) > details.card { width: min(100%, 480px); margin-inline: auto
   box-shadow: inset 5px 0 var(--orange);
 }
 .stop.active, .stop.active + .stop { border-color: transparent }
+.journey { background: white; border-radius: 14px; overflow: hidden; border: 1px solid var(--line) }
 .map {
-  position: relative;
-  height: clamp(230px, min(22vw, 31vh), 350px);
-  border-radius: 14px;
-  background: var(--mist) url("route.svg") center/100% 100% no-repeat;
-  box-shadow: inset 0 0 0 1px #0b213b0d;
+  display: block;
+  width: 100%;
+  height: clamp(235px, min(22vw, 31vh), 350px);
+  background: #e0e8ee;
+  overflow: hidden;
 }
+.map path, .map polyline { vector-effect: non-scaling-stroke }
 .phone .map { height: clamp(175px, 52vw, 245px) }
-.map::before {
-  content: "";
-  position: absolute;
-  top: 24%;
-  left: 81%;
-  width: 26px;
-  height: 26px;
-  border-radius: 50% 50% 50% 0;
-  border: 8px solid var(--ink);
-  background: white;
-  transform: translate(-50%, -117%) rotate(-45deg);
-  box-shadow: -2px 2px 5px #0b213b30;
-}
-.marker {
-  position: absolute;
-  left: 22%;
-  top: 61%;
-  transform: translate(-50%, -50%);
-  width: 36px;
-  height: 36px;
-  background: white;
-  border-radius: 50%;
-  box-shadow: 0 2px 9px #0b213b40;
-}
-.marker:empty::after {
-  content: "";
-  position: absolute;
-  inset: 7px;
-  background: var(--ink);
-  clip-path: polygon(3% 56%, 94% 6%, 65% 99%, 47% 65%);
-}
-.maplabel {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
-  max-width: calc(100% - 24px);
-  border-radius: 8px;
-  padding: 7px 12px;
-  background: white;
-  box-shadow: 0 3px 12px #0b213b24;
-  font-size: .88rem;
-  font-weight: 650;
-}
+.journey figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 14px 18px }
+.journey figcaption b { margin-left: auto }
+.journey small { flex: 1 1 100% }
+.journey .position { color: var(--green); font-weight: 700 }
+.phone .journey figcaption { padding: 10px 12px; font-size: .9rem }
+.phone .journey figcaption b { margin-left: 0 }
 
 /* States */
 .badge, .notice, .flash { background: var(--mist); border-radius: 8px }
@@ -424,10 +389,10 @@ a.metric[aria-current] { background: var(--cream); border-color: var(--orange) }
   .toolbar > form:has(button[value="clock"]), .toolbar button[value="clock"] { width: 100% }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
   .metrics:has(article) { grid-template-columns: minmax(0, 1fr) }
+  .metrics > a:nth-child(3):last-child { grid-column: 1 / -1 }
   .metric { padding: 10px 12px; font-size: .8rem }
   .metric strong { font-size: 1.35rem }
   .row { gap: 8px }
-  .maplabel { font-size: .8rem; bottom: 8px; right: 8px }
   .row > label { flex: 1 1 140px }
   .row > a, .toolbar > a, .phone a:not(.stop) {
     display: inline-flex;

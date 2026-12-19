@@ -159,7 +159,7 @@ def test_delay_end_sharing_and_cancel(page, base):
     act(page, "pickup").click()
     page.locator("summary", has_text="Retard").click()
     page.get_by_text("Encore 30 min").click()
-    expect(page.locator(".phone")).to_contain_text("16 h 00")
+    expect(page.locator(".phone")).to_contain_text("16 h 06 – 16 h 16")
     act(page, "depart").first.click()
     expect(page.locator(".marker")).to_be_visible()
     act(page, "stop").click()

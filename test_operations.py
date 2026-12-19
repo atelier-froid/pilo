@@ -95,7 +95,8 @@ class OperationsTest(TestCase):
         self.act("hold", CONFLICT, quantity="2", available="2026-12-06T09:00")
         self.assertFalse(self.held())
 
-    def test_morel(self) -> None:
+    def test_morel_with_spec_sample_drive_time(self) -> None:
+        self.morel["travel_minutes"] = 14
         self.s["now"] = datetime(2026, 12, 4, 15, 10)
         self.morel["mobile"] = True
         self.assertFalse(info(self.s, self.morel)["ready"])
