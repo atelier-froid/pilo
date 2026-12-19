@@ -393,19 +393,19 @@ def main() -> None:
         if r["statut"] == "client_absent":
             continue  # absences have their own line
         if r["type"] == "depannage":
-            exp = (79 if f is None else 0) + (lab if f in (None, "Essentiel") else 0) + (pv if f != "Premium" else 0)
+            paris_expected = (79 if f is None else 0) + (lab if f in (None, "Essentiel") else 0) + (pv if f != "Premium" else 0)
         elif r["type"] == "revisite":
-            exp = (lab if f is None else 0) + (pv if f != "Premium" else 0)
+            paris_expected = (lab if f is None else 0) + (pv if f != "Premium" else 0)
         elif r["type"] == "controle_etancheite":
-            exp = Decimal(145 if f is None else 0)
+            paris_expected = Decimal(145 if f is None else 0)
         else:
             continue
-        if exp <= 0:
+        if paris_expected <= 0:
             continue
         paris_billable += 1
         if not inv_by_visit.get(r["intervention_id"]):
             paris_gap_n += 1
-            paris_gap += exp
+            paris_gap += paris_expected
     print("\n== Paris visits with no invoice (", lo, "->", hi, ") ==")
     print(f"   billable {paris_billable:,}; no Sage invoice linked: {paris_gap_n} = {euro(paris_gap)} HT")
 
@@ -437,8 +437,8 @@ def main() -> None:
         lost_calls += 1
     tagged_answered = [r for r in answered if r["motif"]]
     new_share = Decimal(sum(r["motif"] == "nouvelle_panne" for r in tagged_answered)) / len(tagged_answered)
-    paris_inv = [Decimal(i["montant_ht"]) for i in rows("finance/factures_idf_sage.csv") if i["nature"] == "intervention" and in_window(day(i["date_facture"]))]
-    avg_invoice = sum(paris_inv, Decimal(0)) / len(paris_inv)
+    paris_invoice_amounts = [Decimal(i["montant_ht"]) for i in rows("finance/factures_idf_sage.csv") if i["nature"] == "intervention" and in_window(day(i["date_facture"]))]
+    avg_invoice = sum(paris_invoice_amounts, Decimal(0)) / len(paris_invoice_amounts)
     lost_jobs = lost_calls * new_share
     lost_value = lost_jobs * 100  # same €100 contribution per repair as the extra repairs
     print("\n== Missed service calls ==")
@@ -477,9 +477,9 @@ def main() -> None:
         except ValueError:
             unknown_charge += 1
             continue
-        t = kg * g / 1000
+        tonnes_co2e = kg * g / 1000
         last = day(e["dernier_controle_etancheite"])
-        if t >= 5 and (last is None or (REPLAY - last).days > (182 if t >= 50 else 365)):
+        if tonnes_co2e >= 5 and (last is None or (REPLAY - last).days > (182 if tonnes_co2e >= 50 else 365)):
             if e["contrat_id"]:
                 contract_overdue += 1
             else:
