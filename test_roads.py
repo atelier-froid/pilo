@@ -31,6 +31,14 @@ def test_routes_match_the_replay_and_share_only_the_final_section():
     assert missing == {f"PLAN-2026-{n:04}" for n in (82, 179, 78, 184)}
 
 
+def test_never_route_between_identical_centres(monkeypatch):
+    s = fresh()
+    job = s["jobs"]["PLAN-2026-0184"]
+    monkeypatch.setitem(roads._routes(), "Lyon 3e|Lyon 3e", {"minutes": 1})
+    job.update(drive_origin="Lyon 3e", phase="arrived")
+    assert roads.leg(job, [])["route"] is None
+
+
 def test_missing_address_never_invents_a_departure():
     job = {"agence": "Gennevilliers", "client_ref": "inconnu"}
     assert roads.leg(job, [])["route"] is None

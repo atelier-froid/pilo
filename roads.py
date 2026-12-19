@@ -36,7 +36,7 @@ def leg(job: dict, prior: list[dict]) -> dict:
         "origin": origin,
         "area": area,
         "depot": job.get("drive_depot", not prior),
-        "route": _routes().get(f"{origin}|{area}"),
+        "route": None if origin == area else _routes().get(f"{origin}|{area}"),
     }
 
 
