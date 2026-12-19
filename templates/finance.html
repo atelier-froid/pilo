@@ -6,17 +6,36 @@
 {% endmacro %}
 {% set file = request.args.get('file', 'brouillons' if counts.all or live_claims or agence or vue!='all' else 'retards') %}
 {% set unknown = overdue_invoices|selectattr('relances_unknown')|selectattr('days_overdue','ge',13)|list %}
+{% set criteria = {'q':q, 'site':search.site, 'etat':search.state}|urlencode %}
+{% set start = [request.args.get('debut',0)|int,0]|max %}
 <div class="toolbar">
   <h1>Finance</h1>
-  <form class="row"><input aria-label="Client ou référence" name="focus" value="{{q}}" placeholder="Client ou référence" required><button>Rechercher</button></form>
+  <form class="row" role="search">
+    <input type="search" aria-label="Client ou référence" name="q" value="{{q}}" placeholder="Client ou référence">
+    <details>
+      <summary>Filtres{% if search.site %} · {{search.site}}{% endif %}{% if search.state %} · {{search.states[search.state]}}{% endif %}</summary>
+      <div class="row">
+        <select aria-label="Agence de facturation" name="site">
+          <option value="">Toutes les agences</option>
+          {% for city in ['Paris','Lyon'] %}<option {{'selected' if search.site==city}}>{{city}}</option>{% endfor %}
+        </select>
+        <select aria-label="Paiement ou retard" name="etat">
+          <option value="">Tous les états</option>
+          {% for key,label in search.states.items() %}<option value="{{key}}" {{'selected' if search.state==key}}>{{label}}</option>{% endfor %}
+        </select>
+      </div>
+    </details>
+    <button>Rechercher</button>
+    {% if search.active %}<a href="/finance">Effacer</a>{% endif %}
+  </form>
 </div>
 <div class="metrics">
-  <a class="metric" href="?file=brouillons" {{'aria-current=page' if file=='brouillons' and not focus_invoice}}>Facturation<strong>{{counts.ready + counts.review + counts.issued}}</strong>{{counts.review}} à vérifier · {{counts.issued}} à envoyer</a>
-  <a class="metric" href="?file=retards" {{'aria-current=page' if file=='retards' and not q}}>Retards<strong>{{receivables.overdue.count}}</strong>{{receivables.overdue.cents|money}} TTC</a>
-  <a class="metric" href="?file=historique" {{'aria-current=page' if file=='historique' and not q}}>Historique à vérifier<strong>{{unknown|length}}</strong>À partir de J+13</a>
-  <a class="metric" href="?file=litiges" {{'aria-current=page' if file=='litiges' and not q}}>Litiges en pause<strong>{{reminders.disputed.count}}</strong>{{reminders.disputed.cents|money}} TTC</a>
+  <a class="metric" href="?file=brouillons" {{'aria-current=page' if file=='brouillons' and not search.active}}>Facturation<strong>{{counts.ready + counts.review + counts.issued}}</strong>{{counts.review}} à vérifier · {{counts.issued}} à envoyer</a>
+  <a class="metric" href="?file=retards" {{'aria-current=page' if file=='retards' and not search.active}}>Retards<strong>{{receivables.overdue.count}}</strong>{{receivables.overdue.cents|money}} TTC</a>
+  <a class="metric" href="?file=historique" {{'aria-current=page' if file=='historique' and not search.active}}>Historique à vérifier<strong>{{unknown|length}}</strong>À partir de J+13</a>
+  <a class="metric" href="?file=litiges" {{'aria-current=page' if file=='litiges' and not search.active}}>Litiges en pause<strong>{{reminders.disputed.count}}</strong>{{reminders.disputed.cents|money}} TTC</a>
 </div>
-{% if live_claims and file=='brouillons' and not q %}
+{% if live_claims and file=='brouillons' and not q and not search.active %}
 <section class="card stack"><h2>Réclamations pièces</h2>
 {% for claim in live_claims %}
 <div><a href="/field?job={{claim.key}}">{{claim.key}} · {{claim.part}}</a>
@@ -26,7 +45,11 @@
 {% endif %}
 {% if focus_invoice %}
 {% set row=focus_invoice %}
-<a href="?file={{file|urlencode}}&amp;debut={{request.args.get('debut',0)|int}}#{{'brouillons' if file=='brouillons' else 'suivi'}}">Retour à la liste</a>
+{% if search.selected %}
+<a href="?{{criteria}}&amp;debut={{start}}#suivi">Retour à la liste</a>
+{% else %}
+<a href="?file={{file|urlencode}}&amp;debut={{start}}#{{'brouillons' if file=='brouillons' else 'suivi'}}">Retour à la liste</a>
+{% endif %}
 <section id="facture" class="card stack">
   <div class="toolbar"><h2>{{row.client_name}}</h2><strong>{{row.ttc_text}} TTC · {{row.ht_text}} HT</strong></div>
   <small>{{row.number}} · {{row.city}} · {{row.client or 'Client à identifier'}} · {{row.job_ref or 'Bon à rapprocher'}}</small>
@@ -53,8 +76,7 @@
   <form class="row" method="post">{{reference(row)}}<label>Règlement {{'EBP' if row.city=='Lyon' else 'Sage'}}<input type="date" name="date" min="{{row.invoice_date}}" max="{{today}}" value="{{today}}" required></label><button name="action" value="replay_payment">Simuler le règlement vérifié</button></form></details>
   {% endif %}
 </section>
-{% elif q and not focus_draft %}<p class="notice warn">Aucune facture trouvée.</p>
-{% elif file=='brouillons' or focus_draft %}
+{% elif not search.active and (file=='brouillons' or focus_draft) %}
 <section id="brouillons" class="card stack">
   <div class="toolbar">
     <h2>Facturation</h2>
@@ -130,23 +152,40 @@
 </section>
 {% else %}
 <section class="card stack" id="suivi">
+  {% set size=search.size %}
+  {% if search.active %}
+  <h2>Résultats</h2>
+  {% set rows, start, total = search.rows, search.start, search.count %}
+  {% else %}
   <div class="toolbar"><h2>Suivi des factures</h2>
   {% for name,label,bucket in [('chaines','Enseignes',reminders.chain_pending),('avis','Mises en demeure',reminders.formal_pending),('clients','Clients à identifier',reminders.missing_client)] %}
     {% if name==file %}<strong>{{label}} · {{bucket.count}}</strong>
     {% elif bucket.count %}<a href="?file={{name}}#suivi">{{label}} · {{bucket.count}}</a>{% endif %}
   {% endfor %}</div>
   {% set rows={'litiges':disputed_invoices,'historique':unknown,'chaines':chain_due_invoices,'avis':formal_due_invoices,'clients':missing_client_invoices}.get(file,overdue_invoices) %}
-  {% set start=[request.args.get('debut',0)|int,0]|max %}
-  {% if start>=rows|length %}{% set start=0 %}{% endif %}
-  {% for item in rows[start:start+12] %}
-    <div class="toolbar"><a href="{{item.url}}&amp;file={{file|urlencode}}&amp;debut={{start}}#facture">{{item.number}} · {{item.client_name}}</a><small>{{item.due_text}} · {{item.action_label}}</small><strong>{{item.ttc_text}} TTC</strong></div>
-  {% else %}<p>Aucune facture dans cette file.</p>{% endfor %}
+  {% set total=rows|length %}
+  {% if start>=total %}{% set start=0 %}{% endif %}
+  {% set rows=rows[start:start+size] %}
+  {% set criteria={'file':file}|urlencode %}
+  {% endif %}
+  {% for item in rows %}
+    <div class="toolbar">
+      <a href="{{item.url}}&amp;{{criteria}}&amp;debut={{start}}#facture">{{item.number}} · {{item.client_name}}</a>
+      {% if search.active %}
+      <small>{{item.city}} · Échéance {{item.due_text}} · {{'Payée' if item.paid else 'Litige' if item.disputed else 'Retard de ' ~ item.days_overdue ~ ' j' if item.overdue else 'Non échue'}}</small>
+      {% else %}<small>{{item.due_text}} · {{item.action_label}}</small>{% endif %}
+      <strong>{{item.ttc_text}} TTC</strong>
+    </div>
+  {% else %}<p>{{'Aucune facture trouvée.' if search.active else 'Aucune facture dans cette file.'}}</p>{% endfor %}
+  {% if total %}
   <div class="row">
-    {% if start>0 %}<a href="?file={{file|urlencode}}&amp;debut={{start-12}}#suivi">Précédent</a>{% endif %}
-    {% if rows %}<span>{{start+1}}–{{[start+12,rows|length]|min}} sur {{rows|length}}</span>{% endif %}
-    {% if start+12<rows|length %}<a href="?file={{file|urlencode}}&amp;debut={{start+12}}#suivi">Suivant</a>{% endif %}
+    {% if start>0 %}<a href="?{{criteria}}&amp;debut={{start-size}}#suivi">Précédent</a>{% endif %}
+    <span>{{start+1}}–{{[start+size,total]|min}} sur {{total}}</span>
+    {% if start+size<total %}<a href="?{{criteria}}&amp;debut={{start+size}}#suivi">Suivant</a>{% endif %}
   </div>
+  {% endif %}
 </section>
+{% if not search.active %}
 <details class="card"><summary>Encours et calendrier des relances</summary>
     <div class="toolbar"><h2>Encours TTC</h2><strong>{{receivables.open.cents|money}}</strong></div>
     <small>{{receivables.open.count}} factures ouvertes au {{today_text}} · Sage et EBP</small>
@@ -156,4 +195,5 @@
     <p>Relances à J+13, J+33 et J+53. Mise en demeure à J+73 après validation.</p>
     <p>{{reminders.sent_count}} factures ouvertes ont reçu une relance simulée. Les litiges suspendent les envois.</p>
 </details>
+{% endif %}
 {% endif %}
