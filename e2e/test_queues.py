@@ -118,15 +118,27 @@ def test_sales_queue_assignment_and_defer(page: Page, base: str) -> None:
     expect(page.locator(".list")).to_contain_text("DV26-01686")
 
 
-def test_match_and_block_duplicate_billing(page: Page, base: str) -> None:
-    page.goto(base + "/office")
-    page.locator('a[href="?queue=billing"]').click()
-    page.locator(".stop", has_text="LY26-5211").click()
-    expand(page, "Compte rendu")
-    expect(page.locator("[name=invoice]")).to_have_value("LY-F2026-04025")
-    page.locator("[name=verified]").check()
-    act(page, "link")
-    expect(page.locator("#dossier")).to_contain_text("Facture vérifiée et associée")
+def test_expired_billing_keeps_duplicate_warning(page: Page, base: str) -> None:
+    page.goto(base + "/office?job=LY26-5211")
+    advance(page, "2026-12-09T08:00")
+    dossier = page.locator("#dossier")
+    expect(dossier).to_contain_text("Délai dépassé")
+    expect(dossier).to_contain_text("LY-F2026-04025 · Facture possible")
+    expect(dossier.locator("button")).to_have_count(0)
+
+
+def test_deferred_quote_keeps_thread_warning(page: Page, base: str) -> None:
+    page.goto(base + "/office?job=DV26-01695")
+    expand(page, "Attribuer")
+    page.locator("[name=until]").fill("2026-12-03")
+    act(page, "defer")
+    dossier = page.locator("#dossier")
+    expect(dossier).to_contain_text("Reporté au 03/12/2026")
+    expect(dossier).to_contain_text("M036742 · M036743")
+    expect(dossier.locator("button")).to_have_count(0)
+
+
+def create_held_draft(page: Page, base: str) -> None:
     page.goto(base + "/office?job=LY26-5231")
     for name, value in [
         ("operator", "Léa"),
@@ -137,6 +149,47 @@ def test_match_and_block_duplicate_billing(page: Page, base: str) -> None:
     page.locator("[name=signed]").check()
     act(page, "verify")
     page.get_by_role("link", name="Ouvrir le brouillon").click()
+
+
+def test_batch_only_processes_visible_drafts(page: Page, base: str) -> None:
+    create_held_draft(page, base)
+    sign_morel(page, base)
+    page.locator('a[href*="/finance?focus=BRO"]').click()
+    drafts = page.locator("#brouillons")
+    drafts.get_by_label("Agence").select_option(label="Lyon · EBP")
+    expect(drafts.locator("button[value=approve_batch]")).to_contain_text("· 1")
+    drafts.get_by_label("Statut").select_option("review")
+    drafts.get_by_role("button", name="Filtrer").click()
+    expect(drafts.locator("button[value=approve_batch]")).to_have_count(0)
+    expect(drafts).not_to_contain_text("BRO-PLAN-2026-0031")
+    drafts.get_by_role("link", name="Prêts à valider · 1").click()
+    expect(drafts).not_to_contain_text("LY26-5231")
+    act(page, "approve_batch")
+    expect(drafts.get_by_label("Agence")).to_have_value("Vénissieux")
+    expect(drafts.locator("button[value=send_batch]")).to_contain_text("· 1")
+    drafts.get_by_label("Statut").select_option("review")
+    drafts.get_by_role("button", name="Filtrer").click()
+    expect(drafts.locator("button[value=send_batch]")).to_have_count(0)
+    drafts.get_by_role("link", name="Émises à envoyer · 1").click()
+    act(page, "send_batch")
+    expect(drafts.locator("summary", has_text="LY26-5231")).to_contain_text(
+        "À vérifier"
+    )
+    expect(drafts.locator("summary", has_text="BRO-PLAN-2026-0031")).to_contain_text(
+        "Envoyée"
+    )
+
+
+def test_match_and_block_duplicate_billing(page: Page, base: str) -> None:
+    page.goto(base + "/office")
+    page.locator('a[href="?queue=billing"]').click()
+    page.locator(".stop", has_text="LY26-5211").click()
+    expand(page, "Compte rendu")
+    expect(page.locator("[name=invoice]")).to_have_value("LY-F2026-04025")
+    page.locator("[name=verified]").check()
+    act(page, "link")
+    expect(page.locator("#dossier")).to_contain_text("Facture vérifiée et associée")
+    create_held_draft(page, base)
     expect(page.locator("#brouillons")).to_contain_text(
         "Les deux signatures sont requises"
     )

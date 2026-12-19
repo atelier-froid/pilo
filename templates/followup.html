@@ -65,7 +65,7 @@
       <p>Demande reçue il y a {{q.request_age + elapsed}} jours ·
         {% if q.sent_age is none %}Non envoyé{% else %}Envoi enregistré il y a {{q.sent_age + elapsed}} jours · {{q.outbound or 'Remise à vérifier'}}{% endif %}
       </p>
-      {% if q.warning and not t.status %}<p class="notice warn">{{q.warning|join(' · ')}} · Un concurrent est mentionné avant la date d’envoi. Vérifier le rapprochement avec le client.</p>{% endif %}
+      {% if q.warning and not t.state.closed %}<p class="notice warn">{{q.warning|join(' · ')}} · Un concurrent est mentionné avant la date d’envoi. Vérifier le rapprochement avec le client.</p>{% endif %}
       {% elif group == 'claims' %}
       <p>{{t.part}} · Achat {{(t.cents - 6500)|money}} + main-d’œuvre {{6500|money}}</p>
       <p class="muted">Mise en service le {{t.machine.date_mise_en_service}} · Série {{t.serial or 'à vérifier'}}</p>
@@ -75,7 +75,7 @@
       {% elif t.stage == 'credit' %}<p class="notice ok">Avoir reçu · {{t.credit|money}} HT</p>{% endif %}
       {% else %}
       <p>Déplacement {{6900|money}} et {{((t.cents - 6900) // 4300)}} demi-heures à {{4300|money}}. Aucune référence directe en comptabilité.</p>
-      {% if not t.status and t.candidates %}<p class="notice warn">{{t.candidates|join(', ')}} · Facture possible au même montant. Nouvelle facturation bloquée.</p>
+      {% if t.candidates and not t.state.closed %}<p class="notice warn">{{t.candidates|join(', ')}} · Facture possible au même montant. Nouvelle facturation bloquée.</p>
       {% elif not t.status %}<p class="notice warn">Vérifier autres comptes, factures groupées, gratuité, litiges et brouillons. En l’absence de signatures, récupérer le bon au bureau.</p>{% endif %}
       {% endif %}
       {% if t.status %}<p class="notice {{'warn' if t.status == 'Délai dépassé' else 'ok'}}">{{t.status}}</p>

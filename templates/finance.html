@@ -71,8 +71,17 @@
     </form>
     {% endif %}
   </div>
-  {% set ready = drafts|selectattr('status','eq','ready')|rejectattr('block')|list|length %}
-  {% set issued = drafts|selectattr('status','eq','issued')|list|length %}
+  {% set branch_drafts = drafts_all|selectattr('branch','eq',agence)|list if agence else drafts_all %}
+  {% set branch_ready = branch_drafts|selectattr('status','eq','ready')|rejectattr('block')|list|length %}
+  {% set branch_issued = branch_drafts|selectattr('status','eq','issued')|list|length %}
+  {% set ready = branch_ready if vue in ['all','ready'] else 0 %}
+  {% set issued = branch_issued if vue in ['all','issued'] else 0 %}
+  {% if (branch_ready and not ready) or (branch_issued and not issued) %}
+    <div class="row">
+      {% if branch_ready and not ready %}<a href="?file=brouillons&amp;branch={{agence|urlencode}}&amp;vue=ready">Prêts à valider · {{branch_ready}}</a>{% endif %}
+      {% if branch_issued and not issued %}<a href="?file=brouillons&amp;branch={{agence|urlencode}}&amp;vue=issued">Émises à envoyer · {{branch_issued}}</a>{% endif %}
+    </div>
+  {% endif %}
   {% if ready or issued %}
     {% if agence in ['Gennevilliers','Vénissieux'] %}
     <form class="row" method="post" action="?file=brouillons&amp;branch={{agence|urlencode}}">{{guard()}}<input type="hidden" name="branch" value="{{agence}}">
