@@ -15,6 +15,8 @@ def search(page: Page, query: str, agency: str, label: str, choice: str) -> None
 
 def test_office_filters_and_empty_history(page: Page, base: str) -> None:
     page.goto(base + "/office?queue=quotes")
+    expect(page).to_have_title("Commercial · Devis · Pilo")
+    expect(page.locator(".more summary strong")).to_have_text("Commercial")
     search(page, "411Ly", "Lyon", "Échéance", "En retard")
     row = page.locator(".stop").nth(1)
     key = row.locator("small").first.inner_text().split(" · ")[0]

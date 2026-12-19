@@ -26,9 +26,17 @@ def test_navigation(page, base, width):
             page.locator("button.menu").click()
         elif route in ("office", "access", "leaks", "pilot"):
             page.locator(".more summary").click()
-        page.locator(
+        link = page.locator(
             f'nav a[href^="/{route}"]' if route else 'nav a[href="/"]'
-        ).first.click()
+        ).first
+        role, section = title.split(" · ")
+        expect(link.locator("strong")).to_be_visible()
+        expect(link.locator("strong")).to_have_text(role)
+        expect(link.locator("small")).to_be_visible()
+        expect(link.locator("small")).to_have_text(
+            "Suivi financier" if route == "office" else section
+        )
+        link.click()
         expect(page).to_have_title(title + " · Pilo")
         expect(page.locator("main")).not_to_be_empty()
         assert page.evaluate("document.documentElement.scrollWidth") <= width + 1, route
@@ -142,6 +150,7 @@ def test_inspection_recovers_after_two_disconnects(phone, base):
     for action in ["accept", "depart", "arrive"]:
         page.locator("button[value=" + action + "]").first.click()
     page.locator("a[href*='/field?job=']").first.click()
+    expect(page).to_have_title("Technicien · Bon d’intervention · Pilo")
     page.locator("button[value=start_labor]").click()
     advance(page, "2026-12-01T08:17")
     page.locator("button[value=end_labor]").click()
