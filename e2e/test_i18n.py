@@ -39,6 +39,8 @@ def test_english_field_report(browser: Browser, base: str) -> None:
         page.get_by_label("Visit type").select_option(label="Repair")
         assert page.evaluate("document.documentElement.scrollWidth") <= 390
         page.goto(base + "/tech")
+        expect(page.locator("nav a[aria-current=page] strong")).to_have_text("Technician")
+        expect(page.locator("nav a[aria-current=page] small")).to_have_text("Field")
         expect(page.get_by_role("heading", level=1)).to_have_text("My assignments")
         expect(page.get_by_label("Date", exact=True)).to_contain_text("Friday 4 December")
         page.locator(".mission", has_text="Maison Morel").click()

@@ -2,15 +2,14 @@
 <html lang="{{lang}}"><head>
 {% include 'head.html' %}
 {% if page=='tech' %}<link rel="stylesheet" href="/static/missions.css">{% endif %}
-{% set roles = {'dispatch':'Planificateur', 'tech':'Technicien', 'field':'Technicien', 'booking':'Client', 'finance':'Comptable', 'access':'Service client', 'leaks':'Responsable QHSE', 'pilot':'Direction'} %}
-{% if page == 'office' %}
-  {% set role = {'quotes':'Commercial', 'claims':'Responsable garanties', 'billing':'Comptable'}[group] %}
-  {% set section = queues[group][0] %}
-{% else %}
-  {% set role = roles[page] %}
-  {% set section = {'dispatch':'Planning', 'field':'Bon d’intervention'}.get(page, pages[page]) %}
-{% endif %}
-<title>{{ _(role) }} · {{ _(section) }} · Pilo</title></head>
+{% set roles = {
+  'dispatch':'Planificateur', 'tech':'Technicien', 'field':'Technicien',
+  'booking':'Client', 'finance':'Comptable', 'access':'Service client',
+  'leaks':'Responsable QHSE', 'pilot':'Direction',
+  'office': {'quotes':'Commercial', 'billing':'Comptable'}.get(group, 'Responsable garanties')
+} %}
+{% set section = queues[group][0] if page == 'office' else {'dispatch':'Planning', 'field':'Bon d’intervention'}.get(page, pages[page]) %}
+<title>{{ _(roles[page]) }} · {{ _(section) }} · Pilo</title></head>
 <body data-version="{{s.version}}" data-watch="workspace">
 {% macro guard() %}<input type="hidden" name="guard" value="{{s.guard}}"><input type="hidden" name="version" value="{{s.version}}">{% endmacro %}
 <header><a class="brand" href="/">Pilo</a>
@@ -19,15 +18,18 @@
 {% if page=='tech' %}{% set terrain=url_for('workspace', page='tech', tech=viewer or none, day=day) %}{% endif %}
 {% if page=='field' %}{% set terrain=url_for('workspace', page='tech', tech=job.technicien) %}{% endif %}
 {% set extras = ('access', 'leaks', 'office', 'pilot') %}
+{% macro nav_label(key) -%}
+<span class="nav-label"><strong>{{ _(roles[key]) }}</strong> <small>{{ _('Planning' if key == 'dispatch' else pages[key]) }}</small></span>
+{%- endmacro %}
 <nav id="sections" aria-label="Sections">
-  <a href="/" {{'aria-current=page' if page=='dispatch'}}>{{ _('Planning') }}</a>
-  <a href="{{terrain}}" {{'aria-current=page' if page in ('tech','field')}}>{{ _('Terrain') }}</a>
-  <a href="/booking" {{'aria-current=page' if page=='booking'}}>{{ _('Rendez-vous') }}</a>
-  <a href="/finance" {{'aria-current=page' if page=='finance'}}>Finance</a>
+  <a href="/" {{'aria-current=page' if page=='dispatch'}}>{{ nav_label('dispatch') }}</a>
+  <a href="{{terrain}}" {{'aria-current=page' if page in ('tech','field')}}>{{ nav_label('tech') }}</a>
+  <a href="/booking" {{'aria-current=page' if page=='booking'}}>{{ nav_label('booking') }}</a>
+  <a href="/finance" {{'aria-current=page' if page=='finance'}}>{{ nav_label('finance') }}</a>
   <details class="more">
-    <summary>{{ _(pages[page] if page in extras else 'Plus') }}</summary>
+    <summary>{{ nav_label(page) if page in extras else _('Plus') }}</summary>
     <div class="popover">
-    {% for key in extras %}<a {{'aria-current=page' if key==page}} href="/{{key}}">{{ _(pages[key]) }}</a>{% endfor %}
+    {% for key in extras %}<a {{'aria-current=page' if key==page}} href="/{{key}}">{{ nav_label(key) }}</a>{% endfor %}
     </div>
   </details>
 </nav>

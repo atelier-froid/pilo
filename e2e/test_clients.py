@@ -155,6 +155,7 @@ def test_private_request(
     link = page.get_by_role("link", name="Suivre ma demande").get_attribute("href")
     assert link
     phone.goto(base + link)
+    expect(phone).to_have_title("Client · Ma demande · Pilo")
     expect(phone.locator("h1")).to_have_text("Demande reçue")
     expect(phone.locator("body")).not_to_contain_text("Camille")
     expect(phone.locator("form")).to_have_count(0)
