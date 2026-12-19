@@ -438,7 +438,7 @@ The CFO's balance sheet shows €3.47M of trade receivables on 30 November. Expl
 
 ### Measuring recovery
 
-Keep quote face value, possible billing gaps and potential warranty credits separate. Exclude them from the dispatch forecast below. Report incremental margin on won work, verified additional billings, cash received and posted supplier credits in separate columns. Reconcile by work order and cost line before attributing any gain. Never count the same repair as both additional dispatch capacity and a recovered sale.
+Keep quote face value, possible billing gaps and potential warranty credits separate. Exclude them from the dispatch scenarios in [BUSINESS.md](BUSINESS.md). Report incremental margin on won work, verified additional billings, cash received and posted supplier credits in separate columns. Reconcile by work order and cost line before attributing any gain. Never count the same repair as both additional dispatch capacity and a recovered sale.
 
 ## Data and synchronization
 
@@ -553,7 +553,7 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 | Who files warranty claims | The spec gives the claims to Finance. Today the parts and warranties buyer (`E140`) files them. | The buyer entered 72 of the 84 claims in the export and knows the manufacturer portals. The CFO says he has no visibility on credit notes. Under one option, Purchasing files the claims and Finance reconciles credit notes. |
 | Billing a part that the manufacturer reimburses | Decided for the pilot: keep current practice and bill the part according to the plan | To validate with the CFO or a lawyer. The warranty runs from the machine's commissioning, and Brévane sold 71 of the 84 machines with filed claims. |
 
-## Delivery and business case
+## Delivery
 
 **Build order.** The whole scope below ships in the hackathon MVP.
 
@@ -565,28 +565,6 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 
 Keep outbound actions in the demo outbox. Next evaluate duration and parts predictions, then first-visit resolution. Supplier ordering, accounting writeback, background GPS, traffic feeds, predictive maintenance and payment processing come after the pilot.
 
-**Offer to Marion.** Proposed 30-day pilot for both branches at **€990 HT**, including setup, training and support. Offer continuation at €990 HT per month by explicit agreement, or €11,880 HT over 12 months. A 12-month commitment exceeds €10,000, so it needs the approval of the court-appointed administrator, Maître Claire Dorval, under the [safeguard procedure](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/procedure_sauvegarde_2026-10.md). Confirm that approval, and any other required spending approval, before commitment. No staffing change or guaranteed savings. The earlier €690 Paris-only model does not establish a two-branch return.
-
-Compare similar routes and workdays before and during the pilot. Track arrival inquiries per 100 visits, actual arrivals inside the departure estimate, visits without an estimate, trips blocked by missing parts, median report delay, signed jobs reaching billing the same day and disputed invoice rate. Keep the original estimate for scoring even after later updates. Separate faster invoicing from cash collected.
-
-At €100 incremental contribution per additional paid repair, ten extra repairs per month cover the subscription alone. Include any lost return labor, extra logistics and overtime before claiming net benefit. Renew only if verified incremental contribution and avoided costs cover the full pilot cost without worse service.
-
-### Baseline and first-year forecast
-
-Use the 12 months ending 30 November 2026. Filter service invoices by issue date and match each positive invoice to one completed visit by branch, exact job reference and customer. Exclude duplicate references and invoices dated before the visit. The [billing comparison](outputs/pilo-design/05-business.png) shows a median of 15 calendar days in Lyon (3,518 matches) and two in Paris (13,803). Among 2,897 Lyon records with an entry date between visit and invoice, the median delay from entry to billing alone was nine days. Assign each signed report to a finance reviewer and flag unresolved drafts the following day.
-
-The two service queues logged 4,758 answered calls with notes about arrival or delay (1,950), parts (1,847) or a missing appointment date (961). They took 234.5 hours. Pilot targets are a Lyon median of seven days or less to invoice and 25% fewer such calls per 100 visits, with no increase in disputes. At unchanged volume this would free about 59 hours annually. Count any time converted into paid work only once.
-
-| Scenario | Additional paid repairs per year | Annual net benefit after subscription |
-|---|---:|---:|
-| Downside | 36 | −€9,880 |
-| Base | 230 | €6,300 |
-| Upside | 517 | €31,780 |
-
-Each scenario applies €100 contribution per additional repair and the full €11,880 two-branch fee. At €20 less billed labor per avoided visit, preventing 80, 241 or 402 returns reduces billing by €1,600, €4,820 or €8,040 respectively. These are illustrative estimates, subject to demand, logistics costs and staff availability.
-
-The base case models Paris productivity only. Avoiding 15% of 1,606 matched parts returns, reducing other travel by 3% and saving two minutes on 70% of remaining reports would free about 1,036 hours. Converting half into paid work at 2.25 hours per repair yields 230 additional repairs. After the modeled loss of return labor, break-even rises to 167 extra repairs a year, about 14 per month.
-
-Lyon’s matched invoices total €875,215.27 including VAT. Moving each issue date up to seven days earlier, never earlier than two days after service, could release roughly €16,088 in working capital if payment dates shift equally. Sum invoice value times days saved and divide by 365. Exclude this timing benefit from annual profit.
+**Business case and offer.** What the workflow saves per visit, the annual gain, the €790-a-month offer that stays under the €10,000 safeguard threshold and the pilot measures live in [BUSINESS.md](BUSINESS.md).
 
 **Submission.** Two teammates, a publicly testable guest URL, public repository, demo link and workflow diagram. Include the team name and links at the top of the README and submit the chart separately. Verify in a signed-out browser before the 17:30 Paris deadline. Follow the [submission rules](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/docs/04-rules-and-submission.md) and [judging criteria](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/docs/05-judging-and-scoring.md).
