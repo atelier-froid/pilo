@@ -1,0 +1,81 @@
+{% macro fields() %}{{guard()}}<input type="hidden" name="job" value="{{job_id}}">{% endmacro %}
+<section class="phone stack">
+<div class="row"><strong>Bon d’intervention</strong><span class="badge">{{branch_label}} · {{technicien}}</span></div>
+<h1>{{client_name}}</h1>
+<small>{{job_id}} · {{arrived_label}} · {{job.equipement_id}}</small>
+<strong>{{equipment_label}}</strong>
+<p>{{contract_label}}</p>
+{% if quote or quote_preview %}
+<section class="stack">
+<h2>{{'Votre accord' if quote_pending else 'Devis accepté' if quote and quote.status=='approved' else 'Votre devis'}}</h2>
+{% set offer=quote or quote_preview %}
+{% for line in offer.line_rows %}<div class="toolbar"><span>{{line.label}}</span><strong>{{line.amount|money}}</strong></div>{% endfor %}
+<hr><div class="toolbar"><strong>Total HT</strong><h2>{{offer.total|money}}</h2></div>
+{% if quote %}<small>{{quote.id}} · v{{quote.version}} · {{quote.status_label}}</small>{% endif %}
+{% if quote_pending %}<form method="post" class="stack">{{fields()}}
+<input type="hidden" name="quote_id" value="{{quote.id}}:v{{quote.version}}">
+<p class="notice">SMS acheteur simulé · {{quote.code}}</p>
+<label>Code d’accord<input type="text" name="code" inputmode="numeric" required></label>
+<button name="action" value="approve_quote" class="primary">Confirmer mon accord</button>
+<button name="action" value="decline_quote">Refuser</button>
+<button name="action" value="revise_quote" formnovalidate>Demander une modification</button>
+</form>
+{% elif quote and quote.status=='approved' %}<div class="notice ok">Prix accepté · v{{quote.version}}</div>
+{% else %}<form method="post">{{fields()}}<button name="action" value="{{'revise_quote' if quote else 'prepare_quote'}}" class="primary">Préparer le devis</button></form>{% endif %}
+</section>
+{% endif %}
+{% if report %}
+<hr>
+<h2>{{report.outcome_label}}</h2>
+<strong>{{report.elapsed_min}} min sur place · {{report.status_label}}</strong>
+{% for part in report.part_rows %}<p>{{part.label}} · {{part.ref}} × {{part.qty}}</p>{% endfor %}
+{% if report.note %}<p>{{report.note}}</p>{% endif %}
+{% if report.tech_signature %}<div class="notice ok">Technicien signataire · {{report.tech_signature}}</div>{% endif %}
+{% if report.customer_signature %}<div class="notice ok">Client signataire · {{report.customer_signature}}</div>{% endif %}
+{% endif %}
+{% if is_signed %}
+<form method="post">{{fields()}}<button name="action" value="reopen_report">Corriger et faire signer à nouveau</button></form>
+{% elif report and report.status=='offline' %}
+<form method="post">{{fields()}}<button name="action" value="sync_offline" class="primary">Synchroniser le bon</button></form>
+{% elif report and report.tech_signature and report.status=='awaiting_signatures' %}
+<h2>À vous de signer</h2>
+<form method="post" class="stack">{{fields()}}
+<p>Je confirme le passage du technicien et les travaux ci-dessus.</p>
+<label>Signature du client · nom complet<input required name="customer_signature" autocomplete="off"></label>
+<button class="primary" name="action" value="sign_customer">Signer le bon</button>
+<button name="action" value="submit_report" formnovalidate onclick="this.form.elements.disputed.value='1'">Signaler un désaccord</button>
+<input type="hidden" name="disputed" value="">
+</form>
+{% else %}
+<h2>Compte rendu</h2>
+<form method="post" class="stack" id="report">{{fields()}}
+<label>Résultat<select name="outcome">{% for choice in outcomes %}<option value="{{choice.value}}" {{'selected' if choice.value==default_outcome}}>{{choice.label}}</option>{% endfor %}</select></label>
+<label>Temps sur place en minutes<input type="number" min="1" name="elapsed_min" value="{{default_elapsed}}" required></label>
+{% if reserved_ref %}<label>Quantité installée · {{reserved_ref}}<input name="qty_{{reserved_ref}}" type="number" min="0" value="{{reserved_qty}}"></label>{% endif %}
+<details><summary>Autres pièces et justificatifs</summary>
+<datalist id="parts">{% for part in catalog_parts %}<option value="{{part.ref}}">{{part.label}}</option>{% endfor %}</datalist>
+{% for n in extra_rows %}<div class="row">
+<label>Référence<input name="extra_ref_{{n}}" list="parts"></label><label>Quantité<input name="extra_qty_{{n}}" type="number" min="0"></label></div>{% endfor %}
+<label>Photo · lien facultatif<input name="photo" value="{{default_photo}}"></label></details>
+<label>Travail réalisé<textarea name="note">{{default_note}}</textarea></label>
+<label data-for="piece_manquante">Pièce à commander<input name="missing_ref" value="{{default_missing_ref}}" list="parts"></label>
+<label data-for="a_revoir">Motif de la reprise<input name="reason" value="{{default_reason}}"></label>
+<label data-for="remplacement">Diagnostic<input name="diagnosis" value="{{default_diagnosis}}"></label>
+<label>Signature du technicien · nom complet<input name="tech_signature" required autocomplete="off"></label>
+<button class="primary" name="action" value="sign_technician">Signer et faire signer</button>
+<button name="action" value="save_offline" formnovalidate>Conserver le brouillon</button>
+<p class="notice warn" id="pending" hidden>Brouillon hors connexion. Nouvelle tentative à la reconnexion.</p>
+</form>
+{% endif %}
+{% if return_job %}<a href="/?job={{return_job.planif_id}}">Retour à planifier · {{return_job.planif_id}}</a>{% endif %}
+{% if followup or reschedule %}<p class="notice">Dossier transmis au planning</p>{% endif %}
+{% if draft %}
+<hr><h2>{{draft.status_label}}</h2>
+{% for line in draft.line_rows %}<div class="toolbar"><span>{{line.label}}</span><strong>{{line.amount|money}}</strong></div>{% endfor %}
+<div class="toolbar"><strong>Total HT</strong><h2>{{draft.total|money}}</h2></div>
+{% if draft.reason %}<p class="notice warn">{{draft.reason}}</p>{% endif %}
+{% if 'finance' in pages %}<a class="primary" href="/finance?focus={{draft.id}}">Vérifier la facture →</a>{% endif %}
+{% endif %}
+<a href="/?job={{job_id}}">Retour au planning</a>
+</section>
+<script src="/static/report.js" defer></script>

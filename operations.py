@@ -73,6 +73,18 @@ def _predecessors(route: list[Row], job: Row) -> list[Row]:
 def info(s: Row, job: Row) -> Row:
     """Derive both views from the same clock, without mutating on a read."""
     now = s["now"]
+    if not job.get("creneau_prevu"):
+        return {
+            "status": "À planifier",
+            "eta": "Horaire à confirmer",
+            "marker": False,
+            "source": "Retour non planifié",
+            "ready": False,
+            "previous": "",
+            "offer": None,
+            "risk": True,
+            "minutes": 0,
+        }
     phase = job.get("phase", "planned")
     route = _route(s, job)
     prior = _predecessors(route, job) if phase != "cancelled" else []
@@ -319,6 +331,8 @@ def handle(s: Row, f: Form) -> None:
     job = s["jobs"].get(f.get("job", ""))
     if not job or job.get("phase") in ("arrived", "signed", "cancelled"):
         raise ValueError("Cette visite est introuvable ou déjà terminée.")
+    if not job.get("creneau_prevu"):
+        raise ValueError("Confirmez le créneau du retour au préalable.")
     action, tech = f.get("action"), f.get("tech")
     now, offer = s["now"], job.get("offer")
     driving = job.get("phase") == "driving"
