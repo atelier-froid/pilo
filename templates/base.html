@@ -5,7 +5,8 @@
 <body data-version="{{s.version}}" data-watch="workspace">
 {% macro guard() %}<input type="hidden" name="guard" value="{{s.guard}}"><input type="hidden" name="version" value="{{s.version}}">{% endmacro %}
 <header><a class="brand" href="/">Pilo</a>
-<nav>{% for key,label in pages.items() %}<a class="{{'active' if key==page}}" href="/{{key}}{% if key=='tech' and jid is defined %}?job={{jid}}{% endif %}">{{label}}</a>{% endfor %}</nav>
+<button type="button" class="menu" aria-controls="sections" aria-expanded="false" hidden>Menu</button>
+<nav id="sections">{% for key,label in pages.items() %}<a {{'aria-current=page' if key==page}} href="/{{key}}{% if key=='tech' and jid is defined %}?job={{jid}}{% endif %}">{{label}}</a>{% endfor %}</nav>
 <details class="clock"><summary>Simulation · {{s.now.strftime('%d/%m · %H:%M')}}</summary>
 <form method="post" class="stack">{{guard()}}<label>Horloge de Paris<input type="datetime-local" name="when" value="{{s.now.strftime('%Y-%m-%dT%H:%M')}}"></label><button name="action" value="clock">Avancer</button>
 <button name="action" value="reset_replay" formnovalidate>Réinitialiser la démo</button></form></details>

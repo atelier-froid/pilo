@@ -28,6 +28,8 @@ def arrive(job_id: str) -> dict:
         "outbox": {},
     }
     for action in ("pickup", "depart", "arrive"):
+        if action == "pickup" and not job["piece_attendue"]:
+            continue
         operations.handle(
             state,
             {
@@ -39,6 +41,158 @@ def arrive(job_id: str) -> dict:
         )
     assert not operations.info(state, job)["marker"]
     return state
+
+
+@pytest.mark.parametrize(("minutes", "labor"), [(65, 13800), (25, 9200)])
+def test_paris_clock_excludes_travel_and_rounds_up(minutes: int, labor: int) -> None:
+    job = "PLAN-2026-0145"
+    state = arrive(job)
+    state["now"] = datetime(2026, 12, 1, 10)
+    act(state, "start_labor", job)
+    state["now"] += timedelta(minutes=minutes)
+    with pytest.raises(ValueError):
+        act(state, "submit_report", job, **SIGNED)
+    act(state, "end_labor", job)
+    assert field.context(state, {"job": job})["default_elapsed"] == minutes
+    state["now"] += timedelta(minutes=7)
+    act(state, "submit_report", job, outcome="resolu", **SIGNED)
+    assert state["reports"][job]["elapsed_min"] == minutes
+    assert state["drafts"][f"BRO-{job}"]["total"] == 7900 + labor
+
+
+def booked_breakdown(premium: bool) -> tuple[dict, str]:
+    state = visit("411LY1886" if premium else "411LY1704")
+    view = describe(
+        state, machine="EQ-275562" if premium else "EQ-272478", symptom=LEAK
+    )
+    if not premium:
+        approve_price(state)
+    job = reserve(state, view)
+    job_id = job["planif_id"]
+    for action in ("depart", "arrive"):
+        operations.handle(
+            state,
+            {
+                "action": action,
+                "job": job_id,
+                "tech": job["technicien"],
+                "location": "manual",
+            },
+        )
+    state["now"] = datetime(2026, 12, 1, 9)
+    return state, job_id
+
+
+@pytest.mark.parametrize("premium", [False, True])
+def test_absent_customer_gets_new_slots_and_only_applicable_travel(
+    premium: bool,
+) -> None:
+    state, job_id = booked_breakdown(premium)
+    act(
+        state,
+        "sign_technician",
+        job_id,
+        outcome="client_absent",
+        tech_signature="Technicien",
+    )
+    if premium:
+        assert not state["drafts"] and state["reports"][job_id]["service_only"]
+    else:
+        draft = state["drafts"][f"BRO-{job_id}"]
+        assert draft["status"] == "review" and draft["lines"] == {
+            "Déplacement Lyon": 6900
+        }
+    slots = field.context(state, {"job": job_id})["followup_slots"]
+    assert slots and slots[0]["label"] in state["outbox"][f"field:{job_id}:reschedule"]
+
+
+@pytest.mark.parametrize(
+    ("job_id", "amount"), [("PLAN-2026-0152", 9200), ("PLAN-2026-0174", 0)]
+)
+def test_missing_part_first_visit_plan_coverage(job_id: str, amount: int) -> None:
+    state = arrive(job_id)
+    act(state, "submit_report", job_id, outcome="piece_manquante", **SIGNED)
+    assert state["supply_tasks"][f"SUP-{job_id}"]["status"] == "a_identifier"
+    if amount:
+        assert state["drafts"][f"BRO-{job_id}"]["total"] == amount
+    else:
+        assert not state["drafts"]
+
+
+def test_first_visit_receipt_and_return_never_double_bill_travel() -> None:
+    state, job_id = booked_breakdown(False)
+    act(
+        state,
+        "sign_technician",
+        job_id,
+        outcome="contre_visite",
+        subreason="piece_manquante",
+        missing_ref="REGUL-KAL-100",
+        tech_signature="Technicien",
+    )
+    assert not state["drafts"]
+    act(state, "sign_customer", job_id, customer_signature="Client")
+    assert state["drafts"][f"BRO-{job_id}"]["total"] == 15500
+    assert not field.context(state, {"job": job_id})["followup_slots"]
+    assert state["supply_tasks"][f"SUP-{job_id}"]["sources"]["Gennevilliers"] == 3
+    for _ in range(2):
+        act(state, "receive_part", job_id)
+    slot = field.context(state, {"job": job_id})["followup_slots"][0]
+    act(state, "book_followup", job_id, date=slot["date"], slot=slot["slot"])
+    with pytest.raises(ValueError):
+        act(state, "book_followup", job_id, date=slot["date"], slot=slot["slot"])
+    key = f"RET-{job_id}"
+    job = state["jobs"][key]
+    assert job["priorite"] == state["jobs"][job_id]["priorite"]
+    for action in ("pickup", "depart", "arrive"):
+        operations.handle(
+            state,
+            {
+                "job": key,
+                "tech": job["technicien"],
+                "action": action,
+                "location": "manual",
+            },
+        )
+    act(state, "submit_report", key, part_ref="REGUL-KAL-100", **SIGNED)
+    assert state["drafts"][f"BRO-{key}"]["total"] == 8600 + 27122
+    assert len(state["drafts"]) == 2 and len(state["field_stock"]) == 1
+
+
+def test_senior_offer_and_replacement_diagnosis_are_separate_from_billing() -> None:
+    state, job_id = booked_breakdown(False)
+    act(
+        state,
+        "submit_report",
+        job_id,
+        outcome="contre_visite",
+        subreason="a_revoir",
+        reason="Diagnostic à reprendre",
+        **SIGNED,
+    )
+    followup = state["field_followups"][job_id]
+    senior = next(
+        row
+        for row in read_csv("rh/salaries")
+        if row["matricule"] == followup["offered_to"]
+    )
+    assert senior["niveau_technique"] == "senior"
+    assert followup["status"] == "ouvert" and not state["drafts"]
+    act(state, "reopen_report", job_id)
+    act(
+        state,
+        "submit_report",
+        job_id,
+        outcome="contre_visite",
+        subreason="remplacement",
+        diagnosis="Machine irréparable",
+        **SIGNED,
+    )
+    quote = state["quotes"][f"DEV-{job_id}"]
+    assert (
+        quote["diagnosis"] == "Machine irréparable" and quote["kind"] == "remplacement"
+    )
+    assert not state["drafts"] and not state["reschedule_requests"]
 
 
 def act(state: dict, action: str, job: str = LYON, **form: str) -> None:

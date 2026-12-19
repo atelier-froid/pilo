@@ -5,6 +5,19 @@
 <small>{{job_id}} · {{arrived_label}} · {{job.equipement_id}}</small>
 <strong>{{equipment_label}}</strong>
 <p>{{contract_label}}</p>
+{% if job.labor_start %}
+<div class="row"><strong>Début · {{job.labor_start.strftime('%H:%M')}}</strong>
+{% if job.labor_end %}<strong>Fin · {{job.labor_end.strftime('%H:%M')}}</strong>{% else %}<span class="badge">En cours</span>{% endif %}</div>
+{% endif %}
+{% if not report and not job.labor_end %}
+<form method="post" class="stack">{{fields()}}
+{% if job.labor_start %}
+<button name="action" value="end_labor" class="primary">Fin d’intervention</button>
+{% else %}
+<button name="action" value="start_labor" class="primary">Début d’intervention</button>
+{% endif %}
+</form>
+{% endif %}
 {% if quote or quote_preview %}
 <section class="stack">
 <h2>{{'Votre accord' if quote_pending else 'Devis accepté' if quote and quote.status=='approved' else 'Votre devis'}}</h2>
@@ -27,13 +40,16 @@
 {% if report %}
 <hr>
 <h2>{{report.outcome_label}}</h2>
-<strong>{{report.elapsed_min}} min sur place · {{report.status_label}}</strong>
+<strong>{% if report.elapsed_min %}{{report.elapsed_min}} min sur place · {% endif %}{{report.status_label}}</strong>
+{% if report.missing_ref %}<p>Pièce attendue · {{report.missing_ref}}</p>{% endif %}
+{% if report.reason %}<p>{{report.reason}}</p>{% endif %}
+{% if report.diagnosis and report.diagnosis!=report.reason %}<p>{{report.diagnosis}}</p>{% endif %}
 {% for part in report.part_rows %}<p>{{part.label}} · {{part.ref}} × {{part.qty}}</p>{% endfor %}
 {% if report.note %}<p>{{report.note}}</p>{% endif %}
 {% if report.tech_signature %}<div class="notice ok">Technicien signataire · {{report.tech_signature}}</div>{% endif %}
 {% if report.customer_signature %}<div class="notice ok">Client signataire · {{report.customer_signature}}</div>{% endif %}
 {% endif %}
-{% if is_signed %}
+{% if is_signed and (not reschedule or reschedule.status!='planifiee') %}
 <form method="post">{{fields()}}<button name="action" value="reopen_report">Corriger et faire signer à nouveau</button></form>
 {% elif report and report.status=='offline' %}
 <form method="post">{{fields()}}<button name="action" value="sync_offline" class="primary">Synchroniser le bon</button></form>
@@ -46,29 +62,62 @@
 <button name="action" value="submit_report" formnovalidate onclick="this.form.elements.disputed.value='1'">Signaler un désaccord</button>
 <input type="hidden" name="disputed" value="">
 </form>
-{% else %}
+{% elif not is_signed and (not job.labor_start or job.labor_end) %}
 <h2>Compte rendu</h2>
 <form method="post" class="stack" id="report">{{fields()}}
-<label>Résultat<select name="outcome">{% for choice in outcomes %}<option value="{{choice.value}}" {{'selected' if choice.value==default_outcome}}>{{choice.label}}</option>{% endfor %}</select></label>
-<label>Temps sur place en minutes<input type="number" min="1" name="elapsed_min" value="{{default_elapsed}}" required></label>
-{% if reserved_ref %}<label>Quantité installée · {{reserved_ref}}<input name="qty_{{reserved_ref}}" type="number" min="0" value="{{reserved_qty}}"></label>{% endif %}
-<details><summary>Autres pièces et justificatifs</summary>
+<fieldset class="results"><legend>Résultat</legend>
+{% for choice in outcomes %}
+<label><input name="outcome" type="radio" value="{{choice.value}}" {{'checked' if choice.value==default_outcome}}>{{choice.label}}</label>
+{% endfor %}
+</fieldset>
+<label data-for="contre_visite">Motif de la contre-visite
+<select name="subreason">
+{% for choice in subreasons %}<option value="{{choice.value}}" {{'selected' if choice.value==default_subreason}}>{{choice.label}}</option>{% endfor %}
+</select></label>
+<label data-for="repare contre_visite">Temps sur place en minutes<input type="number" min="1" name="elapsed_min" value="{{default_elapsed or 60}}" required></label>
+{% if reserved_ref %}<label data-for="repare">Quantité installée · {{reserved_ref}}<input name="qty_{{reserved_ref}}" type="number" min="0" value="{{reserved_qty}}"></label>{% endif %}
 <datalist id="parts">{% for part in catalog_parts %}<option value="{{part.ref}}">{{part.label}}</option>{% endfor %}</datalist>
+<details data-for="repare"><summary>Autres pièces et justificatifs</summary>
 {% for n in extra_rows %}<div class="row">
 <label>Référence<input name="extra_ref_{{n}}" list="parts"></label><label>Quantité<input name="extra_qty_{{n}}" type="number" min="0"></label></div>{% endfor %}
 <label>Photo · lien facultatif<input name="photo" value="{{default_photo}}"></label></details>
 <label>Travail réalisé<textarea name="note">{{default_note}}</textarea></label>
 <label data-for="piece_manquante">Pièce à commander<input name="missing_ref" value="{{default_missing_ref}}" list="parts"></label>
-<label data-for="a_revoir">Motif de la reprise<input name="reason" value="{{default_reason}}"></label>
-<label data-for="remplacement">Diagnostic<input name="diagnosis" value="{{default_diagnosis}}"></label>
+<label data-for="a_revoir">Motif de la reprise<input name="reason" value="{{default_reason}}" required></label>
+<label data-for="remplacement">Diagnostic<input name="diagnosis" value="{{default_diagnosis}}" required></label>
+<input type="hidden" name="evidence_form" value="1">
+{% include "warranty.html" %}
 <label>Signature du technicien · nom complet<input name="tech_signature" required autocomplete="off"></label>
 <button class="primary" name="action" value="sign_technician">Signer et faire signer</button>
 <button name="action" value="save_offline" formnovalidate>Conserver le brouillon</button>
 <p class="notice warn" id="pending" hidden>Brouillon hors connexion. Nouvelle tentative à la reconnexion.</p>
 </form>
 {% endif %}
-{% if return_job %}<a href="/?job={{return_job.planif_id}}">Retour à planifier · {{return_job.planif_id}}</a>{% endif %}
-{% if followup or reschedule %}<p class="notice">Dossier transmis au planning</p>{% endif %}
+{% if supply_task %}
+<hr><h2>Approvisionnement</h2>
+<small>{{supply_task.id}} · {{supply_task.ref or 'Référence à identifier'}} × {{supply_task.qty}}</small>
+{% if supply_task.status == 'recue' %}<p class="notice ok">Réception confirmée</p>
+{% else %}
+{% if supply_task.sources %}<details><summary>Stocks à confirmer</summary>
+{% for source,qty in supply_task.sources.items() %}<p>{{source}} · {{qty}}</p>{% endfor %}</details>{% endif %}
+{% if supply_task.purchase_qty %}<p>Demande d’achat à valider · {{supply_task.purchase_qty}} pièce(s) · {{supply_task.purchase_ht|money}} HT</p>{% endif %}
+<form method="post" class="stack">{{fields()}}
+{% if supply_task.status=='a_identifier' %}<label>Référence reçue<input name="missing_ref" required></label>{% endif %}
+<button name="action" value="receive_part" class="primary">Confirmer la réception</button></form>
+{% endif %}
+{% endif %}
+{% if followup %}<p class="notice">Reprise par un technicien confirmé{% if followup.offered_to %} · {{followup.offered_to}}{% endif %}</p>{% endif %}
+{% if reschedule %}
+{% if reschedule.status=='planifiee' %}
+<a href="/?job={{return_job.planif_id}}">Visite confirmée · {{return_job.date_prevue}} · {{return_job.creneau_prevu}}</a>
+{% elif followup_slots %}
+<hr><h2>Choisissez votre prochain créneau</h2>
+{% for slot in followup_slots %}<form method="post">{{fields()}}
+<input type="hidden" name="date" value="{{slot.date}}"><input type="hidden" name="slot" value="{{slot.slot}}">
+<button name="action" value="book_followup">{{slot.label}}</button>
+</form>{% endfor %}
+{% else %}<p class="notice">Aucun créneau disponible. Le planning doit vous rappeler.</p>{% endif %}
+{% endif %}
 {% if draft %}
 <hr><h2>{{draft.status_label}}</h2>
 {% for line in draft.line_rows %}<div class="toolbar"><span>{{line.label}}</span><strong>{{line.amount|money}}</strong></div>{% endfor %}

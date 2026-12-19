@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import copy
 import secrets
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from typing import Any
 
+import booking
+import dispatch
+import warranty
 from evidence import invoices, parse_day, read_csv, signals
 
 DEFAULT_JOB_ID = "PLAN-2026-0031"
@@ -16,7 +19,7 @@ GENNEVILLIERS = "Gennevilliers"
 VENISSIEUX = "Vénissieux"
 OUTCOMES: dict[str, dict[str, str]] = {
     "repare": {
-        "label": "Réparé",
+        "label": "Résolu",
         "description": "Confirme la réparation et prépare la facture après les deux signatures.",
     },
     "piece_manquante": {
@@ -24,7 +27,7 @@ OUTCOMES: dict[str, dict[str, str]] = {
         "description": "Crée une tâche d'approvisionnement et une visite de retour liée.",
     },
     "a_revoir": {
-        "label": "À revoir",
+        "label": "Besoin d’un technicien confirmé",
         "description": "Routé à un collègue qualifié, le bon reste ouvert.",
     },
     "remplacement": {
@@ -37,6 +40,8 @@ OUTCOMES: dict[str, dict[str, str]] = {
     },
 }
 OUTCOME_ALIASES = {
+    "résolu": "repare",
+    "resolu": "repare",
     "repare": "repare",
     "réparé": "repare",
     "reparé": "repare",
@@ -743,7 +748,7 @@ def _draft_reasons(
     q = _current_quote(s, job_id, job)
     current_q = _quote_current_version(q) if q else {}
     status = current_q.get("status", "")
-    if outcome == "repare" and pricing["needs_scope_quote"]:
+    if outcome in {"repare", "piece_manquante"} and pricing["needs_scope_quote"]:
         if status == "declined":
             reasons.append("Devis refusé par le client")
         elif pricing["received_part_used"]:
@@ -774,7 +779,10 @@ def _draft_reasons(
         )
         if not replacement_approved:
             reasons.append("Devis de remplacement à valider")
-    if outcome in {"repare", "client_absent"} and pricing["total"] > 0:
+    if (
+        outcome in {"repare", "piece_manquante", "client_absent"}
+        and pricing["total"] > 0
+    ):
         reasons.extend(
             _evidence_reasons(job_id, job, pricing["total"], _service_day(s, job))
         )
@@ -1043,26 +1051,27 @@ def _release_reservation(
     s: dict[str, Any], job_id: str, job: dict[str, Any], consumed_refs: set[str]
 ) -> None:
     ref = _trim(job.get("piece_attendue")).upper()
+    job["held"] = False
+    job.pop("available", None)
+    job.pop("provisional", None)
+    for collection in ("reservations", "provisional_reservations"):
+        reservations = s.get(collection)
+        if isinstance(reservations, dict):
+            for key, value in list(reservations.items()):
+                if key == job_id or (
+                    isinstance(value, dict) and value.get("job_id") == job_id
+                ):
+                    reservations.pop(key)
     if not ref:
         return
     if ref in consumed_refs:
         s.get("field_released", {}).pop(job_id, None)
         job["reservation_status"] = "consommee"
         return
-    job["held"] = False
-    job.pop("available", None)
     job["reservation_status"] = "liberee"
     released = s.setdefault("field_released", {})
     if isinstance(released, dict):
         released[job_id] = ref
-    reservations = s.get("reservations")
-    if isinstance(reservations, dict):
-        for key in list(reservations):
-            value = reservations[key]
-            if key == job_id or (
-                isinstance(value, dict) and value.get("job_id") == job_id
-            ):
-                reservations.pop(key, None)
 
 
 def _summary(job: dict[str, Any], report: dict[str, Any]) -> str:
@@ -1105,9 +1114,13 @@ def _signed_snapshot(report: dict[str, Any]) -> dict[str, Any]:
             "version",
             "outcome",
             "elapsed_min",
+            "labor_start",
+            "labor_end",
             "parts",
             "note",
             "photo",
+            "nameplate",
+            "retained",
             "missing_ref",
             "missing_qty",
             "reason",
@@ -1224,12 +1237,220 @@ def _ensure_report_quote(
             pricing["total"],
             diagnosis,
         )
-    if outcome == "repare" and pricing["needs_scope_quote"]:
+    if outcome in {"repare", "piece_manquante"} and pricing["needs_scope_quote"]:
         kind = "piece_recue" if pricing["received_part_used"] else "hors_contrat"
         return _ensure_quote(
             s, job_id, job, kind, pricing["lines"], pricing["total"], diagnosis
         )
     return None
+
+
+def _supply_task(s: dict, job: dict, ref: str, qty: int) -> dict:
+    job_id = job["planif_id"]
+    branch = _branch_name(job["agence"])
+    item = _catalog().get(ref)
+    sources: dict[str, int] = {}
+    if item:
+        for (tech, part), units in _van_stock().items():
+            if (
+                part == ref
+                and (left := units - _stock_used(s["field_stock"], f"van:{tech}:{ref}"))
+                > 0
+            ):
+                sources[f"Véhicule {tech}"] = left
+        other = VENISSIEUX if branch == GENNEVILLIERS else GENNEVILLIERS
+        for depot in (branch, other):
+            units = _store_stock().get((depot, ref), 0)
+            if units:
+                sources[depot] = units
+    missing = max(0, qty - sum(sources.values()))
+    task = {
+        "id": f"SUP-{job_id}",
+        "job_id": job_id,
+        "ref": ref,
+        "qty": qty,
+        "branch": branch,
+        "sources": sources,
+        "return_job_id": f"RET-{job_id}",
+        "created_at": s["now"].isoformat(timespec="minutes"),
+        "status": "a_identifier"
+        if not item
+        else "a_commander"
+        if missing
+        else "a_transferer",
+    }
+    if item and missing:
+        task["purchase_qty"] = missing
+        task["purchase_ht"] = missing * (_cents_from_euros(item["prix_achat_ht"]) or 0)
+    return task
+
+
+def _return_job(job: dict, ref: str = "") -> dict:
+    job_id = job["planif_id"]
+    return {
+        **{
+            key: job.get(key, "")
+            for key in (
+                "agence",
+                "client_ref",
+                "client_nom",
+                "equipement_id",
+                "priorite",
+                "technicien",
+                "competence",
+                "machine_label",
+            )
+        },
+        "planif_id": f"RET-{job_id}",
+        "date_prevue": "",
+        "creneau_prevu": "",
+        "type": "revisite",
+        "statut": "a_planifier",
+        "phase": "planned",
+        "piece_attendue": ref,
+        "intervention_origine": job_id,
+        "linked_from": job_id,
+        "notes_dispatch": f"Retour lié à {job_id}.",
+    }
+
+
+@lru_cache(maxsize=1)
+def _senior_trades() -> dict[str, str]:
+    return {
+        row["matricule"]: row["poste"]
+        for row in read_csv("rh/salaries")
+        if row["niveau_technique"] == "senior"
+    }
+
+
+def followup_slots(s: dict, job: dict) -> list[dict]:
+    """Recheck real roster and travel feasibility on both display and confirmation."""
+    job_id = job["planif_id"]
+    request = s.get("reschedule_requests", {}).get(job_id)
+    if (
+        not request
+        or request["status"] != "a_replanifier"
+        or job.get("phase") != "signed"
+    ):
+        return []
+    now = s["now"]
+    deadline = request["deadline"]
+    result: list[dict] = []
+    trial = _return_job(job, request["ref"])
+    if not trial["competence"]:
+        site = {
+            "branch": job["agence"],
+            "id": job["client_ref"],
+            "name": job["client_nom"],
+        }
+        trial["competence"] = booking._raw_job(
+            trial["planif_id"],
+            now.date(),
+            "",
+            site,
+            job["equipement_id"],
+            "depannage",
+            job["priorite"],
+            "",
+        )["competence"]
+    day = now.date()
+    while day <= deadline.date():
+        for slot in booking.SLOTS:
+            start, end = booking._slot_bounds(day, slot)
+            if start < now or end > deadline:
+                continue
+            trial.update(date_prevue=day.isoformat(), creneau_prevu=slot)
+            candidates = dispatch.candidates(s, trial)
+            if request["outcome"] == "a_revoir":
+                trade = "frigoriste" if trial["competence"] == "froid" else "cuisine"
+                candidates = [
+                    c
+                    for c in candidates
+                    if c["tech"] != job["technicien"]
+                    and trade in _senior_trades().get(c["tech"], "")
+                ]
+            if candidates:
+                result.append(
+                    {
+                        "date": day.isoformat(),
+                        "slot": slot,
+                        "tech": candidates[0]["tech"],
+                        "label": f"{booking._fr_date(day)} · {slot}",
+                    }
+                )
+            if len(result) == 4:
+                return result
+        day += timedelta(days=1)
+    return result
+
+
+def _offer_slots(s: dict, job: dict, outcome: str, ref: str = "") -> None:
+    job_id = job["planif_id"]
+    contract, _, _ = _coverage(job, s["now"].date())
+    deadline = booking._deadline_for(
+        s["now"],
+        job["priorite"],
+        "depannage",
+        contract["formule"] if contract else None,
+    )
+    request = {
+        "id": f"RES-{job_id}",
+        "job_id": job_id,
+        "client": job["client_ref"],
+        "branch": _branch_name(job["agence"]),
+        "status": "a_replanifier",
+        "attempted_at": s["now"].isoformat(timespec="minutes"),
+        "deadline": deadline,
+        "outcome": outcome,
+        "ref": ref,
+        "priority": job["priorite"],
+    }
+    s["reschedule_requests"][job_id] = request
+    slots = followup_slots(s, job)
+    if not slots:
+        s["alerts"][f"field:{job_id}:slots"] = (
+            f"{job_id} · Aucun créneau disponible dans le délai. Rappeler le client."
+        )
+        return
+    if outcome == "a_revoir":
+        s["field_followups"][job_id]["offered_to"] = slots[0]["tech"]
+    message = "Pièce reçue. " if ref else ""
+    labels = " / ".join(slot["label"] for slot in slots)
+    _add_outbox(
+        s,
+        f"field:{job_id}:reschedule",
+        f"{job_id} · {message}Choisissez votre prochain créneau : {labels}.",
+    )
+
+
+def _book_followup(s: dict, job: dict, f: dict) -> None:
+    job_id = job["planif_id"]
+    slot = next(
+        (
+            opt
+            for opt in followup_slots(s, job)
+            if opt["date"] == f.get("date") and opt["slot"] == f.get("slot")
+        ),
+        None,
+    )
+    if not slot:
+        raise ValueError("Ce créneau n’est plus disponible.")
+    request = s["reschedule_requests"][job_id]
+    visit = _return_job(job, request["ref"])
+    visit.update(
+        date_prevue=slot["date"],
+        creneau_prevu=slot["slot"],
+        technicien=slot["tech"],
+        statut="planifiee",
+        deadline=request["deadline"],
+    )
+    s["jobs"][visit["planif_id"]] = visit
+    request.update(status="planifiee", return_job_id=visit["planif_id"])
+    _add_outbox(
+        s,
+        f"field:{job_id}:booked",
+        f"{visit['planif_id']} · Visite confirmée le {slot['label']}.",
+    )
 
 
 def _finalize_report(
@@ -1244,6 +1465,8 @@ def _finalize_report(
     report["updated_at"] = now_iso
     report["offline_pending"] = False
     tech_signed = bool(_trim(report.get("tech_signature")))
+    if tech_signed and outcome == "repare":
+        warranty.check(s, job, report, _equipment(job), _catalog())
     customer_signed = bool(_trim(report.get("customer_signature")))
     if tech_signed:
         report["tech_signed_at"] = report.get("tech_signed_at") or now_iso
@@ -1253,212 +1476,102 @@ def _finalize_report(
         s["alerts"].pop(f"field:{job_id}:signature", None)
     report["summary"] = _summary(job, report)
 
-    if outcome == "repare":
-        if not (tech_signed and customer_signed):
-            report["status"] = "awaiting_signatures"
-            missing = []
-            if not tech_signed:
-                missing.append("technicien")
-            if not customer_signed:
-                missing.append("client")
-            _add_alert(
+    if tech_signed:
+        _add_outbox(
+            s, f"field:{job_id}:outcome", f"{job_id} · {OUTCOMES[outcome]['label']}."
+        )
+    if not tech_signed or (outcome != "client_absent" and not customer_signed):
+        report["status"] = "awaiting_signatures"
+        missing = "technicien" if not tech_signed else "client"
+        s["alerts"][f"field:{job_id}:signature"] = (
+            f"Signature {missing} manquante pour {job_id} : facturation bloquée."
+        )
+        if tech_signed:
+            _add_outbox(
                 s,
-                f"field:{job_id}:signature",
-                f"Signature {' et '.join(missing)} manquante pour {job_id} : facturation bloquée.",
+                f"field:{job_id}:sign",
+                f"{job_id} · Votre rapport est prêt à signer.",
             )
-            if report.get("disputed"):
-                _add_alert(
-                    s,
-                    f"field:{job_id}:dispute",
-                    f"Rapport {job_id} contesté par le client : à vérifier.",
-                )
-            return
-        report["status"] = "signed"
-        report["signed_at"] = now_iso
-        job["phase"] = "signed"
-        if not isinstance(job.get("arrived"), datetime):
-            job["arrived"] = now
-        refs = {ref for ref, qty in report.get("parts", {}).items() if _int(qty) > 0}
-        report["stock_moves"] = _consume_stock(s, job_id, job, report, now_iso)
-        report["stock_done"] = True
-        _release_reservation(s, job_id, job, refs)
-        pricing = _price_job(
-            s,
-            job_id,
-            job,
-            outcome,
-            _int(report.get("elapsed_min"), 60),
-            dict(report["parts"]),
-        )
-        _ensure_report_quote(s, job_id, job, report, pricing)
-        pricing = _price_job(
-            s,
-            job_id,
-            job,
-            outcome,
-            _int(report.get("elapsed_min"), 60),
-            dict(report["parts"]),
-        )
-        reasons = _draft_reasons(s, job_id, job, report, pricing)
-        if pricing["contract"] and not pricing["total"] and not reasons:
-            report["service_only"] = True
-            s["drafts"].pop(f"BRO-{job_id}", None)
-        else:
-            _upsert_draft(s, job_id, job, report, pricing, reasons)
         if report.get("disputed"):
             _add_alert(
                 s,
                 f"field:{job_id}:dispute",
                 f"Rapport {job_id} contesté par le client : à vérifier.",
             )
-        _add_outbox(
-            s,
-            f"field:{job_id}:signed",
-            f"Rapport d'intervention signé pour {_trim(job.get('client_nom'))}.",
-        )
-        _record_signed_version(report)
         return
+
+    report["status"] = "signed"
+    report["signed_at"] = now_iso
+    job["phase"] = "signed"
+    report["stock_moves"] = _consume_stock(s, job_id, job, report, now_iso)
+    report["stock_done"] = True
+    _release_reservation(s, job_id, job, set(report["parts"]))
+    pricing = _price_job(
+        s, job_id, job, outcome, report["elapsed_min"], report["parts"]
+    )
+    q = _ensure_report_quote(s, job_id, job, report, pricing)
+    if q:
+        report["quote_id"] = q["id"]
+        pricing = _price_job(
+            s, job_id, job, outcome, report["elapsed_min"], report["parts"]
+        )
+    if outcome in {"a_revoir", "remplacement"} or not pricing["total"]:
+        report["service_only"] = True
+        s["drafts"].pop(f"BRO-{job_id}", None)
+    else:
+        reasons = _draft_reasons(s, job_id, job, report, pricing)
+        _upsert_draft(s, job_id, job, report, pricing, reasons)
+    if report.get("disputed"):
+        _add_alert(
+            s,
+            f"field:{job_id}:dispute",
+            f"Rapport {job_id} contesté par le client : à vérifier.",
+        )
+    if outcome != "client_absent":
+        _add_outbox(
+            s, f"field:{job_id}:signed", f"{job_id} · Rapport d'intervention signé."
+        )
 
     if outcome == "client_absent":
-        if not tech_signed:
-            report["status"] = "awaiting_signatures"
-            _add_alert(
-                s,
-                f"field:{job_id}:signature",
-                f"Signature technicien manquante pour {job_id}.",
-            )
-            return
-        report["status"] = "signed"
-        report["signed_at"] = now_iso
-        job["phase"] = "signed"
-        if not isinstance(job.get("arrived"), datetime):
-            job["arrived"] = now
-        report["parts"] = {}
-        report["stock_moves"] = _consume_stock(s, job_id, job, report, now_iso)
-        _release_reservation(s, job_id, job, set())
-        pricing = _price_job(
-            s,
-            job_id,
-            job,
-            outcome,
-            _int(report.get("elapsed_min"), 60),
-            dict(report["parts"]),
-        )
-        reasons = _draft_reasons(s, job_id, job, report, pricing)
-        draft = _upsert_draft(s, job_id, job, report, pricing, reasons)
-        report["draft_id"] = draft["id"]
-        reschedule = s.setdefault("reschedule_requests", {})
-        reschedule[job_id] = {
-            "id": f"RES-{job_id}",
-            "job_id": job_id,
-            "client": _trim(job.get("client_ref")),
-            "branch": _branch_name(job.get("agence")),
-            "attempted_at": now_iso,
-            "status": "a_replanifier",
-        }
-        _add_outbox(
-            s,
-            f"field:{job_id}:reschedule",
-            f"Bonjour, la visite du {_day_label(now.date())} n'a pas pu être réalisée car personne n'était présent. Merci de choisir un nouveau créneau.",
-        )
-        _add_alert(
-            s,
-            f"field:{job_id}:absent",
-            f"Client absent pour {job_id} ({_trim(job.get('client_nom'))}) : nouvelle visite à planifier.",
-        )
-        _record_signed_version(report)
-        return
-
-    report["status"] = "submitted"
-    if not tech_signed:
-        _add_alert(
-            s,
-            f"field:{job_id}:signature",
-            f"Signature technicien manquante pour {job_id}.",
-        )
-
-    if outcome == "piece_manquante":
-        ref = _trim(report.get("missing_ref")).upper()
-        known = ref in _catalog()
-        return_id = f"RET-{job_id}"
-        task_id = f"SUP-{job_id}"
-        tasks = s.setdefault("supply_tasks", {})
-        tasks[task_id] = {
-            "id": task_id,
-            "job_id": job_id,
-            "ref": ref,
-            "qty": max(1, _int(report.get("missing_qty"), 1)),
-            "branch": _branch_name(job.get("agence")),
-            "status": "a_commander" if known else "a_identifier",
-            "created_at": now_iso,
-            "return_job_id": return_id,
-        }
-        return_job = s["jobs"].get(return_id)
-        if not isinstance(return_job, dict):
-            return_job = {
-                "planif_id": return_id,
-                "date_prevue": "",
-                "creneau_prevu": "",
-                "agence": job.get("agence", ""),
-                "client_ref": job.get("client_ref", ""),
-                "client_nom": job.get("client_nom", ""),
-                "equipement_id": job.get("equipement_id", ""),
-                "type": "revisite",
-                "priorite": job.get("priorite", ""),
-                "technicien": job.get("technicien", ""),
-                "statut": "a_planifier",
-                "piece_attendue": ref,
-                "intervention_origine": job_id,
-                "notes_dispatch": f"Retour lié à {job_id} après pièce manquante.",
-                "phase": "planned",
-                "linked_from": job_id,
-            }
-            s["jobs"][return_id] = return_job
-        report["supply_task_id"] = task_id
-        report["return_job_id"] = return_id
+        _offer_slots(s, job, outcome)
+    elif outcome == "piece_manquante":
+        ref = report["missing_ref"]
+        task = _supply_task(s, job, ref, report["missing_qty"])
+        s["supply_tasks"][task["id"]] = task
+        report.update(supply_task_id=task["id"], return_job_id=task["return_job_id"])
+        s["jobs"][task["return_job_id"]] = _return_job(job, ref)
         _add_alert(
             s,
             f"field:{job_id}:piece",
-            f"Pièce manquante pour {job_id} : {ref or 'référence à identifier'}. Tâche {task_id} et retour {return_id} créés.",
+            f"{job_id} · {ref or 'Référence à identifier'} · {task['id']} à traiter.",
         )
-        return
-
-    if outcome == "a_revoir":
-        followup_id = f"FUP-{job_id}"
-        followups = s.setdefault("field_followups", {})
-        followups[job_id] = {
-            "id": followup_id,
+    elif outcome == "a_revoir":
+        report["followup_id"] = f"FUP-{job_id}"
+        s["field_followups"][job_id] = {
+            "id": report["followup_id"],
             "job_id": job_id,
             "outcome": outcome,
-            "reason": _trim(report.get("reason")) or _trim(report.get("note")),
-            "assigned_role": "collegue_qualifie",
+            "reason": report["reason"] or report["note"],
+            "assigned_role": "senior",
             "status": "ouvert",
             "created_at": now_iso,
         }
-        report["followup_id"] = followup_id
+        _offer_slots(s, job, outcome)
         _add_alert(
             s,
             f"field:{job_id}:revoir",
-            f"Rapport {job_id} à revoir : {followups[job_id]['reason']}. À confier à un collègue qualifié.",
+            f"{job_id} · Reprise par un senior à confirmer.",
         )
-        return
-
-    if outcome == "remplacement":
-        pricing = _price_job(
-            s,
-            job_id,
-            job,
-            outcome,
-            _int(report.get("elapsed_min"), 60),
-            dict(report["parts"]),
-        )
-        q = _ensure_report_quote(s, job_id, job, report, pricing)
-        report["quote_id"] = q["id"] if q else ""
+    elif outcome == "remplacement":
         _add_alert(
             s,
             f"field:{job_id}:remplacement",
-            f"Remplacement nécessaire pour {job_id} : devis {q['id'] if q else ''} à valider avec le diagnostic.",
+            f"{job_id} · Devis de remplacement {report['quote_id']} à valider avec le diagnostic.",
         )
+    _record_signed_version(report)
+    job.pop("reservation", None)
+    if outcome == "repare":
+        warranty.check(s, job, report, _equipment(job), _catalog(), file=True)
 
 
 def _parse_report(
@@ -1467,6 +1580,10 @@ def _parse_report(
     existing: dict[str, Any] | None,
 ) -> dict[str, Any]:
     raw_outcome = _trim(f.get("outcome"))
+    if raw_outcome == "contre_visite":
+        raw_outcome = _trim(f.get("subreason"))
+        if raw_outcome not in {"piece_manquante", "a_revoir", "remplacement"}:
+            raise ValueError("Indiquez le motif de la contre-visite.")
     if raw_outcome:
         outcome = OUTCOME_ALIASES.get(raw_outcome.lower(), raw_outcome)
         if outcome not in OUTCOMES:
@@ -1480,10 +1597,18 @@ def _parse_report(
         elapsed = _parse_minutes(f.get("elapsed_min"))
     elif existing:
         elapsed = _int(existing.get("elapsed_min"), 60)
+    elif job.get("labor_start") and job.get("labor_end"):
+        elapsed = max(
+            1, (job["labor_end"] - job["labor_start"]) // timedelta(minutes=1)
+        )
     else:
         elapsed = 60
+    if outcome == "client_absent":
+        elapsed = 0
 
-    if _form_has_parts(f):
+    if outcome != "repare":
+        parts: dict[str, int] = {}
+    elif _form_has_parts(f):
         parts = _parse_parts_from_form(f)
     elif existing:
         parts = {
@@ -1536,7 +1661,7 @@ def _parse_report(
     if outcome == "a_revoir" and not (reason or note):
         raise ValueError("Indiquez le motif à revoir.")
     if outcome == "remplacement" and not diagnosis:
-        diagnosis = "Remplacement nécessaire signalé sur site."
+        raise ValueError("Précisez le diagnostic du remplacement.")
 
     report: dict[str, Any] = {
         "job_id": _trim(job.get("planif_id")),
@@ -1544,9 +1669,15 @@ def _parse_report(
         "status": _trim(existing.get("status")) if existing else "draft",
         "outcome": outcome,
         "elapsed_min": elapsed,
+        "labor_start": job.get("labor_start"),
+        "labor_end": job.get("labor_end"),
         "parts": parts,
         "note": note,
         "photo": photo,
+        "nameplate": pick("nameplate") if "evidence_form" not in f else _trim(f.get("nameplate")),
+        "retained": pick("retained")
+        if "evidence_form" not in f
+        else _trim(f.get("retained")),
         "missing_ref": missing_ref,
         "missing_qty": missing_qty,
         "reason": reason,
@@ -1565,6 +1696,8 @@ def _parse_report(
                 "parts",
                 "note",
                 "photo",
+                "nameplate",
+                "retained",
                 "missing_ref",
                 "missing_qty",
                 "reason",
@@ -1596,6 +1729,8 @@ def _differs_from_signed(
             "elapsed_min",
             "note",
             "photo",
+            "nameplate",
+            "retained",
             "missing_ref",
             "missing_qty",
             "reason",
@@ -1860,7 +1995,15 @@ def context(s: dict, args: dict) -> dict:
         "can_report": can_report,
         "is_signed": is_signed,
         "report": _report_view(report),
-        "outcomes": [{"value": key, **value} for key, value in OUTCOMES.items()],
+        "outcomes": [
+            {"value": "repare", "label": "Résolu"},
+            {"value": "contre_visite", "label": "Contre-visite"},
+            {"value": "client_absent", "label": "Client absent"},
+        ],
+        "subreasons": [
+            {"value": key, **OUTCOMES[key]}
+            for key in ("piece_manquante", "a_revoir", "remplacement")
+        ],
         "equipment": equipment,
         "equipment_label": _equipment_label(job),
         "contract": contract,
@@ -1881,7 +2024,10 @@ def context(s: dict, args: dict) -> dict:
         "reserved_selected": bool(reserved_qty > 0),
         "catalog_parts": catalog_parts,
         "extra_rows": [1, 2],
-        "default_outcome": outcome,
+        "default_outcome": outcome
+        if outcome in {"repare", "client_absent"}
+        else "contre_visite",
+        "default_subreason": outcome,
         "default_elapsed": elapsed,
         "default_note": _trim(report.get("note")) if report else "",
         "default_photo": _trim(report.get("photo")) if report else "",
@@ -1916,6 +2062,7 @@ def context(s: dict, args: dict) -> dict:
         "return_job": return_job if isinstance(return_job, dict) else None,
         "followup": followup if isinstance(followup, dict) else None,
         "reschedule": reschedule if isinstance(reschedule, dict) else None,
+        "followup_slots": followup_slots(s, job),
         "service_day_label": _day_label(day),
         "arrived_label": _day_label(job["arrived"].date())
         if isinstance(job.get("arrived"), datetime)
@@ -1946,6 +2093,55 @@ def handle(s: dict, f: dict) -> None:
     now: datetime = s["now"]
     now_iso = now.isoformat(timespec="minutes")
 
+    if action in {"start_labor", "end_labor"}:
+        if job.get("phase") != "arrived" or job_id in s["reports"]:
+            raise ValueError(
+                "Le chronomètre est disponible à l’arrivée, avant le rapport."
+            )
+        if action == "start_labor":
+            if job.get("labor_start"):
+                raise ValueError("L’intervention a déjà commencé.")
+            job["labor_start"] = now
+            message = "Début d’intervention"
+        else:
+            if not job.get("labor_start") or job.get("labor_end"):
+                raise ValueError("Aucune intervention en cours.")
+            job["labor_end"] = now
+            message = "Fin d’intervention"
+        _add_outbox(
+            s, f"field:{job_id}:{action}", f"{job_id} · {message} à {now:%H h %M}."
+        )
+        return
+
+    if action == "receive_part":
+        task = s["supply_tasks"].get(f"SUP-{job_id}")
+        if not task or job.get("phase") != "signed":
+            raise ValueError("Aucune pièce attendue.")
+        if task["status"] == "recue":
+            return
+        ref = _trim(f.get("missing_ref") or task["ref"]).upper()
+        if ref not in _catalog() or (
+            task["status"] != "a_identifier" and ref != task["ref"]
+        ):
+            raise ValueError("Confirmez la référence reçue dans le catalogue.")
+        task.update(status="recue", ref=ref, received_at=now_iso)
+        s["jobs"][task["return_job_id"]]["piece_attendue"] = ref
+        s["alerts"].pop(f"field:{job_id}:piece", None)
+        _offer_slots(s, job, "piece_manquante", ref)
+        return
+
+    if action == "book_followup":
+        _book_followup(s, job, f)
+        return
+
+    if (
+        job.get("labor_start")
+        and not job.get("labor_end")
+        and action
+        in {"submit_report", "sign_technician", "save_offline", "sign_customer"}
+    ):
+        raise ValueError("Terminez l’intervention avant de signer le rapport.")
+
     if action == "arrive":
         if _trim(job.get("phase")) == "signed":
             return
@@ -1966,6 +2162,18 @@ def handle(s: dict, f: dict) -> None:
             raise ValueError("Le rapport n'est pas encore signé.")
         if s["drafts"].get(f"BRO-{job_id}", {}).get("status") in {"issued", "sent"}:
             raise ValueError("Facture déjà émise : contactez le service financier.")
+        if s["reschedule_requests"].get(job_id, {}).get("status") == "planifiee":
+            raise ValueError(
+                "Le retour est déjà planifié. Contactez le planning avant de corriger."
+            )
+        s["reschedule_requests"].pop(job_id, None)
+        s["supply_tasks"].pop(f"SUP-{job_id}", None)
+        s["field_followups"].pop(job_id, None)
+        s["jobs"].pop(f"RET-{job_id}", None)
+        for key in ("slots", "piece", "revoir", "remplacement"):
+            s["alerts"].pop(f"field:{job_id}:{key}", None)
+        for key in ("reschedule", "outcome", "sign", "signed"):
+            s["outbox"].pop(f"field:{job_id}:{key}", None)
         _record_signed_version(report)
         report["version"] = _int(report.get("version"), 1) + 1
         report["status"] = "draft"
@@ -2139,6 +2347,8 @@ def handle(s: dict, f: dict) -> None:
                 "parts",
                 "note",
                 "photo",
+                "nameplate",
+                "retained",
                 "missing_ref",
                 "missing_qty",
                 "reason",
@@ -2165,6 +2375,8 @@ def handle(s: dict, f: dict) -> None:
         merged["elapsed_min"] = str(offline_form.get("elapsed_min", 60))
         merged["note"] = _trim(offline_form.get("note"))
         merged["photo"] = _trim(offline_form.get("photo"))
+        for key in ("nameplate", "retained"):
+            merged[key] = _trim(offline_form.get(key))
         merged["missing_ref"] = _trim(offline_form.get("missing_ref"))
         merged["missing_qty"] = str(offline_form.get("missing_qty", 1))
         merged["reason"] = _trim(offline_form.get("reason"))

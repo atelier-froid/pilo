@@ -1,20 +1,30 @@
 const report = document.querySelector('#report')
 if (report) {
   function showOutcome() {
+    const outcome = report.elements.outcome.value
+    const subreason = outcome === 'contre_visite' ? report.elements.subreason.value : null
     report.querySelectorAll('[data-for]').forEach(label => {
-      label.style.display = label.dataset.for === report.elements.outcome.value ? 'flex' : 'none'
+      const visible = label.dataset.for.split(' ').includes(outcome) || label.dataset.for === subreason
+      label.style.display = visible ? '' : 'none'
+      label.querySelectorAll('input, select, textarea').forEach(input => {input.disabled = !visible})
     })
+    report.querySelector('[value="sign_technician"]').textContent =
+      outcome === 'client_absent' ? 'Signer la tentative de visite' : 'Signer et faire signer'
   }
   showOutcome()
-  report.elements.outcome.addEventListener('change', showOutcome)
+  report.querySelectorAll('[name="outcome"], [name="subreason"]').forEach(input => input.addEventListener('change', showOutcome))
   const key = 'report-' + report.elements.guard.value + '-' + report.elements.job.value
   const pending = document.querySelector('#pending')
   const restore = () => {
     const saved = sessionStorage.getItem(key)
     if (!saved) return
     const values = JSON.parse(saved)
+    report.querySelectorAll('input[type="checkbox"]').forEach(input => {
+      input.checked = values[input.name] === input.value
+    })
     for (const [name,value] of Object.entries(values)) {
-      if (report.elements[name] && !['guard','version','action','job'].includes(name)) report.elements[name].value=value
+      const input = report.elements[name]
+      if (input && input.type !== 'checkbox' && !['guard','version','action','job'].includes(name)) input.value=value
     }
     showOutcome()
     pending.hidden = false

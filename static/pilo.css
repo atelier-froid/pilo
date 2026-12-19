@@ -373,6 +373,11 @@ th { font-weight: 700; color: var(--muted); background: #f5f8fa; font-size: .85r
 tr:last-child td { border: 0 }
 tbody tr:hover { background-color: #f8fafb }
 
+.results { padding: .25rem; border: 0 }
+.results label { padding-inline: .5rem; border-bottom: 1px solid var(--line) }
+.results label:has(:checked) { background: var(--mint); border-radius: 8px; border-color: transparent }
+.results input { accent-color: var(--green) }
+button.menu { display: none }
 @media (max-width: 1120px) {
   body > header { flex-wrap: wrap; row-gap: 0 }
   body > header nav { order: 2; flex-basis: 100% }
@@ -391,6 +396,8 @@ tbody tr:hover { background-color: #f8fafb }
   body > header { padding-top: 3px; gap: 0 10px }
   .brand { font-size: 1.7rem }
   details.clock { font-size: .8rem; flex: 1 }
+  button.menu:not([hidden]) { display: inline-flex; background: white; color: var(--ink); padding: 6px; font-size: .86rem }
+  .menu:not([hidden])[aria-expanded="false"] + nav { display: none }
   nav { font-size: .89rem; column-gap: 0 }
   nav a { padding-inline: 5px }
   nav:has(a:nth-child(5)) a { flex: 1 1 33%; justify-content: center }
