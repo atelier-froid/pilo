@@ -5,7 +5,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from e2e.flows import advance, finish_visit, morel
+from e2e.flows import advance, finish_visit, morel, open_morel_mission
 
 
 @pytest.mark.parametrize("width", [320, 390, 768, 1024, 1366])
@@ -58,7 +58,7 @@ def test_tracking_to_invoice(page, phone, base):
     )
     phone.goto(base + link)
     expect(phone.locator(".map")).to_have_count(0)
-    page.goto(base + "/tech")
+    open_morel_mission(page, base)
     page.locator("button[value=pickup]").click()
     expect(phone.locator("main")).to_contain_text("15 h 36 – 15 h 46")
     page.locator("summary", has_text="Retard").click()

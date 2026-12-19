@@ -19,6 +19,12 @@ def morel(page: Page, base: str) -> None:
     expect(page.locator(".clock summary")).to_contain_text("15:10")
 
 
+def open_morel_mission(page: Page, base: str) -> None:
+    page.goto(base + "/tech")
+    page.get_by_role("link", name=re.compile("Maison Morel")).click()
+    expect(page.get_by_role("heading", level=1)).to_contain_text("Maison Morel")
+
+
 def finish_visit(page: Page) -> None:
     page.locator("a[href*='/field?job=']").first.click()
     page.set_viewport_size({"width": 390, "height": 844})
@@ -39,7 +45,7 @@ def finish_visit(page: Page) -> None:
 
 def sign_morel(page: Page, base: str) -> None:
     morel(page, base)
-    page.goto(base + "/tech")
+    open_morel_mission(page, base)
     for action in ("pickup", "depart", "arrive"):
         page.locator(f"button[value={action}]").first.click()
     finish_visit(page)

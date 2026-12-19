@@ -30,6 +30,7 @@ def _route(s: Row, job: Row) -> list[Row]:
             for other in s["jobs"].values()
             if other["technicien"] == job["technicien"]
             and other["date_prevue"] == job["date_prevue"]
+            and other.get("creneau_prevu")
             and other.get("phase") != "cancelled"
         ),
         key=lambda j: (j["creneau_prevu"], j["priorite"], j["planif_id"]),

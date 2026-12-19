@@ -1,16 +1,19 @@
 <!doctype html>
 <html lang="fr"><head>
 {% include 'head.html' %}
+{% if page=='tech' %}<link rel="stylesheet" href="/static/missions.css">{% endif %}
 <title>{{ pages[page] }} · Pilo</title></head>
 <body data-version="{{s.version}}" data-watch="workspace">
 {% macro guard() %}<input type="hidden" name="guard" value="{{s.guard}}"><input type="hidden" name="version" value="{{s.version}}">{% endmacro %}
 <header><a class="brand" href="/">Pilo</a>
 <button type="button" class="menu" aria-controls="sections" aria-expanded="false" hidden>Menu</button>
-{% set active_job = jid|default(job_id|default('')) %}
+{% set terrain='/tech' %}
+{% if page=='tech' %}{% set terrain=url_for('workspace', page='tech', tech=viewer or none, day=day) %}{% endif %}
+{% if page=='field' %}{% set terrain=url_for('workspace', page='tech', tech=job.technicien) %}{% endif %}
 {% set extras = ('access', 'leaks', 'office', 'pilot') %}
 <nav id="sections" aria-label="Sections">
   <a href="/" {{'aria-current=page' if page=='dispatch'}}>Planning</a>
-  <a href="/tech{% if active_job %}?job={{active_job}}{% endif %}" {{'aria-current=page' if page in ('tech','field')}}>Terrain</a>
+  <a href="{{terrain}}" {{'aria-current=page' if page in ('tech','field')}}>Terrain</a>
   <a href="/booking" {{'aria-current=page' if page=='booking'}}>Rendez-vous</a>
   <a href="/finance" {{'aria-current=page' if page=='finance'}}>Finance</a>
   <details class="more">
@@ -51,7 +54,11 @@
 {% for key,msg in s.inbox.items() if key in s.links and s.now<s.links[key].expires %}
 {% if loop.first %}<section class="notice"><strong>SMS simulés · codes de vérification</strong>{% endif %}
 <p>{{msg}}</p>{% if loop.last %}</section>{% endif %}{% endfor %}
+{% if page=='tech' and job is not defined %}
+{% include 'missions.html' %}
+{% else %}
 {% include 'report.html' if page=='field' else 'followup.html' if page=='office' else page+'.html' %}
+{% endif %}
 {% if s.outbox %}<details class="card"><summary>Envois simulés · {{s.outbox|length}}</summary>
 {% for key,msg in s.outbox.items()|list|reverse if page=='finance' or not key.startswith('reminder:') %}<p>{{msg}} {% if key in s.links and s.now<s.links[key].expires %}<a target="_blank" rel="noopener" href="/suivi/{{s.links[key].token}}">Suivre mon intervention</a>{% endif %}</p>{% endfor %}
 {% if page!='finance' and 'finance' in s %}<a href="/finance">Consulter les relances dans Finance</a>{% endif %}</details>{% endif %}

@@ -30,6 +30,7 @@ import dispatch
 import documents
 import finance
 import leaks
+import missions
 import operations
 import planning
 import predictions
@@ -326,6 +327,32 @@ def board(s: dict, args: dict) -> dict:
     }
 
 
+def terrain(s: dict, args: dict) -> dict:
+    if "job" not in args:
+        if args.get("tech") and args["tech"] not in staff:
+            abort(404)
+        return missions.context(s, args, staff, directory())
+    jid = args["job"]
+    if jid not in s["jobs"]:
+        abort(404)
+    job = s["jobs"][jid]
+    info = operations.info(s, job)
+    offer = info["offer"]
+    viewer = args.get("tech") or (
+        next(iter(offer["techs"]), "") if offer else job["technicien"]
+    )
+    return {
+        "job": job,
+        "jid": jid,
+        "viewer": viewer,
+        "day": args.get("day"),
+        "info": info,
+        "scan": dispatch.scan(s["jobs"]),
+        "staff": staff,
+        "address": directory().get(job["client_ref"], ("", "", "")),
+    }
+
+
 @app.route("/", defaults={"page": "dispatch"}, methods=["GET", "POST"])
 @app.route("/<page>", methods=["GET", "POST"])
 def workspace(page: str):
@@ -384,11 +411,12 @@ def workspace(page: str):
                 abort(404)
             if s["jobs"][jid].get("phase") not in ("arrived", "signed"):
                 return redirect(url_for("workspace", page="tech", job=jid))
-        ctx = (
-            importlib.import_module(modules[page]).context(s, args)
-            if page in modules
-            else board(s, args)
-        )
+        if page in modules:
+            ctx = importlib.import_module(modules[page]).context(s, args)
+        elif page == "tech":
+            ctx = terrain(s, args)
+        else:
+            ctx = board(s, args)
         if page == "finance":
             ctx["live_claims"] = warranty.claims(s)
         if page == "booking":

@@ -1,9 +1,9 @@
 {% from 'actions.html' import act,route,delays with context %}
-{% set viewer=request.args.get('tech') or (info.offer.techs|first if info.offer else job.technicien) %}
 {% set assigned=viewer and viewer==job.technicien %}
 {% set planned=job.creneau_prevu and job.phase not in ('driving','arrived','signed','cancelled') %}
 {% set waiting=jid in scan.waiting %}
 <section class="phone stack">
+<a class="missions-back" href="{{terrain}}">← Mes missions</a>
 <div class="toolbar">
 <h2>{{'Nouvelle mission' if info.offer and not assigned else 'Prochaine visite' if info.ready else info.status}}</h2>
 {% if viewer %}<span class="badge">{{staff.get(viewer,viewer)}} · {{viewer}}</span>{% endif %}
@@ -25,7 +25,7 @@
 {% if viewer in info.offer.techs %}
 {{act('accept','Accepter la mission',viewer,'primary')}}{{act('decline','Indisponible',viewer)}}
 {% else %}<p>Proposition indisponible pour le moment.</p>{% endif %}
-{% elif viewer and not assigned %}<p class="notice warn">{{'Mission déjà prise' if job.accepted_by else 'Offre expirée ou remplacée'}}</p>
+{% elif not assigned %}<p class="notice warn">{{'Mission déjà prise' if job.accepted_by else 'Offre expirée ou remplacée' if viewer else 'Mission sans technicien'}}</p>
 {% elif job.phase=='driving' %}
 {{act('arrive','Sur place',kind='primary')}}{% if info.marker %}{{act('stop','Arrêter le partage')}}{% endif %}
 {% elif job.phase in ('arrived','signed') %}
