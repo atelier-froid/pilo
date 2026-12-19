@@ -33,7 +33,7 @@
       <input type="hidden" name="queue" value="{{group}}">
       {% if archive %}<input type="hidden" name="archive" value="1">{% endif %}
       <input name="q" value="{{query}}" placeholder="Client, référence, pièce" aria-label="Recherche">
-      {% call filters(branch, deadline) %}
+      {% call filters(branch, deadlines.get(deadline)) %}
       <select name="deadline" aria-label="Échéance">
         <option value="">Toutes les échéances</option>
         {% for key, label in deadlines.items() %}

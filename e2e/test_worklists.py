@@ -39,6 +39,8 @@ def test_machine_search_on_phone(phone: Page, base: str) -> None:
     key = row.locator("small").first.inner_text().split(" · ")[1]
     row.click()
     expect(phone.locator("#machine")).to_contain_text(key)
+    expect(phone.locator(".list summary")).to_have_text("Filtres · Paris · R404A")
+    expect(phone.locator(".list details")).not_to_have_attribute("open", "")
     expect(phone.get_by_label("Fluide")).to_have_value("R404A")
     expect(phone.get_by_label("Agence")).to_have_value("Gennevilliers")
     expect(phone.locator("input[name=q]")).to_have_value("Eq-")

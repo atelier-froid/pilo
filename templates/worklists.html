@@ -1,6 +1,6 @@
 {% macro filters(branch, extra) %}
-  <details {{'open' if branch or extra}}>
-    <summary>Filtres</summary>
+  <details>
+    <summary>Filtres{% if branch %} · {{'Paris' if branch=='Gennevilliers' else 'Lyon'}}{% endif %}{% if extra %} · {{extra}}{% endif %}</summary>
     <div class="stack">
       <select name="branch" aria-label="Agence">
         <option value="">Toutes les agences</option>
