@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from evidence import read_csv
 from operations import MIN, Row, handle, info, tick
+from tracking import issue
 
 MOREL = "PLAN-2026-0031"
 CONFLICT = "PLAN-2026-0009"
@@ -98,7 +99,7 @@ class OperationsTest(TestCase):
     def test_morel_with_spec_sample_drive_time(self) -> None:
         self.morel["travel_minutes"] = 14
         self.s["now"] = datetime(2026, 12, 4, 15, 10)
-        self.morel["mobile"] = True
+        issue(self.s, self.morel, "tracking", "0612345678", "Rendez-vous confirmé")
         self.assertFalse(info(self.s, self.morel)["ready"])
         with self.assertRaises(ValueError):
             self.act("pickup", "PLAN-2026-0001", "E101")
@@ -108,13 +109,14 @@ class OperationsTest(TestCase):
         self.assertEqual(view["eta"], "15 h 30 – 15 h 40")
         self.act("delay", minutes="15")
         self.assertEqual(info(self.s, self.morel)["eta"], "15 h 45 – 15 h 55")
-        self.assertEqual(len(self.s["outbox"]), 1)
+        self.assertEqual(len(self.s["outbox"]), 2)
         self.assertNotIn(view["previous"], str(self.s["outbox"]))
         self.act("depart", location="manual")
         self.assertEqual(info(self.s, self.morel)["eta"], "15 h 45 – 15 h 55")
         self.assertFalse(info(self.s, self.morel)["marker"])
         self.act("arrive")
         self.assertEqual(self.morel["arrived"], self.s["now"])
+        self.assertEqual(len(self.s["outbox"]), 3)
 
     def test_same_reference_does_not_mean_same_unit(self) -> None:
         waiting = "PLAN-2026-0001"
@@ -126,24 +128,30 @@ class OperationsTest(TestCase):
             self.act("depart", waiting, "E101", location="simulated")
         self.assertNotIn("fix", self.jobs[waiting])
 
-    def test_arrival_warning_is_sent_once(self) -> None:
+    def test_nearby_and_arrival_only_update_tracking(self) -> None:
         self.s["now"] = datetime(2026, 12, 4, 15, 10)
-        self.morel["mobile"] = True
+        issue(self.s, self.morel, "tracking", "0612345678", "Rendez-vous confirmé")
         self.act("pickup")
         self.act("depart", location="manual")
-        self.assertEqual(len(self.s["outbox"]), 1)
+        self.assertFalse(self.morel["nearby"])
+        sent = dict(self.s["outbox"])
+        self.assertEqual(list(sent), [MOREL + ":tracking", MOREL + ":depart"])
         self.s["now"] += 5 * MIN
         tick(self.s)
         tick(self.s)
-        self.assertEqual(len(self.s["outbox"]), 2)
+        self.assertTrue(self.morel["nearby"])
+        self.act("arrive")
+        self.assertEqual(self.s["outbox"], sent)
 
     def test_reassignment_with_current_position(self) -> None:
+        issue(self.s, self.morel, "tracking", "0612345678", "Rendez-vous confirmé")
         self.act("pickup")
         self.act("depart", location="simulated")
         with patch("dispatch.candidates", return_value=TECHS):
             self.act("offer", tech="E101")
             self.assertTrue(info(self.s, self.morel)["marker"])
             self.act("accept", tech="E101")
+            self.assertEqual(list(self.s["outbox"]), [MOREL + ":tracking", MOREL + ":depart"])
             self.assertNotIn("fix", self.morel)
             self.assertFalse(info(self.s, self.morel)["marker"])
             self.assertFalse(info(self.s, self.morel)["ready"])

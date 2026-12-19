@@ -91,6 +91,24 @@ def test_landline(browser):
     assert money(193592189) == "1 935 921,89 €"
 
 
+@pytest.mark.parametrize("reason", ["documents", "revoked", "expired"])
+def test_departure_requires_current_tracking_recipient(browser, reason):
+    post(browser, "send", scope="documents")
+    if reason != "documents":
+        post(browser, "send", scope="tracking")
+        if reason == "revoked":
+            post(browser, "revoke", scope="tracking")
+        else:
+            post(browser, "clock", when="2026-12-08T07:30")
+    sent = dict(state(browser)["outbox"])
+    post(browser, "pickup")
+    post(browser, "depart", location="manual")
+    s = state(browser)
+    assert s["jobs"][MOREL]["phase"] == "driving"
+    assert s["outbox"] == sent
+    assert "callback:" + MOREL in s["alerts"]
+
+
 def test_premium_guest(browser):
     def send(action, **fields):
         response = post(browser, action, path="/booking", **fields)
@@ -115,6 +133,16 @@ def test_premium_guest(browser):
     page = send("book", slot="08:00-10:00", date="2026-12-01")
     s = state(browser)
     assert "Mon intervention" in page
+    jid = s["booked"]
+    assert list(s["outbox"]) == [jid + ":tracking"]
+    assert s["outbox"][jid + ":tracking"].startswith("E-mail simulé")
+    assert "premium@example.invalid" not in str(s["outbox"])
+    tech = s["jobs"][jid]["offer"]["techs"][0]
+    post(browser, "accept", job=jid, tech=tech)
+    post(browser, "depart", job=jid, tech=tech, location="manual")
+    messages = state(browser)["outbox"]
+    assert list(messages) == [jid + ":tracking", jid + ":depart"]
+    assert messages[jid + ":depart"].startswith("E-mail simulé")
     assert len(s["jobs"]) == 191
     assert browser.get("/?job=" + s["booked"]).status_code == 200
     token = s["links"][s["booked"] + ":tracking"]["token"]

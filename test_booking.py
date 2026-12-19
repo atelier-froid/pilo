@@ -47,11 +47,7 @@ def dispatch_available(s: State, job: dict[str, str]) -> list[dict[str, Any]]:
 
 
 def extract_code(s: State) -> str:
-    messages = [
-        text for key, text in s["outbox"].items() if key.startswith("booking-code-")
-    ]
-    assert messages
-    match = re.search(r"\b(\d{6})\b", messages[-1])
+    match = re.search(r"\b(\d{6})\b", s["inbox"]["booking-code"])
     assert match
     return match.group(1)
 

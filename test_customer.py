@@ -20,10 +20,15 @@ def replay() -> dict:
         if row["planif_id"] == JID
     )
     now = datetime(2026, 12, 4, 8)
-    links = {
+    links: dict = {
         f"{JID}:{scope}": {
             "job": JID,
             "scope": scope,
+            "contact": "0612345678",
+            "masked": "•••• 78",
+            "channel": "SMS",
+            "messages": [],
+            "assignment": 0,
             "client": job["client_ref"],
             "expires": now + timedelta(days=7),
         }
@@ -84,6 +89,8 @@ def test_only_the_buyer_can_decide_once(replay: dict, action: str, status: str) 
         request(replay, tracker, action)
     code = request(replay, buyer, action)
     assert quote["code"] == code
+    assert list(replay["inbox"]) == [JID + ":documents"]
+    assert not replay["outbox"]
     html = page(replay, buyer)
     assert "REGUL-KAL-100" in html and code not in html and "Privé" not in html
     form = {"action": action, "code": code, "reason": "Revoir le prix"}
@@ -133,6 +140,7 @@ def test_unsigned_report_can_be_acknowledged_but_not_edited(replay: dict) -> Non
     report = replay["reports"][JID]
     assert report["status"] == "signed" and report["elapsed_min"] == 65
     assert report["customer_signature"] == "Client" and len(replay["drafts"]) == 1
+    assert not replay["outbox"] and JID + ":tracking" not in replay["inbox"]
 
 
 def test_blank_signature_does_not_consume_the_code(replay: dict) -> None:
@@ -148,6 +156,15 @@ def test_blank_signature_does_not_consume_the_code(replay: dict) -> None:
     customer.handle(replay, link, {**form, "signature": "Client"})
     assert replay["reports"][JID]["status"] == "signed"
     assert key not in replay["inbox"]
+
+
+def test_reopened_absence_allows_a_new_slot_offer(replay: dict) -> None:
+    for version in (1, 2):
+        if version == 2:
+            act(replay, "reopen_report")
+        act(replay, "sign_technician", outcome="client_absent", tech_signature="Technicien")
+        assert len(replay["outbox"]) == version
+        assert f"field:{JID}:reschedule:v{version}" in replay["outbox"]
 
 
 def test_wrong_action_or_stale_scope_cannot_authorize_signature(replay: dict) -> None:
@@ -239,3 +256,6 @@ def test_followup_rechecks_availability_and_preserves_choice(
     )
     booked = replay["jobs"][replay["reschedule_requests"][JID]["return_job_id"]]
     assert choice == f"{booked['date_prevue']}|{booked['creneau_prevu']}"
+    assert list(replay["outbox"]) == [
+        f"field:{JID}:reschedule:v1", booked["planif_id"] + ":tracking"
+    ]

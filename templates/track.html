@@ -11,6 +11,11 @@
 <p>Créneau prévu le {{job.date_prevue[8:]}}/{{job.date_prevue[5:7]}} · {{job.creneau_prevu}}</p>
 <small>Actualisé à {{now.strftime('%H:%M')}} · {{job.planif_id}}</small>
 {% if name %}<strong>{{name}} · Technicien Brévane</strong>{% endif %}
+{% if job.phase=='driving' and job.nearby %}<p>Arrivée prévue d’ici environ 15 minutes.</p>{% endif %}
+{% if job.labor_start %}<p>Début d’intervention à {{job.labor_start.strftime('%H h %M')}}</p>{% endif %}
+{% if job.labor_end %}<p>Fin d’intervention à {{job.labor_end.strftime('%H h %M')}}</p>{% endif %}
+{% if customer.outcome %}<strong>{{customer.outcome}}</strong>{% endif %}
+{% if customer.next_step %}<p>{{customer.next_step}}</p>{% endif %}
 {% if job.picked %}<div class="notice ok">Pièce récupérée</div>{% endif %}
 {% if job.phase not in ('driving','arrived','signed','cancelled') %}<p>Nous vous préviendrons au départ.</p>{% endif %}
 {% else %}

@@ -157,7 +157,7 @@
 <button name="action" value="send">Envoyer le lien de suivi</button></form>
 {% for key,link in s.links.items() if link.job==jid and s.now<link.expires %}
 <div class="row"><img alt="QR code de suivi" width="154" height="154" src="/qr/{{link.token}}">
-<div><p>SMS simulé · {{'Suivi seul' if link.scope=='tracking' else 'Documents'}} · 7 jours</p>
+<div><p>{{link.channel}} simulé · {{'Suivi seul' if link.scope=='tracking' else 'Documents'}} · {{link.masked}} · 7 jours</p>
 <a target="_blank" rel="noopener" href="/suivi/{{link.token}}">Suivre mon intervention</a>
 <form method="post">{{guard()}}<input type="hidden" name="job" value="{{jid}}"><input type="hidden" name="scope" value="{{link.scope}}"><button name="action" value="revoke">Révoquer</button></form></div></div>
 {% endfor %}</section>

@@ -28,7 +28,7 @@
       <small>Valable jusqu’au {{selected.link.expires.strftime('%d/%m à %H h %M')}}</small>
       {% else %}<p class="notice warn">Lien expiré</p>{% endif %}
       {% if selected.booking.price_code_sent_at and selected.booking.price_code %}
-      <p class="notice">Boîte de réception simulée · {{s.outbox.get(selected.booking.price_outbox_key)}}</p>
+      <p class="notice">Boîte de réception simulée · {{s.inbox.get(selected.booking.price_inbox_key)}}</p>
       {% endif %}
       <details>
       <summary>Gérer l’accès</summary>
