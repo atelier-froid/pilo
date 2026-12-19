@@ -142,8 +142,15 @@ def release(s: dict, job: dict) -> None:
 
 def reserve(s: dict, job: dict) -> None:
     """Reserve one unit, yielding a provisional hold only when firm demand needs it."""
-    release(s, job)
+    # The receipt allocator stores a firm hold directly on the job. A retry
+    # must neither replace that allocation nor touch already collected stock.
+    if job.get("picked") or job.get("held"):
+        return
     ref = job.get("piece_attendue")
+    existing = job.get("reservation", {})
+    if ref and existing.get("ref") == ref and not existing["provisional"]:
+        return
+    release(s, job)
     provisional = not ref
     if provisional:
         options = suggestions(job)
@@ -152,8 +159,6 @@ def reserve(s: dict, job: dict) -> None:
         ):
             return
         ref = options[0]["ref"]
-    if job.get("picked") or job.get("held"):
-        return
     assert ref
     # A confirmed count takes precedence over every older inventory snapshot.
     if ref in s.get("supply", {}) or any(

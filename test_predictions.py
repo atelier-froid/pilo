@@ -29,6 +29,8 @@ def test_yield_and_recheck(monkeypatch):
     with pytest.raises(ValueError):
         p.collect(s, firm)
     firm["reservation"]["confirmed"] = True
+    p.reserve(s, firm)
+    assert firm["reservation"]["confirmed"]
     p.collect(s, firm)
     p.reserve(s, first)
     assert "reservation" not in first
@@ -75,6 +77,13 @@ def test_confirmed_receipt_supersedes_provisional_stock(monkeypatch):
     assert "reservation" not in job and "suggestion:a" in state["alerts"]
     p.reserve(state,job)
     assert "reservation" not in job
+
+
+def test_retry_preserves_receipt_allocation():
+    job = {"held":True,"piece_attendue":"REF","statut":"en_attente_piece"}
+    state = {"supply":{"REF":(1,None)},"jobs":{"job":job}}
+    p.reserve(state,job)
+    assert job["held"] and "reservation" not in job and "alerts" not in state
 
 
 def test_real_history():
