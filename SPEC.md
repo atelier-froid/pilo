@@ -29,9 +29,23 @@ The customer side shows the same gap. Over the 24-month [Aircall export](https:/
 
 Billing and collection leak money after the work is done. All figures below are recomputed from the export and detailed in [Invoicing, sending and collections](#invoicing-sending-and-collections).
 
-- **Lyon work never invoiced.** For visits from 20 October 2025 through 19 October 2026, whose six-week cutoff has passed, 417 billable visits have neither an invoice reference nor a plausible unreferenced invoice. At the rate card they total about €85,400 HT.
+- **Lyon work without a matching invoice.** For visits from 20 October 2025 through 19 October 2026, whose six-week cutoff has passed, 417 billable visits have neither an invoice reference nor a plausible unreferenced invoice. At the rate card they total about €85,400 HT.
 - **Covered work invoiced anyway.** Over the same period, 214 Lyon visits fully covered by a contract were invoiced, totaling €39,478 HT. The `compta@` mailbox received 421 complaints titled *Facture LY-F… — erreur*, all about Lyon invoices.
-- **Receivables.** On 1 December 2026, €1.94M TTC of invoices are overdue. Of these, 842 invoices worth €693,059 TTC are more than 13 days late and have never received a reminder.
+- **Receivables.** On 1 December 2026, €1.94M TTC of invoices are overdue. Of these, 623 Paris invoices worth €543,792 TTC are at least 13 days late with no reminder recorded. Another 219 Lyon invoices (€149,267 TTC) are as late, but their reminder count is blank, which means unknown.
+- **Lyon parts to verify.** In the last 12 months, 306 resolved visits cite parts in notes and have an invoice matching the estimated base amount. Pricing the first reference once per visit gives a €58,346 HT scenario. Confirm installation and billing eligibility with the signed report before considering a charge.
+
+### What interviews claim and what the data shows
+
+| Claim | Data |
+|---|---|
+| Paris dispatcher: « On the first visit we fix 9 breakdowns out of 10 ». Operations director: « I'd say 80% » | First-visit resolution is 69% in Paris and 68% in Lyon |
+| Lyon director: « We have half as many return visits as Paris » | Returns are 20.9% of Lyon visits and 20.5% of Paris visits |
+| Customer service manager: « Half of the calls are to find out when the technician is coming » | 21% of answered service calls, 30% of those with a reason tagged |
+| CEO: « I'm sure we bill everything we do » | 417 Lyon visits lack a matching invoice. Another review covers 306 invoiced visits with a part mentioned in notes |
+| Collections: « The small invoices, I never get to them » | Overdue invoices with and without reminders have the same median amount, €260 |
+| Field sales: « Our quotes go out in 48 hours. Well, that used to be the case » | Median of 6 days from request to sending |
+| Service rep: « One request out of five arrives by email or WhatsApp » | Confirmed: 24% of Paris breakdowns |
+| Lyon dispatcher: « two pairs of technicians with the same initials » | Four initials are shared at Vénissieux: MFR (2), LMA (3), DDE (2) and LDU (2) |
 
 ## Design and screen flows
 
@@ -71,7 +85,7 @@ The [service representative](https://github.com/abhinxx/kaoly-hackathon-2026/blo
 
 ### Identifying the site before booking
 
-For *Prendre rendez-vous*, verify a mobile number or email with a single-use code before showing saved sites. Offer a site picker only for sites where staff have confirmed this contact’s booking rights. Show machines and coverage only for the selected site. A shared mailbox, customer code or SIRET can help staff find a record but cannot establish authority. For an unknown or ambiguous match, collect the request without revealing records and route it to the office for verification. Once booked, open *Mon intervention* for that work order alone.
+For *Prendre rendez-vous*, verify a mobile number or email with a single-use code before showing saved sites. Staff can start from caller history. Aircall records 3,207 customer and mobile number pairs, covering 720 Lyon customers. Show these to staff as candidates to confirm, never as proof of authority. 434 distinct numbers are shared across customers. Offer a site picker only for sites where staff have confirmed this contact’s booking rights. Show machines and coverage only for the selected site. A shared mailbox, customer code or SIRET can help staff find a record but cannot establish authority. For an unknown or ambiguous match, collect the request without revealing records and route it to the office for verification. Once booked, open *Mon intervention* for that work order alone.
 
 ### Getting the link
 
@@ -194,7 +208,7 @@ For an emergency or unclear fault, allow an authorized diagnostic visit first. A
 
 ### 2. Dispatch and inventory
 
-1. Filter technicians by branch, the day's [roster](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/rh/planning_techniciens.csv) (`conge`, `maladie` and `formation` exclude them) and whether they can reach the slot in time. Estimate when a technician is free from their current and planned jobs. Use the median on-site time by visit type from Paris reports: 73 minutes for a breakdown, 52 for a return, 136 for a preventive visit and 47 for a leak check. Add routed travel between stops, with a 44-minute median as a fallback. The technician's *Encore 15 min* overrides the estimate. Require dispatch review when availability is unknown.
+1. On Saturday the roster lists on-call technicians only. On 5 December all 14 are `astreinte`, so apply the Saturday surcharge once to billable labor only. Filter technicians by branch, the day's [roster](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/rh/planning_techniciens.csv) (`conge`, `maladie` and `formation` exclude them) and whether they can reach the slot in time. Estimate when a technician is free from their current and planned jobs. Use the median on-site time by visit type from Paris reports: 73 minutes for a breakdown, 52 for a return, 136 for a preventive visit and 47 for a leak check. Add routed travel between stops, with a 44-minute median as a fallback. The technician's *Encore 15 min* overrides the estimate. Require dispatch review when availability is unknown.
 2. **Do not exclude anyone by trade or level.** The export defines no skill rule. On 22,700 completed Paris breakdowns, a refrigeration technician on an oven or a kitchen technician on a cold room resolved only 0–3 points less often than on their own trade. Seniority matters more: seniors resolved 72% at first visit, juniors 63–64%. Juniors also left an incomplete diagnosis four times as often (2.3% against 0.5%). Use trade and level to order the offer, never to remove an eligible technician.
 3. **Flag difficult jobs.** Score each job from what is known at booking: machine type, symptom family and brand. Ice machines fail the first visit 41% of the time, dishwashers 37%, blocking symptoms 36% and disruptive symptoms 28%. Tested on September–November 2026, the 20% of jobs scored easiest failed 21% of the time and the hardest 20% failed 40%. The AUC is 0.59, so treat the score as a tie-breaker. Show it to dispatch and technicians only as an *Intervention délicate* badge, never as a percentage. Duration did not improve over the visit-type median (about 32 minutes of error either way), so keep the median.
 4. **Offer in circles; the first to accept wins.** This mirrors today's practice: *je prends* appears 434 times in `#dispatch-idf` and 141 times in `#dispatch-lyon`.
@@ -213,7 +227,7 @@ For an emergency or unclear fault, allow an authorized diagnostic visit first. A
    | Other predictions | Suggestion only: the three likely parts and where they are |
 
    Predictions stay modest. Only 34% of breakdowns needed a part. When one was needed, the top suggestion was right 33% of the time and the top three included a correct part 57% of the time, rising to 65% once the fault code is known. Reserving the top suggestion on every breakdown would be right for only about one in nine breakdowns, so the threshold matters.
-7. Reserve each unit once against a visit. Verify unreserved quantity and transfer time. A reserved unit still needs pickup confirmation before departure. A prediction never triggers a supplier order. If no unit exists anywhere, prepare a priced purchase request at catalog cost, which the buyer approves in one action. The export holds no supplier contacts or lead times, so the buyer enters the expected delivery date. Receipt triggers a scheduling review. A diagnostic visit can proceed without a speculative part.
+7. Reserve each unit once against a visit. Verify unreserved quantity and transfer time. A reserved unit still needs pickup confirmation before departure. A prediction never triggers a supplier order. If no unit exists anywhere, prepare a priced purchase request at catalog cost, which the buyer approves in one action. The export holds no supplier contacts. For planning, show the historical delay to a return visit (median 4 days, 90th percentile 11) separately from the supplier delivery estimate. When the warehouse reports *rupture fournisseur, 8 jours*, which appears 632 times in `#magasin`, use 8 days. The buyer confirms or corrects the date. Receipt triggers a scheduling review. A diagnostic visit can proceed without a speculative part.
 8. On expiry with no acceptance, escalate to dispatch. Revalidate inventory on reassignment. Never let a late acceptance create two assignments. Retain the original deadline.
 
 ### 3. Autonomous operations
@@ -255,6 +269,15 @@ Brévane commits to perform the regulatory leak check for every contract custome
 - Of machines with a known charge, 537 under contract are overdue or show no recorded check: 449 in Paris and 88 in Lyon. A blank date may also mean an unrecorded check, so confirm before booking.
 - When the charge is unknown (2,794 machines, 1,854 of them in Lyon), ask the technician to record charge and refrigerant at the next visit on that machine.
 - Record each completed check on the report and in the refrigerant register, as the memo requires for a DREAL inspection.
+
+#### Leak checks offered to out-of-contract customers
+
+The same scan also covers machines without a contract. For those machines the check is a sale at the rate card's flat fee, €145 HT in Paris or €135 HT in Lyon. The [QHSE manager](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/14_responsable_qhse.md) says these checks are never offered today. The legal obligation rests on the customer.
+
+- **When to offer.** Brévane makes the offer when a visit is already planned at the site, so the check adds no extra trip. Today 1,484 out-of-contract machines at 5 t CO2e or more have a dated, overdue check (€212,550 HT at the rate card). Of 3,321 flagged machines including missing dates, 3,107 (94%) belong to customers with a completed visit in the last 12 months. 46 dated cases match customers on the 1–5 December schedule. Confirm the machine is at the same site, check the technician’s qualifications and recheck capacity for the extra 47 minutes before offering the work and again at acceptance.
+- **Acceptance.** Nothing is done or billed without the authorized buyer's acceptance, because the check is a priced sale. Pilo sends the offer on the job link before the visit, with the machine, refrigerant, charge, tonnes CO2e, last check date and price. On site, the technician can also propose it. A person authorized to approve prices then accepts on the technician's device with a single-use code. Otherwise the offer stays on the link.
+- **Missing date.** When the last check date is blank, Pilo makes no claim to the customer. The technician first checks the label or the register on site.
+- **After the check.** Record the accepted check on the same visit. Only after completion and signature, the draft bills the flat fee and never a second travel fee. The check is recorded on the report and in the refrigerant register.
 
 Apply actions only to the current plan version. Keep an audit entry for the trigger, inputs, outcome and any override. Replaying an event must leave one reservation, offer or notification per intended action. Release obsolete holds on cancellation or reassignment. Without verified quantity, travel time or qualifications, show *À confirmer* and identify the missing fact.
 
@@ -381,7 +404,7 @@ On installation, join [parts used](https://github.com/abhinxx/kaoly-hackathon-20
 
 1. Require a unique completed, resolved visit, exact customer and equipment match, a recorded replacement and matching manufacturer. Verify commissioning on or before replacement and replacement before the warranty anniversary. Allow 24 months for Polarys, Glacéo and Vulcane, 12 for Frigonord, Thermaline, Inoxa and Kalda. Exclude consumables. Route missing dates, uncertain compatibility or unclear ownership to verification.
 2. Suppress a new filing for any existing claim on the same visit and part, including pending and rejected claims. Check machine identity and prior claims before proceeding. Show the replacement date plus 60 calendar days as the deadline. Highlight the last seven days, flag day 60 as due today and archive expired opportunities.
-3. *Préparer la demande* assembles proof of installation, purchase cost and machine details. Require a nameplate photo for Glacéo, defective-part return for Vulcane and serial number for Frigonord or Thermaline. Show the manufacturer’s filing channel and any missing evidence. When the channel is email and the evidence is complete (Glacéo, Frigonord, Thermaline, Kalda), Pilo sends the claim automatically. It asks for that evidence at closeout (see [section 5](#5-mobile-report-and-signatures)). Otherwise it opens a *Réclamations pièces* ticket for finance: Polarys and Inoxa portals, a Vulcane part not yet returned, or missing evidence or dates. Finance reconciles every credit note.
+3. *Préparer la demande* assembles proof of installation, purchase cost and machine details. Require a nameplate photo for Glacéo, defective-part return for Vulcane and serial number for Frigonord or Thermaline. Show the manufacturer’s filing channel and any missing evidence. When the channel is email and the evidence is complete (Glacéo, Frigonord, Thermaline, Kalda), Pilo sends the claim automatically. It asks for that evidence at closeout (see [section 5](#5-mobile-report-and-signatures)). Otherwise it opens a *Réclamations pièces* ticket for finance: Polarys and Inoxa portals, a Vulcane part not yet returned, or missing evidence or dates. Read the manufacturers' replies in `achats@`, for example *acceptée. Un avoir de 179,40 € sera émis*. There are 80 in the export. Use them to update each claim's status and expected credit. Finance reconciles every credit note. Seven claims worth €1,567 were refused as late in the last 12 months, so track late refusals during the pilot.
 
 The initial scan finds **18 potential claims** across 16 Paris and two Lyon visits. For these single-part cases the catalog purchase cost plus €65 labor per case totals **€4,722.50 HT** before evidence checks. Four worth €1,085.65 have seven days or less left. Review Kalda `INT-IDF-2026-19110` and Polarys `INT-IDF-2026-18971` first. Both are due on 1 December (€274.11 combined).
 
@@ -411,7 +434,8 @@ The CFO's balance sheet shows €3.47M of trade receivables on 30 November. Expl
 
 | Step on 1 December 2026 | Invoices | Amount TTC | Who acts |
 |---|---:|---:|---|
-| First reminder due, 13+ days overdue and never reminded | 842 | €693,059 | Pilo sends |
+| First reminder candidates, 13+ days overdue, zero reminders recorded (Paris) | 623 | €543,792 | Apply holds and approvals before sending |
+| 13+ days overdue, blank reminder count (Lyon) | 219 | €149,267 | Finance checks `compta@` history, then Pilo continues the schedule |
 | Second or last reminder due | 0 | €0 | Pilo sends |
 | Formal notice due | 3 | €865 | Finance approves, never automatic |
 | Already past formal notice | 636 | €552,923 | Finance, collections |
@@ -423,6 +447,7 @@ The CFO's balance sheet shows €3.47M of trade receivables on 30 November. Expl
 - Chains and key accounts need a person's approval before each reminder. The [collections specialist](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/11_chargee_recouvrement.md) reports that chains threaten to leave when pushed. In Paris, €176,690 is overdue across 21 chain brands.
 - An invoice without a customer ID, 51 overdue invoices worth €35,046 in Sage, goes to finance for identification before any reminder.
 - Payment status comes only from Sage or EBP (`date_reglement` or `Réglée le`). A recorded payment stops the sequence. Pilo never processes payments. In the demo, replay payment dates on the controllable clock.
+- A blank Lyon reminder count means unknown, not zero. Check the `compta@` history before the first automatic reminder.
 - Rerunning the schedule must never send a step twice.
 
 **Lyon revenue at risk.** To size the leak, rebuild what each completed Lyon breakdown, return visit, leak check or absence should have cost. Use the rate card and the contract valid on the visit date: from the machine's equipment ID, or from the customer for free-text machines. Then compare with EBP. Of 6,902 invoices with a job reference, 90% match the rebuilt amount exactly. Most of the rest are covered visits that were overcharged. For visits from 20 October 2025 through 19 October 2026:
@@ -435,16 +460,20 @@ The CFO's balance sheet shows €3.47M of trade receivables on 30 November. Expl
 | Plausibly invoiced without a reference (same customer, within 60 days) | 814 | €158,869 |
 | No invoice found | 417 | €85,437 |
 | Covered by a contract but invoiced anyway | 214 | €39,478 |
+| Parts mentioned in notes with invoice matching estimated base (Dec 2025 to Nov 2026) | 306 | €58,346 |
 
-416 of the 417 uninvoiced visits have an entry date in Excel. The process breaks between re-entry and EBP, not in the van. This estimate assumes Lyon's single `Durée` is billable on-site time. It is broader than the [Facturation](#facturation--finance) scan, which keeps only unambiguous out-of-contract breakdowns. Use the scan as the actionable queue and this table as sizing only, never as collectible value.
+416 of the 417 unmatched visits have an entry date in Excel. Check the handoff from re-entry to EBP. This estimate assumes Lyon's single `Durée` is billable on-site time. It is broader than the [Facturation](#facturation--finance) scan, which keeps only unambiguous out-of-contract breakdowns. Use the scan as the actionable queue and this table as sizing only, never as collectible value.
 
 ### Measuring recovery
 
-Keep quote face value, possible billing gaps and potential warranty credits separate. Exclude them from the dispatch forecast below. Report incremental margin on won work, verified additional billings, cash received and posted supplier credits in separate columns. Reconcile by work order and cost line before attributing any gain. Never count the same repair as both additional dispatch capacity and a recovered sale.
+Keep quote face value, possible billing gaps and potential warranty credits separate. Exclude them from the dispatch scenarios in [BUSINESS.md](BUSINESS.md). Report incremental margin on won work, verified additional billings, cash received and posted supplier credits in separate columns. Reconcile by work order and cost line before attributing any gain. Never count the same repair as both additional dispatch capacity and a recovered sale.
 
 ## Data and synchronization
 
 Read the [source dictionary](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/SCHEMA.json). Use branch-qualified source IDs, employee numbers and equipment IDs. Parse Lyon semicolons, comma decimals and mixed dates. Deduplicate Paris visit IDs. Keep uncertain initials, missing job references and free-text equipment names visible for review.
+
+- **Parts in Lyon notes.** Extract part references such as `REGUL-FRI-100` from Lyon `Observations`. Across the export, 1,111 resolved Lyon visits cite a part without a parts row. Use the reference as a prompt for review only. Before including it in a draft, verify installation, quantity, the machine and coverage on the service date, customer agreement and any existing invoice or credit.
+- **Shared initials.** Four initials are shared at Vénissieux, including `DDE`, the initials of `E101` on `PLAN-2026-0001`, so that technician's Lyon history needs review.
 
 | Source | Purpose |
 |---|---|
@@ -492,7 +521,7 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 | 55–75 s | Switch to the Lyon replay on 4 December. Compare two 15:30 jobs requiring the same controller. Confirm pickup for Maison Morel and open the customer view. |
 | 75–95 s | Extend the preceding visit by 15 minutes. Watch the office and customer windows update. Start the final trip and show the location source and timestamp. |
 | 95–125 s | Arrive, tap *Début d'intervention* then *Fin d'intervention*, confirm the part and sign twice. The labor is billed per started half hour, and the draft lands in *Prêt à valider*. Contrast the Paris contract case. |
-| 125–160 s | Open Finance. Approve the batch and send through the outbox. Show €1.94M overdue, the 842 first reminders due and a disputed invoice whose reminders are paused. |
+| 125–160 s | Open Finance. Approve the batch and send through the outbox. Show €1.94M overdue, the 623 first reminder candidates in Paris and a disputed invoice whose reminders are paused. |
 | 160–180 s | Show the Lyon revenue at risk, the reporting baseline and the pilot offer. |
 
 For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon intervention* in the simulated SMS open the same customer view on a second phone or in a new tab. Keep verification codes in the judge’s simulated inbox. Share only the selected customer’s access within that replay. Never send real messages.
@@ -531,10 +560,14 @@ Unless a case specifies Saturday or on-call work, use a regular weekday slot for
 | Book the execution of signed quote `DLY-260388` twice | One visit for that quote version. The second attempt shows the existing appointment. |
 | No technician can meet a P1 deadline | No slot grid. The customer sees that dispatch has the request, and dispatch receives an immediate alert. |
 | Sign a clean contract repair, then a repair on a free-text machine | The first draft lands in *Prêt à valider*, the second in *À vérifier* with its reason. Approving the batch twice issues each draft once. |
-| Open `LY-F2026-03641` on 1 December | Due on 18 November, €237.60 TTC, never reminded. One first reminder goes to the outbox. Rerunning the schedule adds none. |
+| Review Lyon return `LY25-5656` (`411LY2378`, out of contract) | The notes say *CHANGÉ (REGUL-FRI-100)*. EBP invoice `LY-F2025-04099` bills €172.00 HT, matching two hours of return labor with no travel. Flag the €273.46 HT controller for verification. The note alone adds no draft line. A new Lyon closeout includes it only after confirmation and coverage checks. |
+| Open `FA2026-011415` on 1 December | Due on 14 November, €315.60 TTC, zero reminders recorded. This customer belongs to a chain. Hold the first reminder until finance approves it, then put it in the outbox once. Rerunning the schedule adds none. |
+| Open `LY-F2026-03641` on 1 December | Due on 18 November, €237.60 TTC, blank reminder count. No automatic reminder. Finance confirms the history first. |
 | Open disputed `LY-F2025-00340` | The customer claims contract coverage, and the invoice is still unpaid after four reminders. Pilo pauses reminders and routes it to finance. |
 | Advance the clock to a formal notice step | Pilo prepares the notice for finance approval. Nothing is sent automatically. |
 | Replay a payment date for a reminded invoice | The sequence stops. No later reminder is queued. |
+| Open Paris `PLAN-2026-0041` (`CLI-13286`, 4 December 10:00–12:00) | Out-of-contract `EQ-142913` holds 5.18 kg R404A (20.3 t CO2e), last checked 4 September 2025. After site and schedule confirmation, Pilo offers the check at €145 HT on the job link. If the buyer accepts, reserve 47 minutes. After the signed check, add €145 with no second travel fee. If the customer declines or does not answer, nothing is added. |
+| Open Paris `PLAN-2026-0078` (`CLI-11759`), which awaits a part | `EQ-125470` holds 19.7 kg R404A (77.3 t CO2e), so it needs a check every 6 months. Its last check was 6 February 2026. Recheck the site and capacity before making the offer when the visit is rescheduled. |
 | *Début d'intervention* 10:00, *Fin d'intervention* 11:05 on Saturday 5 December, first breakdown in Paris, no parts | Out of contract, €138 labor for 1 h 30, €69 surcharge and €79 travel total €286 HT. Essentiel covers travel, leaving €207 HT. Confort covers the visit and creates no draft. An on-call assignment that Saturday adds no second surcharge. |
 | Book a second preventive visit in the same contract year for an Essentiel customer, then for a Confort customer | Essentiel requires acceptance of out-of-contract travel and labor rates before booking. Confort includes the second visit with no draft. The third Confort visit requires acceptance of out-of-contract travel and labor rates. Parts follow each plan. |
 | Run the leak-check scan on 1 December | `EQ-100009` (Premium `CT-IDF-1491`, 21.87 kg R404A = 85.8 t CO2e, last check 5 September 2025) needs a check every 6 months and is proposed now. `EQ-106807` (Confort `CT-LY-0096`, 37.6 t, last check 10 July 2025) is overdue on the 12-month rule. Neither creates a draft, because every plan includes the check. |
@@ -559,7 +592,7 @@ Unless a case specifies Saturday or on-call work, use a regular weekday slot for
 | Who files warranty claims | The spec gives the claims to Finance. Today the parts and warranties buyer (`E140`) files them. | The buyer entered 72 of the 84 claims in the export and knows the manufacturer portals. The CFO says he has no visibility on credit notes. Under one option, Purchasing files the claims and Finance reconciles credit notes. |
 | Billing a part that the manufacturer reimburses | Decided for the pilot: keep current practice and bill the part according to the plan | To validate with the CFO or a lawyer. The warranty runs from the machine's commissioning, and Brévane sold 71 of the 84 machines with filed claims. |
 
-## Delivery and business case
+## Delivery
 
 **Build order.** The whole scope below ships in the hackathon MVP.
 
@@ -571,28 +604,6 @@ Unless a case specifies Saturday or on-call work, use a regular weekday slot for
 
 Keep outbound actions in the demo outbox. Next evaluate duration and parts predictions, then first-visit resolution. Supplier ordering, accounting writeback, background GPS, traffic feeds, predictive maintenance and payment processing come after the pilot.
 
-**Offer to Marion.** Proposed 30-day pilot for both branches at **€990 HT**, including setup, training and support. Offer continuation at €990 HT per month by explicit agreement, or €11,880 HT over 12 months. A 12-month commitment exceeds €10,000, so it needs the approval of the court-appointed administrator, Maître Claire Dorval, under the [safeguard procedure](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/procedure_sauvegarde_2026-10.md). Confirm that approval, and any other required spending approval, before commitment. No staffing change or guaranteed savings. The earlier €690 Paris-only model does not establish a two-branch return.
-
-Compare similar routes and workdays before and during the pilot. Track arrival inquiries per 100 visits, actual arrivals inside the departure estimate, visits without an estimate, trips blocked by missing parts, median report delay, signed jobs reaching billing the same day and disputed invoice rate. Keep the original estimate for scoring even after later updates. Separate faster invoicing from cash collected.
-
-At €100 incremental contribution per additional paid repair, ten extra repairs per month cover the subscription alone. Include any lost return labor, extra logistics and overtime before claiming net benefit. Renew only if verified incremental contribution and avoided costs cover the full pilot cost without worse service.
-
-### Baseline and first-year forecast
-
-Use the 12 months ending 30 November 2026. Filter service invoices by issue date and match each positive invoice to one completed visit by branch, exact job reference and customer. Exclude duplicate references and invoices dated before the visit. The [billing comparison](outputs/pilo-design/05-business.png) shows a median of 15 calendar days in Lyon (3,518 matches) and two in Paris (13,803). Among 2,897 Lyon records with an entry date between visit and invoice, the median delay from entry to billing alone was nine days. Assign each signed report to a finance reviewer and flag unresolved drafts the following day.
-
-The two service queues logged 4,758 answered calls with notes about arrival or delay (1,950), parts (1,847) or a missing appointment date (961). They took 234.5 hours. Pilot targets are a Lyon median of seven days or less to invoice and 25% fewer such calls per 100 visits, with no increase in disputes. At unchanged volume this would free about 59 hours annually. Count any time converted into paid work only once.
-
-| Scenario | Additional paid repairs per year | Annual net benefit after subscription |
-|---|---:|---:|
-| Downside | 36 | −€9,880 |
-| Base | 230 | €6,300 |
-| Upside | 517 | €31,780 |
-
-Each scenario applies €100 contribution per additional repair and the full €11,880 two-branch fee. At €20 less billed labor per avoided visit, preventing 80, 241 or 402 returns reduces billing by €1,600, €4,820 or €8,040 respectively. These are illustrative estimates, subject to demand, logistics costs and staff availability.
-
-The base case models Paris productivity only. Avoiding 15% of 1,606 matched parts returns, reducing other travel by 3% and saving two minutes on 70% of remaining reports would free about 1,036 hours. Converting half into paid work at 2.25 hours per repair yields 230 additional repairs. After the modeled loss of return labor, break-even rises to 167 extra repairs a year, about 14 per month.
-
-Lyon’s matched invoices total €875,215.27 including VAT. Moving each issue date up to seven days earlier, never earlier than two days after service, could release roughly €16,088 in working capital if payment dates shift equally. Sum invoice value times days saved and divide by 365. Exclude this timing benefit from annual profit.
+**Business case and offer.** See [BUSINESS.md](BUSINESS.md) for modeled savings, annual scenarios, the €790 HT monthly offer and pilot measures.
 
 **Submission.** Two teammates, a publicly testable guest URL, public repository, demo link and workflow diagram. Include the team name and links at the top of the README and submit the chart separately. Verify in a signed-out browser before the 17:30 Paris deadline. Follow the [submission rules](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/docs/04-rules-and-submission.md) and [judging criteria](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/docs/05-judging-and-scoring.md).

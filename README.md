@@ -1,6 +1,6 @@
 # Pilo · Atelier Froid
 
-[Product specification](SPEC.md) · [Collections checks](COLLECTIONS.md)
+[Product specification](SPEC.md) · [Business case](BUSINESS.md) · [Collections checks](COLLECTIONS.md)
 
 Open the dispatch board to review appointment conflicts and missing parts. The replay uses the synthetic Brévane export, Paris local time and simulated messages. Each guest has a separate in-memory workspace. Share the customer QR link to follow one visit in another browser.
 

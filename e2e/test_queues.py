@@ -291,7 +291,7 @@ def test_pilot_calculations(page: Page, base: str) -> None:
         "Scénarios",
     ]:
         expand(page, title)
-    for result in ["6222", "16 087,70", "31 780,00"]:
+    for result in ["6222", "16 087,70", "790,00", "9 480,00", "34 180,00"]:
         expect(page.locator("main")).to_contain_text(result)
 
 

@@ -24,7 +24,9 @@ def test_sizing_is_separate_from_replay_and_collections() -> None:
         "unmatched": 8_543_692,
         "covered": 3_947_784,
     }
-    assert [row[-1] for row in study["forecast"]] == [-988_000, 630_000, 3_178_000]
+    assert study["monthly"] == 79_000
+    assert study["annual"] == 948_000
+    assert [row[-1] for row in study["forecast"]] == [-748_000, 870_000, 3_418_000]
 
 
 def test_reporting_and_billing_have_distinct_cohorts() -> None:
