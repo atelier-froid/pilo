@@ -8,7 +8,7 @@ Pilo gives the customer, dispatcher, technician and finance team one answer that
 
 **Pilot objective.** Let any customer book a feasible slot for a described problem, give them a reliable arrival window, prevent avoidable trips and turn every signed report into an invoice draft the same day. Finance reviews drafts the same day, issues them within seven days, well before the month-end rule, and never lets work reach the six-week cutoff. Overdue invoices follow an automatic reminder schedule. Use the existing 44 Paris and 18 Lyon technicians, phones and business systems. All user-facing copy is in French. The following describes the proposed build and its acceptance criteria.
 
-**First action for the customer.** Open *Prendre rendez-vous*, choose the machine and the problem from Brévane's catalog and pick one of the slots Pilo offers. Pilo derives the priority and deadline internally. The customer never chooses or sees a priority level.
+**First action for the customer.** Open *Prendre rendez-vous*, choose the machine and the problem from Brévane's catalog and pick one of the slots Pilo offers. A contact whose booking rights staff have not yet confirmed submits the request instead and receives slots once the office verifies it (see [Customer access](#customer-access)). Pilo derives the priority and deadline internally. The customer never chooses or sees a priority level.
 
 **First action for dispatch.** Open *À traiter* to see which visits cannot go ahead, what Pilo has already protected and the decisions that need a person. A confirmed stock change or a technician delay should update the plan without anyone rebuilding the schedule.
 
@@ -134,7 +134,7 @@ flowchart TD
   K --> L[Finance review and handoff]
   C -->|Overdue or unanswered| Q[Sales review]
   J -->|Part installed| R[Check manufacturer warranty]
-  R -->|Potential claim| S[Purchasing reviews evidence]
+  R -->|Potential claim| S[Send automatically or open a claim ticket]
   L -->|No invoice confirmation| T[Reconcile with Sage or EBP]
   L -->|Issued| U[Email invoice and post it on the customer view]
   U --> V{Paid by due date?}
@@ -150,11 +150,11 @@ flowchart TD
 
 Pilo reads Brévane's external register of maintenance contracts and signed quotes. Today that means the contracts register and the Sellsy and EBP quotes. In the demo, read the exported [contracts](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/contrats/contrats_maintenance.csv) and [quotes](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/commerce/devis.csv). Treat a contract as valid only on dates between `date_debut` and `date_fin`, when the latter is set. Do not trust the installed base link alone. For example, the machines of `411LY2090` still point to Confort `CT-LY-1398`, which expired on 28 February 2025.
 
-Every customer can book. What they can book depends on their situation.
+Every customer can request a visit. A verified contact whose booking rights staff have confirmed for the site picks a slot at once. An unknown or unconfirmed contact submits the same described request without seeing any records. Once the office verifies the site and the contact's authority, Pilo sends the slots through the job link. What a customer can book depends on their situation.
 
 | Customer situation | What they can book | Price shown before booking |
 |---|---|---|
-| Active contract | Breakdowns, preventive visits and leak checks for machines linked to that contract. The plan allows one preventive visit per contract year for Essentiel and two for Confort and Premium, counted from the last renewal or start date. | Coverage according to the plan, for example *Déplacement et main-d'œuvre inclus* for Confort. A preventive visit beyond the allowance is shown at the out-of-contract price, which the customer must accept. |
+| Active contract | Breakdowns, preventive visits and leak checks for machines linked to that contract. Essentiel includes one preventive visit per contract year. Confort and Premium include two. | Show the plan coverage and remaining allowance for the service date. Beyond the allowance, show the travel and labor rates and require acceptance before booking. Parts follow the plan. |
 | Signed quote | Execution of that quote version. One accepted version creates exactly one visit. | The accepted amount HT |
 | Neither | An out-of-contract breakdown or leak check | Travel €79 in Paris or €69 in Lyon, labor €92 or €86 per hour per started half hour with a one-hour minimum, parts at catalog price, leak check €145 or €135. The customer must accept before booking. That acceptance becomes the basis for the invoice draft. |
 
@@ -180,7 +180,7 @@ The Paris history supports this split, measured on about 24,800 non-cancelled br
 
 **Deadline and slots.** Set the deadline to the earlier of the priority target and the [contract guarantee](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/conditions_contrats_2026.md). The guarantee is 48 business hours for Essentiel, 24 for Confort and four hours for a Premium P1. The guarantee applies to every breakdown covered by a contract, whatever its priority. Business hours are not defined in the export. The pilot assumes Monday to Friday, 08:00 to 17:30, for the guarantee clock and keeps this adjustable. Saturday is still a working day. The schedule holds 21 visits on Saturday 5 December 2026, including the E054 conflict.
 
-Offer only the standard slots (08:00–10:00, 10:00–12:00, 13:30–15:30, 15:30–17:30) that end before the deadline. Each offered slot needs an eligible technician who is working that day on the [roster](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/rh/planning_techniciens.csv), has capacity in the planned schedule and can travel from the adjacent stop. A P1 sees same-day slots only. Saturday slots follow the Saturday roster. Outside these slots use the on-call technician (`astreinte`). Before booking, show the +50% labor surcharge on any Saturday or on-call slot whenever labor is billable (see [Billing handoff](#6-billing-handoff)). If no slot meets the deadline, show no grid. Tell the customer the request has gone to dispatch and alert dispatch immediately. The chosen slot becomes a planned visit and follows the dispatch rules below.
+Offer only the standard slots (08:00–10:00, 10:00–12:00, 13:30–15:30, 15:30–17:30) that end before the deadline. Each offered slot needs an eligible technician who is working that day on the [roster](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/rh/planning_techniciens.csv), has capacity in the planned schedule and can travel from the adjacent stop. A P1 sees same-day slots only. Saturday slots follow the Saturday roster. Outside these slots use the on-call technician (`astreinte`). Before booking, show the [50% labor surcharge](#6-billing-handoff) for Saturday or on-call work whenever labor is billable. Recheck the selected slot and require fresh approval if its price changes. If no slot meets the deadline, show no grid. Tell the customer the request has gone to dispatch and alert dispatch immediately. The chosen slot becomes a planned visit and follows the dispatch rules below.
 
 #### Quotes
 
@@ -245,6 +245,17 @@ Replay [the 1–5 December schedule](https://github.com/abhinxx/kaoly-hackathon-
 | Work overruns or an offer expires | Recalculate later windows, invalidate obsolete offers and queue one update per affected customer. | Dispatch intervenes if no feasible option remains or a commitment must move. |
 | A signed report arrives | Reconcile actual usage, check coverage and existing invoices, then prepare a draft or an exception. | Finance checks disputed, incomplete or unusual charges and approves issuance. |
 
+#### Leak checks due under contract
+
+Brévane commits to perform the regulatory leak check for every contract customer ([refrigerant memo](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/memo_fluides_frigorigenes_2026.md)), and every plan includes it. Do not wait for the customer to book it.
+
+- Compute tonnes CO2 equivalent as charge in kg × GWP ÷ 1,000, with the memo's values: R404A 3,922, R134a 1,430, R452A 2,140, R449A 1,397, R290 3, R744 1.
+- A machine at 5 t or more needs a check every 12 months. At 50 t or more it needs one every 6 months.
+- For each machine linked to an active contract, compare `dernier_controle_etancheite` with that period. Propose a P3 visit to dispatch before it falls due.
+- Of machines with a known charge, 537 under contract are overdue or show no recorded check: 449 in Paris and 88 in Lyon. A blank date may also mean an unrecorded check, so confirm before booking.
+- When the charge is unknown (2,794 machines, 1,854 of them in Lyon), ask the technician to record charge and refrigerant at the next visit on that machine.
+- Record each completed check on the report and in the refrigerant register, as the memo requires for a DREAL inspection.
+
 Apply actions only to the current plan version. Keep an audit entry for the trigger, inputs, outcome and any override. Replaying an event must leave one reservation, offer or notification per intended action. Release obsolete holds on cancellation or reassignment. Without verified quantity, travel time or qualifications, show *À confirmer* and identify the missing fact.
 
 #### A decision a judge can verify in 60 seconds
@@ -284,7 +295,7 @@ Prefill the work order, machine, technician, timestamps and reserved part. Let t
 | Résolu | Confirm installed parts. Decrement consumed stock once and release unused firm or provisional reservations. Check manufacturer warranty (below). Prepare the invoice draft after both signatures. |
 | Contre-visite · *Pièce manquante* | Record the reference or flag it for identification. Draft the invoice for this first visit now: travel and labor out of contract, labor only under Essentiel, nothing under Confort or Premium. Paris already invoices 94% of out-of-contract first visits ending in a part to order this way. Search vans, depots and the other branch, then create a purchase request if needed. On confirmed receipt, offer the customer new slots with the original priority. Today the median gap to the return is four days (90th percentile: 11). |
 | Contre-visite · *Besoin d'un technicien confirmé* | Record the reason. Offer the return to a senior in the matching trade first. Keep the work order open. |
-| Contre-visite · *Remplacement nécessaire* | Start a replacement quote with the diagnosis attached. |
+| Contre-visite · *Remplacement nécessaire* | Start a replacement quote with the diagnosis attached. Bill this visit as a breakdown according to the plan. Only a scheduled pre-quote visit (`visite_devis`) is free under the rate card. In Paris, all 484 completed pre-quote visits were free, while 291 of 302 out-of-contract breakdowns ending in a quote were invoiced. |
 | Client absent | Record the attempted visit and offer the customer new slots at once. Draft travel only (€79 Paris, €69 Lyon) out of contract. Draft nothing under a contract. Today 20% of out-of-contract absences in Paris were billed as labor instead of travel, and 11% were not billed at all. |
 
 A return visit never bills travel. Return labor is billed only out of contract, and parts follow the plan.
@@ -309,8 +320,8 @@ The technician signs the visit report. The customer reviews the work, parts and 
 Apply the [contract terms](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/conditions_contrats_2026.md) and [rate card](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/grille_tarifaire_2026.md) to verified work. Show each calculation and its source. Use integer cents, display HT and TTC separately and check existing invoices before creating a draft.
 
 - On a first breakdown all active plans include travel. Confort and Premium include labor. Premium includes parts. Out-of-contract travel is €79 in Paris or €69 in Lyon. Labor is €92 or €86 per hour respectively, with a one-hour minimum and each started half-hour billed.
-- **Saturday and on-call surcharge.** Add 50% to billable labor when the work happens on a Saturday or during an on-call (`astreinte`) intervention. The [rate card](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/grille_tarifaire_2026.md) sets this rule. It applies to out-of-contract labor and to Essentiel labor, and never to labor the plan includes. Show it as a separate line with its source, computed on the labor after the started-half-hour and one-hour-minimum rules. The rate card notes the surcharge is rare and absent from the exports, so historical invoices cannot validate it.
-- **Preventive visits.** A preventive visit within the plan's annual allowance (one for Essentiel, two for Confort and Premium) creates no draft. Each visit beyond it is billed out of contract: travel and labor from the rate card, since the card has no preventive flat fee, plus parts according to the plan. Accepting that price before booking is the basis for the draft.
+- **Saturday and on-call surcharge.** For new work on Saturday or on call (`astreinte`), apply the rate card’s 50% surcharge once, even when both conditions apply. Calculate it on billable labor after the minimum and rounding rules, including chargeable Essentiel labor. Show the amount and source on a separate line. Exclude covered labor, travel, parts and flat fees. The exports do not track this surcharge. Keep the historical invoice comparisons and revenue estimates at base rates and never infer an undercharge from a Saturday date alone.
+- **Preventive visits.** Count visits against the contract year starting at the latest renewal (`dernier_renouvellement`) or the contract start (`date_debut`). Include one visit for Essentiel and two for Confort or Premium. A visit within the allowance creates no draft. Regulatory leak checks are included separately and never consume the allowance. The rate card lists no preventive flat fee. For additional visits the pilot uses out-of-contract travel and labor rates, including any applicable surcharge, and keeps parts coverage under the plan. Base the draft on the rates accepted before booking and the signed report.
 - Never bill travel twice. Return labor is chargeable only outside a contract. Verify parts against the approved scope and catalog. Flag possible manufacturer claims separately. A contract customer pays nothing for absence. Review out-of-contract travel charges for an absence.
 - Route unknown coverage, ambiguous prior bills, changed prices or a disputed report to finance. A fully covered repair closes with a service record. Flag unsigned or unbilled work before month-end and the six-week cutoff.
 - Finance approves the handoff to Sage in Paris or EBP in Lyon. A production invoice appears after the accounting system confirms issuance. In the demo show a labeled draft and a simulated handoff only.
@@ -476,7 +487,7 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 
 | Time | Show on the hosted app |
 |---|---|
-| 0–25 s | As Premium customer `411LY1886`, report that ice machine `EQ-275562` makes no ice, with goods at risk. Only same-day slots appear. Switch to out-of-contract `411LY1704` and show the price to accept before booking. |
+| 0–25 s | As Premium customer `411LY1886`, whose contact was verified through the simulated inbox before the demo, report that ice machine `EQ-275562` makes no ice, with goods at risk. Only same-day slots appear. Switch to out-of-contract `411LY1704` and show the price to accept before booking. |
 | 25–55 s | Open the E054 conflict. Change available stock and show which visits Pilo protects, which remain blocked and why. |
 | 55–75 s | Switch to the Lyon replay on 4 December. Compare two 15:30 jobs requiring the same controller. Confirm pickup for Maison Morel and open the customer view. |
 | 75–95 s | Extend the preceding visit by 15 minutes. Watch the office and customer windows update. Start the final trip and show the location source and timestamp. |
@@ -487,6 +498,8 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon intervention* in the simulated SMS open the same customer view on a second phone or in a new tab. Keep verification codes in the judge’s simulated inbox. Share only the selected customer’s access within that replay. Never send real messages.
 
 ### Source cases and acceptance tests
+
+Unless a case specifies Saturday or on-call work, use a regular weekday slot for the new billing examples.
 
 | Action | Required result |
 |---|---|
@@ -522,8 +535,11 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 | Open disputed `LY-F2025-00340` | The customer claims contract coverage, and the invoice is still unpaid after four reminders. Pilo pauses reminders and routes it to finance. |
 | Advance the clock to a formal notice step | Pilo prepares the notice for finance approval. Nothing is sent automatically. |
 | Replay a payment date for a reminded invoice | The sequence stops. No later reminder is queued. |
-| *Début d'intervention* 10:00, *Fin d'intervention* 11:05 on Saturday 5 December, Paris, out of contract | Labor 1 h 30 = €138 HT plus a separate +50% line of €69, plus €79 travel. Under Confort, no labor and no surcharge. |
-| Book a second preventive visit in the same contract year for an Essentiel customer, then for a Confort customer | Essentiel: out-of-contract price shown and accepted before booking, and its draft bills travel and labor. Confort: the second visit is still included and creates no draft. A third Confort visit is priced out of contract. |
+| *Début d'intervention* 10:00, *Fin d'intervention* 11:05 on Saturday 5 December, first breakdown in Paris, no parts | Out of contract, €138 labor for 1 h 30, €69 surcharge and €79 travel total €286 HT. Essentiel covers travel, leaving €207 HT. Confort covers the visit and creates no draft. An on-call assignment that Saturday adds no second surcharge. |
+| Book a second preventive visit in the same contract year for an Essentiel customer, then for a Confort customer | Essentiel requires acceptance of out-of-contract travel and labor rates before booking. Confort includes the second visit with no draft. The third Confort visit requires acceptance of out-of-contract travel and labor rates. Parts follow each plan. |
+| Run the leak-check scan on 1 December | `EQ-100009` (Premium `CT-IDF-1491`, 21.87 kg R404A = 85.8 t CO2e, last check 5 September 2025) needs a check every 6 months and is proposed now. `EQ-106807` (Confort `CT-LY-0096`, 37.6 t, last check 10 July 2025) is overdue on the 12-month rule. Neither creates a draft, because every plan includes the check. |
+| An unverified contact books in Lyon | The request is saved without revealing records. No slot grid appears until the office confirms the site and the contact's authority, then the slots arrive through the job link. |
+| *Contre-visite · Remplacement nécessaire* out of contract in Paris, 45 minutes on site | The visit is billed as a breakdown: €79 travel plus one hour of labor (€92). The replacement quote follows separately. |
 | Two eligible technicians tap *Accepter* on the same offer | The first wins. The second sees *Mission déjà prise*. One assignment, one reservation. |
 | Offer a blocking ice-machine fault in Lyon | The first circle holds seniors in the matching trade only and shows the *Intervention délicate* badge. Without acceptance, the second circle opens after the P1 delay. No junior receives it first. |
 | A provisional predicted part competes with a return's `piece_attendue` | The firm reservation wins. The provisional hold moves or drops. A depot's last unit is never held provisionally. |
@@ -540,6 +556,7 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 |---|---|---|
 | What to simplify to ship everything by 17:30 | Recommended: simulate the moving technician marker with a clearly labeled position. Keep *Encore 15 min* and ETA recalculation. | Live foreground location on a test phone is the hardest part to make reliable. |
 | Who reviews drafts | Each branch's own accountant (billing assistant in Paris, branch accountant in Lyon), or one shared queue owned by the Paris billing assistant | Under the hiring freeze, a shared queue adds Lyon volume to one person in Paris. |
+| Who files warranty claims | The spec gives the claims to Finance. Today the parts and warranties buyer (`E140`) files them. | The buyer entered 72 of the 84 claims in the export and knows the manufacturer portals. The CFO says he has no visibility on credit notes. Under one option, Purchasing files the claims and Finance reconciles credit notes. |
 | Billing a part that the manufacturer reimburses | Decided for the pilot: keep current practice and bill the part according to the plan | To validate with the CFO or a lawyer. The warranty runs from the machine's commissioning, and Brévane sold 71 of the 84 machines with filed claims. |
 
 ## Delivery and business case
@@ -554,7 +571,7 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 
 Keep outbound actions in the demo outbox. Next evaluate duration and parts predictions, then first-visit resolution. Supplier ordering, accounting writeback, background GPS, traffic feeds, predictive maintenance and payment processing come after the pilot.
 
-**Offer to Marion.** Proposed 30-day pilot for both branches at **€990 HT**, including setup, training and support. Offer continuation at €990 HT per month by explicit agreement, or €11,880 HT over 12 months. Confirm required spending approvals before commitment. No staffing change or guaranteed savings. The earlier €690 Paris-only model does not establish a two-branch return.
+**Offer to Marion.** Proposed 30-day pilot for both branches at **€990 HT**, including setup, training and support. Offer continuation at €990 HT per month by explicit agreement, or €11,880 HT over 12 months. A 12-month commitment exceeds €10,000, so it needs the approval of the court-appointed administrator, Maître Claire Dorval, under the [safeguard procedure](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/procedure_sauvegarde_2026-10.md). Confirm that approval, and any other required spending approval, before commitment. No staffing change or guaranteed savings. The earlier €690 Paris-only model does not establish a two-branch return.
 
 Compare similar routes and workdays before and during the pilot. Track arrival inquiries per 100 visits, actual arrivals inside the departure estimate, visits without an estimate, trips blocked by missing parts, median report delay, signed jobs reaching billing the same day and disputed invoice rate. Keep the original estimate for scoring even after later updates. Separate faster invoicing from cash collected.
 

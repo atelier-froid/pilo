@@ -6,6 +6,7 @@ from typing import Any
 
 import dispatch
 import predictions
+import roads
 
 Row = dict[str, Any]
 Form = Mapping[str, str]
@@ -40,7 +41,7 @@ def _window(now: datetime, job: Row, prior: list[Row]) -> tuple[datetime, dateti
     # A recorded departure replaces the whole approach to the previous stop.
     start, _ = _slot(job)
     if job.get("phase") == "driving":
-        leave = job.get("earliest_departure", job["departed"])
+        leave: datetime = job.get("earliest_departure") or job["departed"]
     else:
         leave = now
         # Carry overruns through consecutive visits, consuming any gap first.
@@ -55,7 +56,7 @@ def _window(now: datetime, job: Row, prior: list[Row]) -> tuple[datetime, dateti
             finish = work_end + slip + (12 + stop.get("delay", 0)) * MIN
         if finish:
             leave = max(now, finish - 12 * MIN) + 3 * MIN
-    center = max(start, leave + job.get("minutes", 14) * MIN)
+    center = max(start, leave + roads.minutes(job, prior) * MIN)
     return max(start, center - 5 * MIN), center + 5 * MIN
 
 
@@ -73,6 +74,18 @@ def _predecessors(route: list[Row], job: Row) -> list[Row]:
 def info(s: Row, job: Row) -> Row:
     """Derive both views from the same clock, without mutating on a read."""
     now = s["now"]
+    if not job.get("creneau_prevu"):
+        return {
+            "status": "À planifier",
+            "eta": "Horaire à confirmer",
+            "marker": False,
+            "source": "Retour non planifié",
+            "ready": False,
+            "previous": "",
+            "offer": None,
+            "risk": True,
+            "minutes": 0,
+        }
     phase = job.get("phase", "planned")
     route = _route(s, job)
     prior = _predecessors(route, job) if phase != "cancelled" else []
@@ -133,7 +146,8 @@ def info(s: Row, job: Row) -> Row:
         "suggestions": predictions.suggestions(job),
         "duration": dispatch.duration(job),
         "firm": firm,
-        "minutes": job.get("minutes", 14),
+        "minutes": roads.minutes(job, prior),
+        "leg": roads.leg(job, prior),
         "risk": risk,
     }
 
@@ -319,6 +333,8 @@ def handle(s: Row, f: Form) -> None:
     job = s["jobs"].get(f.get("job", ""))
     if not job or job.get("phase") in ("arrived", "signed", "cancelled"):
         raise ValueError("Cette visite est introuvable ou déjà terminée.")
+    if not job.get("creneau_prevu"):
+        raise ValueError("Confirmez le créneau du retour au préalable.")
     action, tech = f.get("action"), f.get("tech")
     now, offer = s["now"], job.get("offer")
     driving = job.get("phase") == "driving"
@@ -351,7 +367,7 @@ def handle(s: Row, f: Form) -> None:
             predictions.release(s, job)
             job.update(phase="cancelled")
         s["alerts"].pop("offer:" + job["planif_id"], None)
-        for field in ("fix", "offer", "available", "capacity_tech", "nearby", "departed", "earliest_departure"):
+        for field in ("fix", "offer", "available", "capacity_tech", "nearby", "departed", "earliest_departure", "drive_origin", "drive_depot", "drive_minutes"):
             job.pop(field, None)
         job.update(held=False, picked=False)
         if ref in s.get("supply", {}):
@@ -384,11 +400,14 @@ def handle(s: Row, f: Form) -> None:
         if f.get("location") not in ("manual", "simulated"):
             raise ValueError("Choisir le mode de localisation.")
         prior = _predecessors(_route(s, job), job)
+        leg = roads.leg(job, prior)
+        duration = roads.minutes(job, prior)
         earliest = now
         if any(j.get("delay") and j.get("phase") != "signed" for j in prior):
             _, high = _window(now, job, prior)
-            earliest = max(now, high - (5 + job.get("minutes", 14)) * MIN)
-        job.update(phase="driving", departed=now, earliest_departure=earliest)
+            earliest = max(now, high - (5 + duration) * MIN)
+        job.update(phase="driving", departed=now, earliest_departure=earliest,
+                   drive_minutes=duration, drive_origin=leg["origin"], drive_depot=leg["depot"])
         if f["location"] == "simulated":
             job["fix"] = now
         view = info(s, job)

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr"><head>{% include 'head.html' %}<title>Ma demande · Pilo</title></head>
+<body><main class="phone stack">
+  <div class="row"><span class="brand">Pilo</span><small>Ma demande</small></div>
+  {% if error %}<p class="notice warn" role="alert">{{error}}</p>{% endif %}
+  {% if received %}
+  <h1>Demande reçue</h1>
+  {% elif confirmed %}
+  <h1>Rendez-vous confirmé</h1>
+  <p class="notice ok">{{appointment}}</p>
+  {% if tracking %}<a class="primary" href="/suivi/{{tracking}}">Mon intervention</a>{% endif %}
+  {% else %}
+  <small>Demande {{reference}}</small>
+  <h1>{{site_name}}</h1>
+  <strong>{{machine}}</strong>
+  {% if goods_question %}
+  <h2>Avez-vous de la marchandise dans la machine, ou êtes-vous en plein service ?</h2>
+  <form method="post" class="stack">
+    <input type="hidden" name="action" value="goods">
+    <button name="goods" value="oui">Oui</button>
+    <button name="goods" value="non">Non</button>
+  </form>
+  {% elif no_slots %}
+  <p class="notice warn">Aucun créneau disponible dans le délai. Votre demande a été transmise au planning.</p>
+  {% else %}
+  {% for line in price_lines %}<p>{{line}}</p>{% endfor %}
+  {% if on_call %}<p>Samedi · main-d’œuvre majorée de 50 % à {{on_call.labor_effective_hourly|money}}/h HT. Minimum {{on_call.total|money}} HT. Votre accord couvre les deux tarifs selon le créneau choisi.</p>{% endif %}
+  {% if not price_accepted %}
+  <h2>Accepter le tarif hors contrat</h2>
+  {% if code_sent %}
+  <form method="post" class="stack">
+    <label>Code reçu<input name="code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code"></label>
+    <small>Code valable dix minutes pour ce tarif.</small>
+    <button class="primary" name="action" value="accept_price">Accepter ce tarif</button>
+  </form>
+  {% endif %}
+  <form method="post"><button name="action" value="request_price_code" class="{{'primary' if not code_sent}}">{{'Renvoyer le code' if code_sent else 'Recevoir un code de validation'}}</button></form>
+  {% else %}
+  <h2>Choisir un créneau</h2>
+  <form method="post" class="stack">
+    <input type="hidden" name="action" value="book">
+    {% for item in slots %}<button name="slot" value="{{item.value}}">{{item.label}}{{' · astreinte' if item.surcharge}}</button>{% endfor %}
+  </form>
+  {% endif %}
+  {% endif %}
+  {% endif %}
+</main></body></html>

@@ -5,16 +5,57 @@
 <body data-version="{{s.version}}" data-watch="workspace">
 {% macro guard() %}<input type="hidden" name="guard" value="{{s.guard}}"><input type="hidden" name="version" value="{{s.version}}">{% endmacro %}
 <header><a class="brand" href="/">Pilo</a>
-<nav>{% for key,label in pages.items() %}<a class="{{'active' if key==page}}" href="/{{key}}{% if key=='tech' and jid is defined %}?job={{jid}}{% endif %}">{{label}}</a>{% endfor %}</nav>
-<details class="clock"><summary>Simulation · {{s.now.strftime('%d/%m · %H:%M')}}</summary>
-<form method="post" class="stack">{{guard()}}<label>Horloge de Paris<input type="datetime-local" name="when" value="{{s.now.strftime('%Y-%m-%dT%H:%M')}}"></label><button name="action" value="clock">Avancer</button>
-<button name="action" value="reset_replay" formnovalidate>Réinitialiser la démo</button></form></details>
+<button type="button" class="menu" aria-controls="sections" aria-expanded="false" hidden>Menu</button>
+{% set active_job = jid|default(job_id|default('')) %}
+{% set extras = ('access', 'leaks', 'office', 'pilot') %}
+<nav id="sections" aria-label="Sections">
+  <a href="/" {{'aria-current=page' if page=='dispatch'}}>Planning</a>
+  <a href="/tech{% if active_job %}?job={{active_job}}{% endif %}" {{'aria-current=page' if page in ('tech','field')}}>Terrain</a>
+  <a href="/booking" {{'aria-current=page' if page=='booking'}}>Rendez-vous</a>
+  <a href="/finance" {{'aria-current=page' if page=='finance'}}>Finance</a>
+  <details class="more">
+    <summary>{{pages[page] if page in extras else 'Plus'}}</summary>
+    <div class="popover">
+    {% for key in extras %}<a {{'aria-current=page' if key==page}} href="/{{key}}">{{pages[key]}}</a>{% endfor %}
+    </div>
+  </details>
+</nav>
+<details class="clock">
+  <summary>Simulation · {{s.now.strftime('%d/%m · %H:%M')}}</summary>
+  <div class="popover stack">
+    {% set current = s.now.strftime('%Y-%m-%dT%H:%M') %}
+    <form method="post" class="stack">{{guard()}}
+      <label>Horloge de Paris<input type="datetime-local" name="when" required min="{{current}}" max="2027-04-01T00:00" value="{{current}}"></label>
+      <button name="action" value="clock">Avancer</button>
+    </form>
+    <hr>
+    <strong>Scénarios</strong>
+    <a href="/?job=PLAN-2026-0009">Conflit E054</a>
+    <a href="/?job=PLAN-2026-0008">Paris · Confort</a>
+    <a href="/?job=PLAN-2026-0031">Lyon · Maison Morel</a>
+    {% if current < '2026-12-04T15:10' %}
+    <form method="post" action="/?job=PLAN-2026-0031">{{guard()}}
+      <input type="hidden" name="when" value="2026-12-04T15:10">
+      <button name="action" value="clock">Passer au 4 déc. à 15 h 10</button>
+    </form>
+    {% endif %}
+    <hr>
+    <form method="post" class="reset">{{guard()}}
+      <button name="action" value="reset_replay">Réinitialiser la démo</button>
+    </form>
+  </div>
+</details>
 </header>
 <main>
 {% for message in get_flashed_messages() %}<p role="alert" class="notice warn">{{message}}</p>{% endfor %}
-{% include page+'.html' %}
-<details class="card"><summary>Envois simulés · {{s.outbox|length}}</summary>
-{% for key,msg in s.outbox.items() %}<p>{{msg}} {% if key in s.links %}<a target="_blank" rel="noopener" href="/suivi/{{s.links[key].token}}">Suivre mon intervention</a>{% endif %}</p>{% endfor %}</details>
-<details class="card"><summary>Journal de la démonstration</summary>
+{% for key,msg in s.inbox.items() if key in s.links and s.now<s.links[key].expires %}
+{% if loop.first %}<section class="notice"><strong>SMS simulés · codes de vérification</strong>{% endif %}
+<p>{{msg}}</p>{% if loop.last %}</section>{% endif %}{% endfor %}
+{% include 'report.html' if page=='field' else 'followup.html' if page=='office' else page+'.html' %}
+{% if s.outbox %}<details class="card"><summary>Envois simulés · {{s.outbox|length}}</summary>
+{% for key,msg in s.outbox.items()|list|reverse if page=='finance' or not key.startswith('reminder:') %}<p>{{msg}} {% if key in s.links and s.now<s.links[key].expires %}<a target="_blank" rel="noopener" href="/suivi/{{s.links[key].token}}">Suivre mon intervention</a>{% endif %}</p>{% endfor %}
+{% if page!='finance' and 'finance' in s %}<a href="/finance">Consulter les relances dans Finance</a>{% endif %}</details>{% endif %}
+{% if s.audit %}<details class="card"><summary>Journal de la démonstration</summary>
 {% for stamp,actor,event,ref,v,reason in s.audit|reverse %}<p>{{stamp.strftime('%d/%m %H:%M')}} · {{pages.get(actor,'Client')}} · {{ref}} · {{event}} · v{{v}} {{reason}}</p>{% endfor %}</details>
+{% endif %}
 </main></body></html>
