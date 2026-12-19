@@ -274,7 +274,6 @@ def board(s: dict, args: dict) -> dict:
     jid = args.get("job", MOREL)
     if jid not in jobs:
         abort(404)
-    job = jobs[jid]
     scan = dispatch.scan(jobs)
     conflicts = {i for group in scan["overlaps"] for i in group}
     query = args.get("q", "").casefold()
@@ -314,7 +313,7 @@ def board(s: dict, args: dict) -> dict:
     ids.sort(key=rank)
     if ids and jid not in ids:
         jid = ids[0]
-        job = jobs[jid]
+    job = jobs[jid]
     part = job["piece_attendue"]
     return {
         "job": job,

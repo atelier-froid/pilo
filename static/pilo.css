@@ -413,7 +413,7 @@ a.metric[aria-current] { background: var(--cream); border-color: var(--orange) }
   #sections > a, #sections .more a { flex: 1 1 50%; justify-content: center }
   #sections .more { display: contents }
   #sections .more summary { display: none }
-  #sections .more .popover { display: flex; position: static; flex: 1 1 100%; flex-wrap: wrap; box-shadow: none; padding: 0; border: 0 }
+  #sections .more .popover { display: flex; width: 100%; position: static; flex: 1 1 100%; flex-wrap: wrap; box-shadow: none; padding: 0; border: 0 }
   nav a.active::after, nav a[aria-current="page"]::after { inset-inline: 2px }
   main { margin-top: 14px }
   .phone { padding: 13px; gap: 10px }

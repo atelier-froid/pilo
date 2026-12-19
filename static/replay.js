@@ -24,6 +24,13 @@ document.addEventListener('click', event => {
   if (event.target.closest('header .menu')) adaptNavigation()
   if (!event.target.closest('#sections, header .menu')) menu?.setAttribute('aria-expanded', 'false')
 })
+document.addEventListener('focusin', event => {
+  const panel = event.target.closest('header details')
+  const inMenu = event.target.closest('#sections, header .menu')
+  if (inMenu && menu?.getAttribute('aria-expanded') === 'true') return
+  closePanels(panel)
+  if (!inMenu) menu?.setAttribute('aria-expanded', 'false')
+})
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return
   const panel = document.querySelector('header details[open] > summary')
