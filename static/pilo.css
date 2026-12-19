@@ -295,10 +295,15 @@ main:has(> .phone) > details.card { width: min(100%, 480px); margin-inline: auto
   .plan-search button[type=submit] span { display: none }
   .plan-search button[type=submit] svg { display: block }
   .plan-search button[aria-controls] { grid-column: 1 / -1; grid-row: 2 }
-  .plan-search select[name=day] { grid-column: 2 / -1 }
   .plan-search:has([aria-expanded=false]):not(:has(> select option:checked:not([value=""]))) > select { display: none }
-  #more-filters { grid-row: 4; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #more-filters { grid-row: auto; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #more-filters label:has([name=assignee]) { grid-column: 1 / -1; grid-row: 1 }
+  .plan-search:has([aria-expanded=true]) button[type=submit] { grid-column: 1 / -1; grid-row: 6 }
+  .plan-search:has([aria-expanded=true]) button[type=submit] span { display: inline }
+  .plan-search:has([aria-expanded=true]) button[type=submit] svg { display: none }
+  .plan-search:has([aria-expanded=true]) input[type=search] { grid-column: 1 / -1 }
   .plan-search select { padding-inline: 5px; font-size: .89rem }
+  .plan-search > select { grid-column: 1 / -1 }
   .lanes { gap: 8px; scroll-snap-type: x mandatory }
   .lane { flex-basis: 87% }
   .lane:only-child { flex-basis: 100% }
@@ -510,7 +515,7 @@ a.metric[aria-current] { background: var(--cream); border-color: var(--orange) }
   .row { gap: 8px }
   .toolbar > form[role=search] { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr) auto }
   .toolbar > form[role=search] > :is(input, details[open], a) { grid-column: 1 / -1 }
-  .toolbar > form[role=search] select { flex: 1 1 145px }
+  .toolbar > form[role=search] select { flex: 1 1 180px }
   .toolbar > form[role=search] > details[open] + button { grid-column: 1 / -1 }
   .row > label { flex: 1 1 140px }
   .row > a, .toolbar > a, .phone a:not(.stop) {

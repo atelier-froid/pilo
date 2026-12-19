@@ -98,7 +98,8 @@ def test_unknown_filters_are_ignored_and_links_retain_the_selected_visit():
 def test_replay_progress_and_unassigned_returns():
     state = fresh()
     job = state["jobs"][MOREL]
-    job.update(date_prevue="", creneau_prevu="", statut="a_planifier")
+    job.update(date_prevue="", creneau_prevu="", statut="a_planifier", intervention_origine=None)
+    assert MOREL in board(state, {"q": "morel"})["ids"]
     assert MOREL in board(state, {})["lanes"]["attention"]
     job.update(
         date_prevue="2026-12-04",

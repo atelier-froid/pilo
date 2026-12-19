@@ -47,7 +47,7 @@ def _search_text(job: dict, staff: dict[str, str]) -> str:
         "equipement_id",
         "intervention_origine",
     )
-    values = [job.get(key, "") for key in fields]
+    values = [str(job.get(key) or "") for key in fields]
     values.append(staff.get(job["technicien"], ""))
     return _fold(" ".join(values))
 
