@@ -55,6 +55,21 @@ def arrive(job_id: str, *, perform_work: bool = True) -> dict:
     return state
 
 
+def test_started_minute_matches_form_and_signatures():
+    job = "PLAN-2026-0145"
+    state = arrive(job,perform_work=False)
+    act(state,"start_labor",job)
+    state["now"] += timedelta(hours=1,seconds=1)
+    act(state,"end_labor",job)
+    minutes = field.context(state,{"job":job})["default_elapsed"]
+    assert minutes == 61
+    act(state,"sign_technician",job,elapsed_min=str(minutes),tech_signature="Technicien")
+    act(state,"sign_customer",job,customer_signature="Client")
+    assert state["reports"][job]["measured_min"] == 61
+    assert state["reports"][job]["corrected_min"] is None
+    assert state["drafts"][f"BRO-{job}"]["total"] == 7900+13800
+
+
 @pytest.mark.parametrize(("minutes", "labor"), [(65, 13800), (25, 9200)])
 def test_paris_clock_excludes_travel_and_rounds_up(minutes: int, labor: int) -> None:
     job = "PLAN-2026-0145"
