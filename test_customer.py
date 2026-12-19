@@ -31,7 +31,16 @@ def replay() -> dict:
     }
     return {
         "now": now,
-        "jobs": {JID: dict(job, phase="arrived", picked=True)},
+        "jobs": {
+            JID: dict(
+                job,
+                phase="arrived",
+                picked=True,
+                arrived=now - timedelta(minutes=65),
+                labor_start=now - timedelta(minutes=65),
+                labor_end=now,
+            )
+        },
         "links": links,
         "inbox": {},
         "audit": [],
