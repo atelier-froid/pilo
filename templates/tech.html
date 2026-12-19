@@ -1,15 +1,24 @@
 {% from 'actions.html' import act,route,delays with context %}
 <section class="phone stack">
-<strong>{{staff.get(job.technicien)}} · {{job.technicien}}</strong>
+{% set viewer=request.args.get('tech') or (info.offer.techs|first if info.offer else job.technicien) %}
+{% if viewer %}<strong>{{staff.get(viewer,viewer)}} · {{viewer}}</strong>{% endif %}
 <h2>{{'Nouvelle mission' if info.offer else info.status}}</h2>
 <h1>{{job.client_nom}}</h1><strong>{{address[0]}} · {{address[1]}}</strong>
 {% if job.phase not in ('arrived','signed','cancelled') %}{{route()}}{% endif %}
 <strong>{{job.date_prevue[8:]}} déc. · {{job.creneau_prevu}}</strong>
 <small>{{job.equipement_id}} · {{jid}} · {{job.intervention_origine}}</small>
+{% if info.difficult %}<div><span class="badge warn">Intervention délicate</span></div>{% endif %}
+{% if job.symptom %}<p>{{job.machine_type}} · {{job.symptom}}</p>{% endif %}
+{% if job.reservation %}<p class="notice ok">Réservation {{'provisoire' if job.reservation.provisional else 'ferme'}} · {{job.reservation.ref}} · {{job.reservation.location}}</p>{% endif %}
+{% if viewer==job.technicien %}{% include 'transfer.html' %}{% endif %}
+{% if info.suggestions %}<details open><summary>Pièces suggérées</summary>{% for part in info.suggestions %}<p>{{part.ref}} · {{part.location}}</p>{% endfor %}</details>{% endif %}
 {% if job.piece_attendue %}<div class="notice {{'ok' if job.picked else 'warn'}}">{{'Pièce récupérée' if job.picked else 'Pièce à retirer' if job.held or jid not in scan.waiting else 'Pièce attendue'}} · {{job.piece_attendue}}</div>{% endif %}
 {% if info.offer %}
-<strong>{{staff.get(info.offer.tech)}} · avant {{info.offer.expires.strftime('%H:%M')}}</strong>
-{{act('accept','Accepter la mission',info.offer.tech,'primary')}}{{act('decline','Indisponible',info.offer.tech)}}
+<strong>Cercle {{info.offer.circle}} · avant {{info.offer.expires.strftime('%H h %M')}}</strong>
+{% if viewer in info.offer.techs %}
+{{act('accept','Accepter la mission',viewer,'primary')}}{{act('decline','Indisponible',viewer)}}
+{% else %}<p>Proposition indisponible pour le moment.</p>{% endif %}
+{% elif viewer and viewer!=job.technicien %}<p class="notice warn">{{'Mission déjà prise' if job.accepted_by else 'Offre expirée ou remplacée'}}</p>
 {% elif job.phase=='driving' %}
 {{act('arrive','Sur place',kind='primary')}}{% if info.marker %}{{act('stop','Arrêter le partage')}}{% endif %}
 {% elif job.phase=='arrived' or job.phase=='signed' %}
@@ -17,7 +26,7 @@
 {% elif job.phase!='cancelled' %}
 {{delays()}}
 {% if info.ready %}{{act('depart','Je pars · position simulée',kind='primary',location='simulated')}}{{act('depart','Partir sans localisation',location='manual')}}
-{% elif job.piece_attendue and not job.picked and (job.held or jid not in scan.waiting) %}{{act('pickup','Confirmer le retrait',kind='primary')}}
+{% elif job.technicien and job.piece_attendue and not job.picked and (info.firm or job.held or jid not in scan.waiting) %}{{act('pickup','Confirmer le retrait',kind='primary')}}
 {% else %}<a href="/?job={{jid}}">Vérifier avec le planning</a>{% endif %}
 {% endif %}
 </section>
