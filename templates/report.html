@@ -104,8 +104,8 @@
 <select name="subreason">
 {% for choice in subreasons %}<option value="{{choice.value}}" {{'selected' if choice.value==default_subreason}}>{{choice.label}}</option>{% endfor %}
 </select></label>
-<label data-for="repare contre_visite">Temps sur place en minutes · chronomètre {{measured_min}} min<input type="number" min="1" name="elapsed_min" value="{{default_elapsed}}" required></label>
-<label id="correction"><input type="checkbox" name="confirm_elapsed" value="1">Je confirme la durée corrigée.</label>
+<label data-for="repare contre_visite">Temps sur place en minutes · chronomètre {{measured_min}} min<input type="number" min="1" name="elapsed_min" value="{{default_elapsed}}" data-measured="{{measured_min}}" data-confirmed="{{report.corrected_min if report and report.corrected_min else ''}}" required></label>
+<label id="correction"><input type="checkbox" name="confirm_elapsed" value="1" {{'checked' if report and report.corrected_min}}>Je confirme la durée corrigée.</label>
 {% if reserved_ref %}<label data-for="repare">Quantité installée · {{reserved_ref}}<input name="qty_{{reserved_ref}}" type="number" min="0" value="{{reserved_qty}}"></label>{% endif %}
 <datalist id="parts">{% for part in catalog_parts %}<option value="{{part.ref}}" {{'data-warranty' if part.warranty}}>{{part.label}}</option>{% endfor %}</datalist>
 <details data-for="repare" {{'open' if extra_rows|length > 2}}><summary>Autres pièces et justificatifs</summary>

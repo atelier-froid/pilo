@@ -23,7 +23,7 @@ if (report) {
     const correction = report.querySelector('#correction')
     if (correction) {
       const elapsed = report.elements.elapsed_min
-      const changed = !elapsed.disabled && elapsed.value !== elapsed.defaultValue
+      const changed = !elapsed.disabled && elapsed.value !== elapsed.dataset.measured
       correction.style.display = changed ? '' : 'none'
       report.elements.confirm_elapsed.disabled = !changed
       report.elements.confirm_elapsed.required = changed
@@ -33,6 +33,11 @@ if (report) {
   }
   showOutcome()
   report.addEventListener('input', event => {
+    if (event.target === report.elements.elapsed_min) {
+      // A confirmation applies only to the exact duration shown when it was given.
+      report.elements.confirm_elapsed.checked = event.target.value !== '' &&
+        event.target.value === event.target.dataset.confirmed
+    }
     if (event.target.matches('[name="elapsed_min"], [name="outcome"], [name="subreason"], [name^="qty_"], [name^="extra_"]')) showOutcome()
   })
 }

@@ -85,12 +85,17 @@ def test_one_receipt_blocks_early_pickup(page, base):
     held = page.locator("#visit a", has_text="Réservée")
     expect(held).to_have_count(1)
     held.click()
+    dispatch_url = page.url
+    expect(act(page, "supply")).to_have_count(0)
     page.locator("#visit a", has_text="Ouvrir la mission").click()
     expect(act(page, "pickup")).to_have_count(0)
     expect(page.locator(".phone")).to_contain_text("Retrait possible")
     advance(page, "2026-12-04T10:00")
     act(page, "pickup").click()
     expect(act(page, "depart")).to_have_count(2)
+    page.goto(dispatch_url)
+    expect(page.locator("#visit")).to_contain_text("Pièce récupérée")
+    expect(act(page, "supply")).to_have_count(0)
 
 
 def test_reassign_after_refusal_and_confirm_transfer(page, base):
@@ -105,6 +110,7 @@ def test_reassign_after_refusal_and_confirm_transfer(page, base):
     page.get_by_text("Voir la proposition").first.click()
     act(page, "accept").click()
     expect(act(page, "pickup")).to_have_count(0)
+    expect(act(page, "depart")).to_have_count(0)
     page.get_by_text("Transfert à confirmer").click()
     act(page, "confirm_transfer").click()
     expect(act(page, "confirm_transfer")).to_have_count(0)
@@ -254,8 +260,15 @@ def test_offline_copy_sync_dispute_and_correction(page, base):
     page.context.set_offline(False)
     act(page, "sync_offline").click()
     expect(page.locator("main")).to_contain_text("Réglage")
+    # Typing a name before disputing must never count as a signature.
+    page.locator("[name=customer_signature]").fill("Client Morel")
     act(page, "submit_report").click()
     expect(page.locator("main")).to_contain_text("Désaccord signalé")
+    expect(page.locator("#report [value=repare]")).to_be_checked()
+    expect(page.locator("[name=note]")).to_have_value("Réglage")
+    expect(page.locator("[name=qty_REGUL-KAL-100]")).to_have_value("1")
+    expect(page.locator("[name=elapsed_min]")).to_have_value("60")
+    expect(page.locator("#field-report")).not_to_contain_text("Client signataire")
     page.locator("[name=elapsed_min]").fill("62")
     page.locator("[name=confirm_elapsed]").check()
     sign(page)
@@ -264,6 +277,21 @@ def test_offline_copy_sync_dispute_and_correction(page, base):
     act(page, "reopen_report").click()
     expect(act(page, "sign_technician")).to_be_visible()
     expect(page.locator("[href*='/finance?focus=']")).to_have_count(0)
+    duration = page.locator("[name=elapsed_min]")
+    confirmation = page.locator("[name=confirm_elapsed]")
+    expect(duration).to_have_value("62")
+    expect(confirmation).to_be_visible()
+    expect(confirmation).to_be_checked()
+    duration.fill("63")
+    expect(confirmation).not_to_be_checked()
+    confirmation.check()
+    duration.fill("64")
+    expect(confirmation).not_to_be_checked()
+    duration.fill("60")
+    expect(confirmation).to_be_disabled()
+    expect(confirmation).to_be_hidden()
+    duration.fill("62")
+    expect(confirmation).to_be_checked()
 
 
 def test_warranty_only_for_installed_eligible_part(page, base):
@@ -306,3 +334,19 @@ def test_expired_offer_and_reset(page, base):
     page.locator(".clock button[value=reset_replay]").click()
     expect(page.locator("#alerts")).to_have_count(0)
     expect(page.locator(".clock summary")).to_contain_text("07:30")
+
+
+def test_optional_transfer_cannot_be_collected_after_departure(page, base, monkeypatch):
+    monkeypatch.setattr(predictions, "THRESHOLD", 0.01)
+    url = base + "/?job=PLAN-2026-0145"
+    page.goto(url)
+    page.locator("summary", has_text="Qui envoyer").click()
+    act(page, "offer").click()
+    page.locator("#visit a[href*='tech=E070']").click()
+    act(page, "accept").click()
+    expect(page.get_by_text("Transfert à confirmer")).to_be_visible()
+    act(page, "depart").first.click()
+    expect(act(page, "collect_optional")).to_have_count(0)
+    page.goto(url)
+    expect(page.locator("#visit")).to_contain_text("En route")
+    expect(act(page, "confirm_transfer")).to_have_count(0)
