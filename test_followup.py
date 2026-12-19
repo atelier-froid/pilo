@@ -6,7 +6,7 @@ import pytest
 from flask import render_template
 
 from app import app, fresh
-from followup import claims, context, handle
+from followup import _records, claims, context, handle
 
 
 def _show(s: dict, key: str) -> str:
@@ -136,6 +136,33 @@ def test_ticket_waits_for_required_evidence(job: str, evidence: str) -> None:
         handle(s, {"job": job, "action": "file", evidence: "on"})
     assert len(s["outbox"]) == 1
     assert not s["alerts"]
+
+
+@pytest.mark.parametrize("action", ["pending", "dismiss"])
+def test_abandoning_vulcane_draft_clears_its_return_alert(action: str) -> None:
+    s = fresh()
+    job = "INT-IDF-2026-19245"
+    s["alerts"]["other"] = "Autre dossier"
+    handle(s, {"job": job, "action": "prepare"})
+    assert f"return:{job}:ELECV-VUL-156" in s["alerts"]
+    handle(s, {"job": job, "action": action, "reason": "Déjà traité"})
+    assert "draft" not in s["followup"][job]
+    assert s["alerts"] == {"other": "Autre dossier"}
+
+
+@pytest.mark.parametrize("job", ["INT-IDF-2026-19277", "INT-IDF-2026-19290"])
+def test_filing_serial_stays_on_guest_claim(
+    job: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    s = fresh()
+    task = _records()[job]
+    monkeypatch.setitem(task, "machine", {**task["machine"], "numero_serie": ""})
+    handle(s, {"job": job, "action": "prepare"})
+    handle(s, {"job": job, "action": "file", "serial": "  SN1234  "})
+    assert s["followup"][job]["serial"] == "SN1234"
+    s["outbox"].clear()
+    assert "Série SN1234" in _show(s, job)
+    assert "Série à vérifier" in _show(fresh(), job)
 
 
 def test_only_verified_supplier_credit_counts_even_after_deadline() -> None:

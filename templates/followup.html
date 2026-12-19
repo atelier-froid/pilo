@@ -67,7 +67,7 @@
       {% if q.warning %}<p class="notice warn">{{q.warning|join(' · ')}} · Un concurrent est mentionné avant la date d’envoi. Vérifier le rapprochement avec le client.</p>{% endif %}
       {% elif group == 'claims' %}
       <p>{{t.part}} · Achat {{(t.cents - 6500)|money}} + main-d’œuvre {{6500|money}}</p>
-      <p class="muted">Mise en service le {{t.machine.date_mise_en_service}} · Série {{t.machine.numero_serie or 'à vérifier'}}</p>
+      <p class="muted">Mise en service le {{t.machine.date_mise_en_service}} · Série {{t.serial or 'à vérifier'}}</p>
       <p>{{t.channel}} · Dépôt sous 60 jours.</p>
       {% if t.stage == 'ticket' %}<p class="notice warn">Ticket Finance · {{t.note}}</p>
       {% elif t.stage == 'ready' %}<p class="notice">Justificatifs disponibles · {{t.note}}</p>

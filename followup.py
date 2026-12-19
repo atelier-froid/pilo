@@ -141,7 +141,8 @@ def _view(s: dict, key: str) -> dict:
         machine = task["machine"]
         brand = machine["marque"]
         missing = TICKETS.get(brand, "")
-        if brand in {"Frigonord", "Thermaline"} and not machine["numero_serie"]:
+        serial = state.get("serial", machine["numero_serie"])
+        if brand in {"Frigonord", "Thermaline"} and not serial:
             missing = "Numéro de série manquant"
         stage = "ticket" if missing else "ready"
         if status:
@@ -150,6 +151,7 @@ def _view(s: dict, key: str) -> dict:
             stage = "credit" if state.get("credit") else "pending"
         view.update(
             stage=stage,
+            serial=serial,
             note=status or missing or "Courriel automatique à la clôture",
             credit=state.get("credit", 0),
             credit_ref=state.get("credit_ref", ""),
@@ -326,11 +328,11 @@ def _claim(s: dict, task: dict, state: dict, f: dict) -> str:
             serial = machine["numero_serie"] or f.get("serial", "").strip()
             if not serial:
                 raise ValueError("Numéro de série requis.")
+            state["serial"] = serial
             details.append("Série " + serial)
         elif brand == "Vulcane":
             if not f.get("returned"):
                 raise ValueError("Confirmez le retour de la pièce défectueuse.")
-            s["alerts"].pop(f"return:{key}:{part}", None)
             details.append("Retour confirmé")
         result = "Courriel automatique simulé"
         s["outbox"].setdefault(f"claim:{key}:{part}", " · ".join([result, *details]))
@@ -380,5 +382,7 @@ def handle(s: dict, f: dict) -> None:
     if closed:
         state["closed"] = closed
         state.pop("draft", None)
+        if group == "claims" and task["machine"]["marque"] == "Vulcane":
+            s["alerts"].pop(f"return:{key}:{task['part']}", None)
     state.setdefault("history", []).append((s["now"], label, reason))
     s.setdefault("followup", {})[key] = state
