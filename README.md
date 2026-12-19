@@ -2,11 +2,11 @@
 
 [**Live app**](https://pilo-atelier-froid.vercel.app/booking) · [**Three-minute demo**](DEMO.md) · [Workflow chart (PNG)](docs/pilo-workflow.png) · [Editable SVG](docs/pilo-workflow.svg)
 
-![Pilo build workflow from French service records through parallel Codex worktrees, independent DeepSeek review and browser tests to the live Vercel deployment](docs/pilo-workflow.png)
+![How Codex worktrees and DeepSeek review helped build Pilo, followed by two runtime examples of parts prediction and invoice reconciliation](docs/pilo-workflow.png)
 
-- **Design.** The design phase required reasoning across contracts, stock limits and dispatch priorities. The team checked the [French source records](https://github.com/abhinxx/kaoly-hackathon-2026/tree/main/data) with [Python](evidence.py) and documented acceptance cases in [SPEC.md](SPEC.md).
-- **Build and review.** Separate worktrees let [booking](https://github.com/atelier-froid/pilo/pull/11), [field service](https://github.com/atelier-froid/pilo/pull/13) and [finance](https://github.com/atelier-froid/pilo/pull/12) progress in parallel. Independent reviews checked changes for missed business rules. Findings went back to the owning branch for fixes and retesting.
-- **Verify.** The [four-tab browser test](e2e/test_live_tabs.py) follows a 15-minute delay through to a signed visit. In the hosted demo, the Maison Morel invoice matches the €428.66 draft, with no second travel charge.
+- **How we built Pilo.** Parallel worktrees covered [booking](https://github.com/atelier-froid/pilo/pull/11), [field service](https://github.com/atelier-froid/pilo/pull/13) and [finance](https://github.com/atelier-froid/pilo/pull/12). Independent review checked the [business rules](SPEC.md). A [four-tab browser test](e2e/test_live_tabs.py) follows a delay through to a signed visit and a €428.66 draft.
+- **How Pilo predicts parts.** The [frequency model](predictions.py) ranks parts used on similar past repairs. For [PLAN-2026-0146](https://pilo-atelier-froid.vercel.app/?job=PLAN-2026-0146), the leading part appeared on 10 of 169 comparable visits. Its 5.9% frequency falls below the default 60% threshold for a provisional hold.
+- **How Pilo reconciles records.** The [office queue](reconcile.py) uses deterministic checks. When a job ID is missing, eligible repairs are compared with invoices by branch, customer identifier, amount before VAT and date. For [LY26-5211](https://pilo-atelier-froid.vercel.app/office?job=LY26-5211), Finance must verify the €241 candidate before acting.
 
 [Product specification](SPEC.md) · [Business case](BUSINESS.md) · [Collections checks](COLLECTIONS.md)
 
