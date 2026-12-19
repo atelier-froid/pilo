@@ -1,7 +1,7 @@
 """Recompute the cost and revenue scenarios in BUSINESS.md from the pinned organizer export.
 
 Usage: python3 -B business_evidence.py [data_dir]   (default: .local/event/data)
-Default window: 1 December 2025 to 30 November 2026. See BUSINESS.md for exceptions and A1-A10.
+Default window: 1 December 2025 to 30 November 2026. See BUSINESS.md for assumptions A1-A8.
 """
 
 from __future__ import annotations
@@ -25,18 +25,21 @@ DAYS = 230  # working days
 WEEKS = 46
 
 # Assumptions (see BUSINESS.md)
-KM_PER_VISIT = 40  # A1 senior technician interview: 120 km a day, about three visits
-EUR_PER_KM = 0.35  # A2 van running cost
-RETURNS_AVOIDED = (0.15, 0.30)  # A3
-RECOVERY_LYON = (Decimal("0.80"), Decimal(1))  # A4
-RECOVERY_WARRANTY = (Decimal("0.75"), Decimal(1))  # A4
-TRAVEL_CUT = 0.03  # A5 better assignment of the nearest eligible technician
-REPORT_MIN_SAVED, REPORT_SHARE = 2, 0.70  # A6 prefilled report
-DRAFT_CUT = 0.50  # A7 share of invoice preparation removed by automatic drafts
-SMS_PER_VISIT, EUR_PER_SMS = 3, 0.045  # A8
-LEAK_ACCEPT = (Decimal('0.30'), Decimal('0.50'))  # A10 share of dated cases converted during planned visits
+KM_PER_VISIT = 40  # A7 senior technician interview: 120 km a day, about three visits
+EUR_PER_KM = 0.35  # A7 van running cost
+RETURNS_AVOIDED = (0.30,)  # A3
+RECOVERY_LYON = (Decimal(1),)  # A1 unbilled Lyon and Paris work and Lyon parts
+RECOVERY_WARRANTY = (Decimal(1),)  # A1
+TRAVEL_CUT = 0.03  # A4 better assignment of the nearest eligible technician
+REPORT_MIN_SAVED, REPORT_SHARE = 2, 0.70  # A5 prefilled report
+DRAFT_CUT = 0.50  # A8 share of invoice preparation removed by automatic drafts
+SMS_PER_VISIT, EUR_PER_SMS = 2, 0.045  # unit economics: booking confirmed and technician on the way
+LEAK_ACCEPT = (Decimal('0.50'),)  # A2 share of dated cases converted during planned visits
+LOST_CALLS_RECOVERED = Decimal(1)  # A6 lost breakdown calls captured by self-booking and the job link
+VAT = Decimal('1.2')  # rate observed on every Sage and EBP invoice
 PRICE_MONTH = 790
-CUT = {  # A9 share of each office task removed
+SETUP_FEE = 500  # one-time connection of Sage, EBP, Sellsy, Aircall and the installed base
+CUT = {  # A8 share of each office task removed
     "create_request": 0.30,
     "contract_check": 1.0,
     "followup_calls": 0.25,
@@ -361,6 +364,88 @@ def main() -> None:
     print(f"   13+ days late, zero reminders recorded: {len(first_due)} = {euro(sum(x[3] for x in first_due))}"
           f" (Paris {sum(x[5] == 'Paris' for x in first_due)}); Lyon blank count (unknown): {len(unknown)} = {euro(sum(x[3] for x in unknown))}")
 
+    # ---- what reminders recover: late Paris invoices, paid share by reminder count ----
+    cohort_end = REPLAY - timedelta(days=120)
+    late_paris = [x for x in inv if x[5] == "Paris" and x[1] and x[1] <= cohort_end and x[3] > 0 and (x[2] is None or (x[2] - x[1]).days > 13)]
+    never_chased = [x for x in late_paris if x[4] == "0"]
+    chased = [x for x in late_paris if x[4] in ("1", "2", "3")]
+    never_unpaid = sum((x[3] for x in never_chased if x[2] is None or x[2] > REPLAY), Decimal(0))
+    span_months = Decimal((cohort_end - min(x[1] for x in never_chased if x[1])).days) / Decimal("30.44")
+    reminder_gain = never_unpaid / VAT / span_months * 12
+    print("\n== What reminders recover (Paris, due by", cohort_end, ") ==")
+    print(f"   13+ days late and never reminded: {len(never_chased):,}, paid {sum(1 for x in never_chased if x[2] and x[2] <= REPLAY) / len(never_chased):.0%}, still unpaid {euro(never_unpaid)} TTC")
+    print(f"   13+ days late and reminded 1-3 times: {len(chased):,}, paid {sum(1 for x in chased if x[2] and x[2] <= REPLAY) / len(chased):.0%}")
+    print(f"   unpaid without reminder, per year: {euro(reminder_gain)} HT over {span_months:.1f} months of due dates")
+
+    # ---- Paris visits with no invoice (same method as Lyon, visit ID links in Sage) ----
+    paris_first: dict[str, dict[str, str]] = {}
+    for r in paris_source:
+        paris_first.setdefault(r["intervention_id"], r)
+    paris_gap = Decimal(0)
+    paris_gap_n = paris_billable = 0
+    for r in paris_first.values():
+        d = day(r["debut_intervention"])
+        if d is None or not lo <= d <= hi or r["statut"] == "annulee":
+            continue
+        f = plan(r["equipement_id"], r["client_ref"], d)
+        pv = sum((Decimal(catalog[p["ref_piece"]]["prix_vente_ht"]) * Decimal(p["quantite"]) for p in parts[r["intervention_id"]] if p["ref_piece"] in catalog), Decimal(0))
+        lab = labor(int(r["duree_sur_site_min"]), 92)
+        if r["statut"] == "client_absent":
+            continue  # absences have their own line
+        if r["type"] == "depannage":
+            exp = (79 if f is None else 0) + (lab if f in (None, "Essentiel") else 0) + (pv if f != "Premium" else 0)
+        elif r["type"] == "revisite":
+            exp = (lab if f is None else 0) + (pv if f != "Premium" else 0)
+        elif r["type"] == "controle_etancheite":
+            exp = Decimal(145 if f is None else 0)
+        else:
+            continue
+        if exp <= 0:
+            continue
+        paris_billable += 1
+        if not inv_by_visit.get(r["intervention_id"]):
+            paris_gap_n += 1
+            paris_gap += exp
+    print("\n== Paris visits with no invoice (", lo, "->", hi, ") ==")
+    print(f"   billable {paris_billable:,}; no Sage invoice linked: {paris_gap_n} = {euro(paris_gap)} HT")
+
+    # ---- missed service calls that never turned into a request ----
+    every_call = rows("telephonie/appels_aircall.csv")
+    picked: dict[str, list[datetime]] = defaultdict(list)
+    for r in every_call:
+        if r["decroche"] == "oui":
+            picked[r["numero_appelant"]].append(datetime.strptime(r["date_heure"], "%Y-%m-%d %H:%M:%S"))
+    asked: dict[str, list[datetime]] = defaultdict(list)
+    for r in paris_first.values():
+        asked[r["client_ref"]].append(datetime.strptime(r["date_demande"], "%Y-%m-%d %H:%M"))
+    for r in ly_all:
+        for fmt in ("%d/%m/%Y %H:%M", "%d/%m/%y %H:%M"):
+            try:
+                asked[r["Code client"]].append(datetime.strptime(r["Date demande"], fmt))
+                break
+            except ValueError:
+                continue
+    lost_calls = 0
+    for r in calls:
+        if r["decroche"] != "non":
+            continue
+        t = datetime.strptime(r["date_heure"], "%Y-%m-%d %H:%M:%S")
+        if any(t < x <= t + timedelta(days=3) for x in picked[r["numero_appelant"]]):
+            continue
+        if r["client_ref"] and any(t - timedelta(hours=1) <= x <= t + timedelta(days=3) for x in asked[r["client_ref"]]):
+            continue
+        lost_calls += 1
+    tagged_answered = [r for r in answered if r["motif"]]
+    new_share = Decimal(sum(r["motif"] == "nouvelle_panne" for r in tagged_answered)) / len(tagged_answered)
+    paris_inv = [Decimal(i["montant_ht"]) for i in rows("finance/factures_idf_sage.csv") if i["nature"] == "intervention" and in_window(day(i["date_facture"]))]
+    avg_invoice = sum(paris_inv, Decimal(0)) / len(paris_inv)
+    lost_jobs = lost_calls * new_share
+    lost_value = lost_jobs * 100  # same €100 contribution per repair as the extra repairs
+    print("\n== Missed service calls ==")
+    print(f"   missed {missed:,}; no answered call and no request within 3 days: {lost_calls:,}")
+    print(f"   share of new breakdowns among tagged answered calls {new_share:.0%}; average Paris intervention invoice {euro(avg_invoice)} HT")
+    print(f"   breakdown demand lost: {lost_jobs:,.0f} jobs ({euro(lost_jobs * avg_invoice)} of invoices) = {euro(lost_value)} contribution a year, {lost_jobs * Decimal('2.25'):,.0f} technician hours")
+
     # ---- quotes (not counted) ----
     quotes = rows("commerce/devis.csv")
     sent = [q for q in quotes if q["date_envoi"] and "2025-10-01" <= q["date_envoi"] <= "2026-09-30"]
@@ -481,40 +566,41 @@ def main() -> None:
     # ---- totals ----
     office_value = eb - ea
     leak = lyon_unbilled + parts_gap + warranty_gap
-    print("\n== Per-visit scenario index (returns already included in visit volumes) ==")
-    before = {"technician": tech_visit, "van": van_visit, "office": eb / visits, "returns": part_returns * ret_cost / visits, "lost revenue": float(leak / visits)}
-    after = {"technician": tech_visit - route_h * tech_rate / visits, "van": van_visit - route_km * EUR_PER_KM / visits, "office": ea / visits,
-             "returns": part_returns * (1 - RETURNS_AVOIDED[0]) * ret_cost / visits,
-             "lost revenue": float(((lyon_unbilled + parts_gap) * (1 - RECOVERY_LYON[0]) + warranty_gap * (1 - RECOVERY_WARRANTY[0])) / visits),
-             "subscription": PRICE_MONTH * 12 / visits}
-    for k, value in before.items():
-        print(f"   {k:<20} {value:7.2f} -> {after[k]:7.2f}")
-    for k in ("subscription",):
-        print(f"   {k:<20} {'':>7}    {after[k]:7.2f}")
-    tb, ta = sum(before.values()), sum(after.values())
-    print(f"   TOTAL {tb:.2f} -> {ta:.2f} ({ta - tb:+.2f}, {(ta - tb) / tb:+.1%}); annualized index difference {euro((tb - ta) * visits)}")
+    print("\n== Cost per visit (returns counted once, inside the visit volume) ==")
+    avoided0 = part_returns * RETURNS_AVOIDED[0]
+    delivery = (tech_visit + van_visit) * visits
+    leak_all = float(leak + paris_gap)
+    cost_before = delivery + eb + leak_all
+    cost_after = (delivery - avoided0 * ret_cost - route_h * tech_rate - route_km * EUR_PER_KM + ea
+                  + leak_all * float(1 - RECOVERY_LYON[0]) + PRICE_MONTH * 12)
+    print(f"   before {cost_before / visits:.2f} -> after {cost_after / visits:.2f} per visit ({(cost_after - cost_before) / cost_before:+.1%});"
+          f" yearly {euro(cost_before)} -> {euro(cost_after)}")
 
-    print("\n== Estimated annual scenarios (not realized cash) ==")
-    for idx, label in ((0, "conservative"), (1, "upper")):
+    print("\n== Annual gain ==")
+    for idx, label in ((0, "year one"),):
         avoided = part_returns * RETURNS_AVOIDED[idx]
         freed_h = avoided * ret_min / 60 + route_h + report_h
         repairs = freed_h / 2 / 2.25
         items = {
             "Lyon recovered": lyon_unbilled * RECOVERY_LYON[idx],
+            "Paris recovered": paris_gap * RECOVERY_LYON[idx],
+            "reminders collected": reminder_gain,
+            "lost calls captured": lost_value * LOST_CALLS_RECOVERED,
             "Lyon parts billed": parts_gap * RECOVERY_LYON[idx],
             "warranty credits": warranty_gap * RECOVERY_WARRANTY[idx] + late_refused,
             "extra paid repairs": Decimal(str(repairs * 100 - avoided * 20)),
             "van km": Decimal(str((avoided * KM_PER_VISIT + route_km) * EUR_PER_KM)),
             "absence travel billed": Decimal(len(no_bill) * 79),
             "leak checks accepted": offer_value * LEAK_ACCEPT[idx],
-            "subscription": Decimal(-PRICE_MONTH * 12),
+            "subscription and setup": Decimal(-PRICE_MONTH * 12 - SETUP_FEE),
         }
         print(f"   {label}: " + ", ".join(f"{k} {euro(v)}" for k, v in items.items()) + f" -> TOTAL {euro(sum(items.values()))}"
               f" ({repairs:,.0f} repairs from {freed_h:,.0f} h)")
     print(f"   capacity: office {hb - ha:,.0f} h = {(hb - ha) / HOURS:.1f} FTE, {euro(office_value)}")
     print(f"   Saturday surcharge scenario (excluded from totals): {euro(sat_lab / 2)}")
     sms = visits * SMS_PER_VISIT * EUR_PER_SMS
-    print(f"\n== SaaS == price {euro(PRICE_MONTH * 12)} a year; SMS {euro(sms)} a year ({euro(sms / 12)} a month)")
+    print(f"\n== SaaS == first year {euro(PRICE_MONTH * 12 + SETUP_FEE)}; SMS {euro(sms)} a year ({euro(sms / 12)} a month);"
+          f" gross margin {euro(PRICE_MONTH - sms / 12 - 150)} a month ({(PRICE_MONTH - sms / 12 - 150) / PRICE_MONTH:.0%})")
 
 
 if __name__ == "__main__":
