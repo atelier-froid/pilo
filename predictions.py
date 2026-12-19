@@ -155,6 +155,14 @@ def reserve(s: dict, job: dict) -> None:
     if job.get("picked") or job.get("held"):
         return
     assert ref
+    # A confirmed count takes precedence over every older inventory snapshot.
+    if ref in s.get("supply", {}) or any(
+        j.get("held") and j.get("piece_attendue")==ref for j in s["jobs"].values()
+    ):
+        if not provisional:
+            job["statut"]="en_attente_piece"
+            s.setdefault("alerts",{})["part:"+job["planif_id"]]=f"{ref} · Vérifier la répartition des unités confirmées."
+        return
     displaced: list[tuple[dict, dict]] = []
     for source in sources(job, ref):
         key = source["key"]
@@ -181,6 +189,9 @@ def reserve(s: dict, job: dict) -> None:
             return
         source, other = displaced[0]
         release(s, other)
+        s.setdefault("alerts", {})["suggestion:"+other["planif_id"]] = (
+            f"{ref} · Réservation provisoire libérée pour un retour. Diagnostic possible sans la pièce."
+        )
     job["reservation"] = {
         **source,
         "ref": ref,
@@ -198,4 +209,6 @@ def collect(s: dict, job: dict) -> None:
     if ledger.get(key, 0) >= hold["quantity"]:
         raise ValueError("Stock épuisé. Vérifiez le retrait.")
     ledger[key] = ledger.get(key, 0) + 1
+    consumed = s.setdefault("consumed", {})
+    consumed[hold["ref"]] = consumed.get(hold["ref"], 0) + 1
     job["collected"] = job.pop("reservation")

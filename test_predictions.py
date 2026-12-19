@@ -60,6 +60,23 @@ def test_last_depot_unit(monkeypatch):
     assert "reservation" not in job
 
 
+def test_confirmed_receipt_supersedes_provisional_stock(monkeypatch):
+    import dispatch
+    import operations
+
+    job: dict = {"planif_id":"a"}
+    state: dict = {"jobs":{"a":job},"alerts":{},"now":dispatch.DEFAULT_NOW}
+    source={"key":"van:E001:REF","quantity":1,"transfer":False,"floor":0}
+    monkeypatch.setattr(p,"sources",lambda job,ref:[source])
+    monkeypatch.setattr(p,"suggestions",lambda job:[{"ref":"REF","confidence":.80}])
+    p.reserve(state,job)
+    assert job["reservation"]["provisional"]
+    operations._allocate(state,"REF",1,state["now"])
+    assert "reservation" not in job and "suggestion:a" in state["alerts"]
+    p.reserve(state,job)
+    assert "reservation" not in job
+
+
 def test_real_history():
     job: dict = {
         "equipement_id": "EQ-275562",

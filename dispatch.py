@@ -289,8 +289,8 @@ def duration(job: Job) -> int:
 
 def estimated_finish(job: Job, arrival: datetime) -> datetime:
     """Utiliser le début réel, puis la dernière estimation donnée par le technicien."""
-    start = job.get("started") or job.get("arrived") or arrival
-    finish = job.get("work_end") or start + timedelta(minutes=duration(job))
+    start = job.get("labor_start") or job.get("started") or job.get("arrived") or arrival
+    finish = job.get("labor_end") or job.get("work_end") or start + timedelta(minutes=duration(job))
     return finish + timedelta(minutes=_delay_minutes(job))
 
 
@@ -354,6 +354,7 @@ def _schedule_slot(
         return None
 
     disruption = 0
+    # The slot bounds arrival. A preventive visit can itself exceed two hours.
     finish = arrival + timedelta(minutes=duration(target))
     for job_start, job_end, _, job in upcoming:
         travel_next = _travel_minutes(job) + _pickup_minutes(job, job)

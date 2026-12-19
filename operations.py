@@ -150,14 +150,22 @@ def _notify(s: Row, job: Row, event: str, message: str) -> None:
 
 def _allocate(s: Row, ref: str, quantity: int, available: datetime) -> None:
     """A picked unit stays consumed even on cancellation or reassignment."""
+    remaining = quantity - s.get("consumed", {}).get(ref, 0)
+    if remaining < 0:
+        raise ValueError("Quantité inférieure aux retraits déjà confirmés.")
+    for job in s["jobs"].values():
+        hold = job.get("reservation", {})
+        if hold.get("ref") == ref:
+            predictions.release(s, job)
+            if hold["provisional"]:
+                s["alerts"]["suggestion:" + job["planif_id"]] = f"{ref} · Réservation provisoire libérée après inventaire."
+            else:
+                job["statut"] = "en_attente_piece"
     claims = [
         j
         for j in s["jobs"].values()
         if j.get("piece_attendue") == ref and j["statut"] == "en_attente_piece"
     ]
-    remaining = quantity - s.get("consumed", {}).get(ref, 0)
-    if remaining < 0:
-        raise ValueError("Quantité inférieure aux retraits déjà confirmés.")
     # Rebuild uncollected holds against the latest delivery and the current routes.
     for claim in claims:
         if claim.get("held"):
