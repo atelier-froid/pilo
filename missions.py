@@ -60,20 +60,29 @@ def context(s: dict, args: dict, staff: dict, directory: dict) -> dict:
         ),
         key=lambda j: (
             not j["date_prevue"] or j["date_prevue"] < today,
-            j["date_prevue"] or "9999-12-31",
-            j["creneau_prevu"] or "24:00",
+            not j["date_prevue"],
+            j["date_prevue"] or "",
+            not j["creneau_prevu"],
+            j["creneau_prevu"] or "",
             j["priorite"],
             j["planif_id"],
         ),
     )
     current = next(
-        (j for j in assigned if j.get("phase") in ("driving", "arrived")), None
+        (
+            j for j in assigned
+            if j["date_prevue"] and j["creneau_prevu"]
+            and j.get("phase") in ("driving", "arrived")
+        ),
+        None,
     )
     lead = current or next((j for j in assigned if _upcoming(j, s["now"])), None)
     groups: dict[str, list[dict]] = {}
     statuses = {}
     for job in assigned:
-        statuses[job["planif_id"]] = operations.info(s, job)["status"]
+        statuses[job["planif_id"]] = (
+            operations.info(s, job)["status"] if job["date_prevue"] else "À planifier"
+        )
         if job is not lead:
             groups.setdefault(job["date_prevue"] or "", []).append(job)
 

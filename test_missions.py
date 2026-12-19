@@ -32,6 +32,7 @@ def test_missing_slots_do_not_displace_or_break_scheduled_visits():
     s = fresh()
     job = s["jobs"][FIRST]
     job["creneau_prevu"] = None
+    job["phase"] = "arrived"
     result = missions.context(s, {}, staff, directory())
     assert result["lead"] == s["jobs"][MOREL]
     assert result["groups"]["2026-12-04"] == [job]
@@ -41,6 +42,8 @@ def test_missing_slots_do_not_displace_or_break_scheduled_visits():
     assert result["lead"] is None
     assert list(result["groups"]) == ["2026-12-04", ""]
     assert result["groups"][""] == [job]
+    day = missions.context(s, {"day": "2026-12-04"}, staff, directory())
+    assert day["groups"] == {"2026-12-04": [s["jobs"][MOREL]]}
 
 
 def test_only_current_assignments_are_listed_and_actionable():
