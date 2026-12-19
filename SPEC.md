@@ -194,11 +194,27 @@ For an emergency or unclear fault, allow an authorized diagnostic visit first. A
 
 ### 2. Dispatch and inventory
 
-1. Filter by working hours, availability, confirmed skills, service area and ability to meet the appointment and contract deadline. Require dispatch review when skills or availability are unknown. Account for travel between adjacent jobs.
-2. Compare eligible plans by earliest feasible arrival including pickup time, then by part readiness, experience with the machine and disruption to later jobs. Show the top options, time breakdown and reasons for exclusions. Dispatch can override with a recorded reason.
-3. Check required parts in the assigned van, nearby vans, local depot and other branch. Verify unreserved quantity and transfer time. Reserve each unit once against a visit. If unavailable, prepare a priced purchase request for approval. Receipt triggers a scheduling review. A reserved unit still needs pickup confirmation before departure. A diagnostic visit can proceed without a speculative part.
-4. Notify the selected technician in the app. Proposed acceptance limits are 5 minutes for P1, 30 minutes for P2 and 12 hours for planned P3 visits. Shorten them when needed to preserve the latest feasible departure. Escalate immediately if no plan meets the deadline. Premium P1 has a four-hour response commitment.
-5. On rejection or expiry, invalidate the offer and propose the next eligible technician. Revalidate inventory on reassignment. Never let a late acceptance create two assignments. Retain the original deadline.
+1. Filter technicians by branch, the day's [roster](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/rh/planning_techniciens.csv) (`conge`, `maladie` and `formation` exclude them) and whether they can reach the slot in time. Estimate when a technician is free from their current and planned jobs. Use the median on-site time by visit type from Paris reports: 73 minutes for a breakdown, 52 for a return, 136 for a preventive visit and 47 for a leak check. Add routed travel between stops, with a 44-minute median as a fallback. The technician's *Encore 15 min* overrides the estimate. Require dispatch review when availability is unknown.
+2. **Do not exclude anyone by trade or level.** The export defines no skill rule. On 22,700 completed Paris breakdowns, a refrigeration technician on an oven or a kitchen technician on a cold room resolved only 0–3 points less often than on their own trade. Seniority matters more: seniors resolved 72% at first visit, juniors 63–64%. Juniors also left an incomplete diagnosis four times as often (2.3% against 0.5%). Use trade and level to order the offer, never to remove an eligible technician.
+3. **Flag difficult jobs.** Score each job from what is known at booking: machine type, symptom family and brand. Ice machines fail the first visit 41% of the time, dishwashers 37%, blocking symptoms 36% and disruptive symptoms 28%. Tested on September–November 2026, the 20% of jobs scored easiest failed 21% of the time and the hardest 20% failed 40%. The AUC is 0.59, so treat the score as a tie-breaker. Show it to dispatch and technicians only as an *Intervention délicate* badge, never as a percentage. Duration did not improve over the visit-type median (about 32 minutes of error either way), so keep the median.
+4. **Offer in circles; the first to accept wins.** This mirrors today's practice: *je prends* appears 434 times in `#dispatch-idf` and 141 times in `#dispatch-lyon`.
+   - For a difficult job or a blocking fault, the first circle holds seniors in the matching trade (refrigeration or kitchen). A blocking fault is never offered first to a junior.
+   - Otherwise the first circle holds every eligible technician.
+   - Open the second circle to the remaining eligible technicians after 2 minutes for P1, 10 for P2 and 2 hours for P3. These are adjustable values that stay inside the acceptance limits of 5 minutes for P1, 30 minutes for P2 and 12 hours for P3.
+   - Acceptance is atomic. The offer disappears for everyone else, and a later tap shows *Mission déjà prise*.
+   - Escalate immediately if no plan meets the deadline. Premium P1 has a four-hour response commitment.
+5. **Accepting is not departing.** *Accepter* takes the mission. *Je pars* starts travel, tracking and the live arrival estimate (see section 4). A technician often accepts a 15:30 visit while still on site elsewhere at 13:30.
+6. **Parts.** Pilo proposes the parts each job is likely to need from history (same machine type, brand and symptom family). It tells the technician where to pick each one up: their own van, a colleague's van, the local depot or the other branch. Vans belong to technicians in the [van inventory](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/stock/stock_vehicules.csv), so Pilo names a pickup location and never asks a technician to swap vehicles. Since September, 328 of 766 Paris visits that ended with a part to order (43%) needed a part present in another technician's van in the November snapshot. Reserve stock as follows.
+
+   | Case | Reservation |
+   |---|---|
+   | Part known: `piece_attendue` on a return, or a reference cited in the previous report | Firm and automatic, after acceptance, under the accepting technician |
+   | Predicted part in a group (machine type × brand × symptom family) whose top suggestion was historically right at least 60% of the time (adjustable) | Provisional and automatic. It yields to any firm reservation, never takes a depot's last unit and is released when the visit ends without installing the part. |
+   | Other predictions | Suggestion only: the three likely parts and where they are |
+
+   Predictions stay modest. Only 34% of breakdowns needed a part. When one was needed, the top suggestion was right 33% of the time and the top three included a correct part 57% of the time, rising to 65% once the fault code is known. Reserving the top suggestion on every breakdown would be right for only about one in nine breakdowns, so the threshold matters.
+7. Reserve each unit once against a visit. Verify unreserved quantity and transfer time. A reserved unit still needs pickup confirmation before departure. A prediction never triggers a supplier order. If no unit exists anywhere, prepare a priced purchase request at catalog cost, which the buyer approves in one action. The export holds no supplier contacts or lead times, so the buyer enters the expected delivery date. Receipt triggers a scheduling review. A diagnostic visit can proceed without a speculative part.
+8. On expiry with no acceptance, escalate to dispatch. Revalidate inventory on reassignment. Never let a late acceptance create two assignments. Retain the original deadline.
 
 ### 3. Autonomous operations
 
@@ -251,7 +267,7 @@ Apply actions only to the current plan version. Keep an audit entry for the trig
 | Travel | Use [IGN driving routes](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-itineraire/) for each remaining leg. Cache by origin and destination. Treat durations as estimates without live traffic. |
 | Location updates | While traveling, refresh at most every 30 seconds. Recalculate after meaningful movement, a changed stop, pickup, delay or reassignment. Ignore out-of-order fixes. |
 | No signal | After two minutes without a fresh fix, hide the moving marker and show *Dernière estimation à …*. On routing failure use the last valid window with its timestamp, or show *Horaire à confirmer*. Manual status updates still work. |
-| Customer updates | Show confirmation, departure, roughly 15 minutes away, delay, arrival, signed report and invoice availability. Notify once per milestone or material change. Alert dispatch if the promised latest arrival is at risk. |
+| Customer updates | Update the customer view at every step: booking confirmed, technician assigned, departure, roughly 15 minutes away, delay, arrival, work started, work finished with its outcome, report to sign, then the case-specific step. That step is a part ordered, received and a return slot to choose; new slots after an absence; or a quote to approve. The last step is invoice availability. Send one WhatsApp message per milestone or material change. In the demo, messages go to the outbox. Never show the priority, purchase costs, warranty claims or internal notes. Alert dispatch if the promised latest arrival is at risk. |
 
 **Calculation.** Start at the current time. Add remaining work and closeout at the previous stop, any wait for access or pickup, pickup handling and driving time on the remaining legs. Respect the earliest agreed access time. Never count a completed leg twice. Keep the booked slot visible separately. While the previous job is open, use the booked slot or a wider range based on observed uncertainty. Narrow it with a technician update or fresh final-leg routing. Flag a delay when the range exceeds the slot or moves later by at least ten minutes. The ten-minute example below assumes a technician update. Measure actual arrival coverage before adopting that width in production.
 
@@ -259,15 +275,32 @@ Apply actions only to the current plan version. Keep an audit entry for the trig
 
 ### 5. Mobile report and signatures
 
-Prefill the work order, machine, technician, timestamps and reserved part. Let the technician correct elapsed work time, confirm parts actually used and quantities, add an optional photo or short note, and select an outcome. No dictation required.
+**Labor clock.** On arrival the technician taps *Sur place*, then *Début d'intervention* to start the labor clock, and *Fin d'intervention* to stop it. Billable labor is that on-site time charged per started half hour, with a one-hour minimum ([rate card](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/grille_tarifaire_2026.md)). It is never rounded to the nearest half hour: 1 h 05 bills 1 h 30, and 25 minutes bill one hour. Travel is a flat fee and never counts as labor. Recomputing Paris out-of-contract breakdown invoices from on-site minutes alone reproduces 16,722 of 17,060 to the cent. Adding travel time does not. The technician can correct the time before signing.
+
+Prefill the work order, machine, technician, timestamps and reserved part. Let the technician confirm parts actually used and quantities, add an optional photo or short note, and select one of three outcomes. No dictation required.
 
 | French action | Result |
 |---|---|
-| Réparé | Confirm work, decrement consumed stock once, release unused reservations and prepare billing after both signatures. |
-| Pièce manquante | Record the reference or flag it for identification. Create a supply task and a linked return visit. |
-| À revoir | Record the reason and route to a qualified colleague. Keep the work order open. |
-| Remplacement nécessaire | Start a replacement quote with the diagnosis attached. |
-| Client absent | Record the attempted visit and request rescheduling. Apply the absence rule for finance review. |
+| Résolu | Confirm installed parts. Decrement consumed stock once and release unused firm or provisional reservations. Check manufacturer warranty (below). Prepare the invoice draft after both signatures. |
+| Contre-visite · *Pièce manquante* | Record the reference or flag it for identification. Draft the invoice for this first visit now: travel and labor out of contract, labor only under Essentiel, nothing under Confort or Premium. Paris already invoices 94% of out-of-contract first visits ending in a part to order this way. Search vans, depots and the other branch, then create a purchase request if needed. On confirmed receipt, offer the customer new slots with the original priority. Today the median gap to the return is four days (90th percentile: 11). |
+| Contre-visite · *Besoin d'un technicien confirmé* | Record the reason. Offer the return to a senior in the matching trade first. Keep the work order open. |
+| Contre-visite · *Remplacement nécessaire* | Start a replacement quote with the diagnosis attached. |
+| Client absent | Record the attempted visit and offer the customer new slots at once. Draft travel only (€79 Paris, €69 Lyon) out of contract. Draft nothing under a contract. Today 20% of out-of-contract absences in Paris were billed as labor instead of travel, and 11% were not billed at all. |
+
+A return visit never bills travel. Return labor is billed only out of contract, and parts follow the plan.
+
+**Manufacturer warranty at closeout.** When an installed part may still be under warranty, ask the technician for the evidence before they can sign. A part may be under warranty when the machine's brand matches and the replacement falls within 24 months of commissioning for Polarys, Glacéo and Vulcane, or 12 months for Frigonord, Thermaline, Inoxa and Kalda. Consumables are excluded. The rules come from the [manufacturer memo](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/garanties_fabricants.md).
+
+| Brand or case | Evidence required from the technician | Claim |
+|---|---|---|
+| Glacéo | Nameplate photo | Sent automatically by email with the PDF form |
+| Frigonord, Thermaline | Serial number, prefilled from the installed base, or a nameplate photo when missing (2,074 machines lack one) | Sent automatically by email to the distributor |
+| Kalda | None beyond the report | Sent automatically with the PDF form |
+| Vulcane | *Pièce défectueuse conservée*, plus a task to bring it back to the depot | Finance ticket until the part is returned |
+| Polarys, Inoxa | None | Finance ticket. Their portals cannot be automated, and the Inoxa login belonged to an employee who left in 2024. |
+| Unknown commissioning date (856 machines) | Nameplate photo | Finance ticket to confirm eligibility |
+
+Every claim must leave within 60 days of the replacement. Each ticket shows the countdown. In the demo, claims go to the outbox. The customer invoice is unchanged: the installed part is billed according to the plan, as Brévane does today. In 57 of 58 out-of-contract claims with a matched invoice, the customer was billed for the part. This is current practice, not a documented rule, so ask the CFO or a lawyer to validate it. Count only credit notes actually received as gains.
 
 The technician signs the visit report. The customer reviews the work, parts and time before signing on the device or private link. Missing or disputed signatures create a follow-up for the office. Keep the signed version immutable. A corrected report requires renewed acknowledgement. Save an offline draft if connectivity drops and retry once connected without duplicating stock consumption or invoices.
 
@@ -291,7 +324,7 @@ Show the deadlines on each draft: the target of seven days after the visit, the 
 
 ## Financial follow-up
 
-Use the existing office view. Sales owns *Devis*, finance owns *Facturation* and purchasing owns *Garanties*. Show the customer, branch, source ID, reason, evidence, amount HT when supported, owner, deadline and one next action. Sort by time left, with urgent and overdue cases first. Keep purchasing costs and internal decisions off the customer link.
+Use the existing office view. Sales owns *Devis*. Finance owns *Facturation* and *Garanties*, which appear in the [Finance view](#invoicing-sending-and-collections) under *Factures* and *Réclamations pièces*. Show the customer, branch, source ID, reason, evidence, amount HT when supported, owner, deadline and one next action. Sort by time left, with urgent and overdue cases first. Keep purchasing costs and internal decisions off the customer link.
 
 Recheck on import, each morning and whenever a quote, reply, report, invoice, part or claim changes. Update the existing task by branch, workflow and source ID. Include the quote version or installed part reference where relevant. Recheck the latest evidence before approval. An operator can assign, defer with a next review date or dismiss with a reason. Keep a dated decision history. A matching reply, invoice or claim cancels any obsolete draft.
 
@@ -329,13 +362,13 @@ For invoices without a job reference, look for a service bill for the same custo
 
 Finance checks alternative customer IDs, service dates, rate calculations, existing drafts, bundled bills, free work and disputes. *Associer une facture* records the verified reference. *Confirmer l’absence de facture* requires an operator, a reason and proof of billable work before opening the existing draft workflow. Missing signatures go back to the office. Track confirmed invoices and subsequent payments separately.
 
-### Garanties · Purchasing
+### Garanties · Finance
 
 On installation, join [parts used](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/interventions/pieces_utilisees.csv) with the visit, machine, catalog and [filed claims](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/stock/garanties_constructeur.csv). Check the [manufacturer memo](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/garanties_fabricants.md) independently of the customer’s maintenance plan.
 
 1. Require a unique completed, resolved visit, exact customer and equipment match, a recorded replacement and matching manufacturer. Verify commissioning on or before replacement and replacement before the warranty anniversary. Allow 24 months for Polarys, Glacéo and Vulcane, 12 for Frigonord, Thermaline, Inoxa and Kalda. Exclude consumables. Route missing dates, uncertain compatibility or unclear ownership to verification.
 2. Suppress a new filing for any existing claim on the same visit and part, including pending and rejected claims. Check machine identity and prior claims before proceeding. Show the replacement date plus 60 calendar days as the deadline. Highlight the last seven days, flag day 60 as due today and archive expired opportunities.
-3. *Préparer la demande* assembles proof of installation, purchase cost and machine details. Require a nameplate photo for Glacéo, defective-part return for Vulcane and serial number for Frigonord or Thermaline. Show the manufacturer’s filing channel and any missing evidence. Purchasing approves submission and reconciles the credit note.
+3. *Préparer la demande* assembles proof of installation, purchase cost and machine details. Require a nameplate photo for Glacéo, defective-part return for Vulcane and serial number for Frigonord or Thermaline. Show the manufacturer’s filing channel and any missing evidence. When the channel is email and the evidence is complete (Glacéo, Frigonord, Thermaline, Kalda), Pilo sends the claim automatically. It asks for that evidence at closeout (see [section 5](#5-mobile-report-and-signatures)). Otherwise it opens a *Réclamations pièces* ticket for finance: Polarys and Inoxa portals, a Vulcane part not yet returned, or missing evidence or dates. Finance reconciles every credit note.
 
 The initial scan finds **18 potential claims** across 16 Paris and two Lyon visits. For these single-part cases the catalog purchase cost plus €65 labor per case totals **€4,722.50 HT** before evidence checks. Four worth €1,085.65 have seven days or less left. Review Kalda `INT-IDF-2026-19110` and Polarys `INT-IDF-2026-18971` first. Both are due on 1 December (€274.11 combined).
 
@@ -343,7 +376,10 @@ Among replacements from 1 December 2025 through 30 November 2026, 80 potential c
 
 ### Invoicing, sending and collections
 
-The Finance view receives every invoice draft (see [Billing handoff](#6-billing-handoff)). It sends issued invoices and runs payment reminders. It shows amounts TTC, the figures customers actually owe, with HT on each line.
+The Finance view has two sections.
+
+- **Factures** receives every invoice draft (see [Billing handoff](#6-billing-handoff)). It sends issued invoices, tracks receivables and runs payment reminders. Amounts are TTC, the figures customers actually owe, with HT on each line.
+- **Réclamations pièces** lists claims sent automatically and awaiting a credit note, with the expected amount (purchase cost plus €65). It also lists tickets still to file, each with its 60-day countdown, and the credit notes received and matched to their report and part (see [Garanties](#garanties--finance)).
 
 **Sending.** After Sage or EBP confirms the invoice number, email the PDF to the customer's billing contact and post it on the customer view next to the signed report and coverage details. The export holds no trace of how invoices are sent today. The only invoice PDFs in `compta@` are attached to reminders. In the demo every email goes to the in-app outbox.
 
@@ -427,8 +463,8 @@ Visit type reduces error by about 33%. The technician split adds little. This te
 | Experiment | Inputs available at decision time | Test before release |
 |---|---|---|
 | Duration | Visit type, machine, reported symptoms, previous repairs and available schedule context | Compare a small tabular model with the type median on later visits. Track absolute error and the share of arrivals inside the displayed range. |
-| Part shortlist | Customer’s original French description, machine model and earlier fault history | Compare the top three suggestions with confirmed parts used on future repairs and a simple frequency baseline. Require confirmation before reserving a predicted part. |
-| First-visit resolution | Initial fault, equipment, technician experience and verified inventory at dispatch | Check predicted probabilities against actual first-visit outcomes. Use only as a tie-breaker among feasible plans. Collect historical stock snapshots before testing inventory effects. |
+| Part shortlist | Customer’s original French description, machine model and earlier fault history | The frequency baseline ships in the MVP under the reservation rules in [section 2](#2-dispatch-and-inventory): 33% top-1 and 57% top-3 at booking. Compare richer models against it on future repairs. Raise the provisional-reservation threshold if false holds block firm demand. |
+| First-visit resolution | Initial fault, equipment, technician experience and verified inventory at dispatch | The *Intervention délicate* score ships in the MVP as a tie-breaker (AUC 0.59 at booking). Check predicted probabilities against actual first-visit outcomes. Collect historical stock snapshots before testing inventory effects. |
 
 Use completion notes, installed parts and repair outcomes as labels only for the visit being predicted. Keep linked visits from the same repair together across evaluation splits. Publish a candidate only if it improves on the baseline without increasing missed commitments. Record model version and fall back to rules when predictions are unavailable.
 
@@ -442,7 +478,7 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 | 25–55 s | Open the E054 conflict. Change available stock and show which visits Pilo protects, which remain blocked and why. |
 | 55–75 s | Switch to the Lyon replay on 4 December. Compare two 15:30 jobs requiring the same controller. Confirm pickup for Maison Morel and open the customer view. |
 | 75–95 s | Extend the preceding visit by 15 minutes. Watch the office and customer windows update. Start the final trip and show the location source and timestamp. |
-| 95–125 s | Arrive, confirm the part and sign twice. The invoice draft lands in *Prêt à valider*. Contrast the Paris contract case. |
+| 95–125 s | Arrive, tap *Début d'intervention* then *Fin d'intervention*, confirm the part and sign twice. The labor is billed per started half hour, and the draft lands in *Prêt à valider*. Contrast the Paris contract case. |
 | 125–160 s | Open Finance. Approve the batch and send through the outbox. Show €1.94M overdue, the 842 first reminders due and a disputed invoice whose reminders are paused. |
 | 160–180 s | Show the Lyon revenue at risk, the reporting baseline and the pilot offer. |
 
@@ -484,6 +520,14 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 | Open disputed `LY-F2025-00340` | The customer claims contract coverage, and the invoice is still unpaid after four reminders. Pilo pauses reminders and routes it to finance. |
 | Advance the clock to a formal notice step | Pilo prepares the notice for finance approval. Nothing is sent automatically. |
 | Replay a payment date for a reminded invoice | The sequence stops. No later reminder is queued. |
+| Two eligible technicians tap *Accepter* on the same offer | The first wins. The second sees *Mission déjà prise*. One assignment, one reservation. |
+| Offer a blocking ice-machine fault in Lyon | The first circle holds seniors in the matching trade only and shows the *Intervention délicate* badge. Without acceptance, the second circle opens after the P1 delay. No junior receives it first. |
+| A provisional predicted part competes with a return's `piece_attendue` | The firm reservation wins. The provisional hold moves or drops. A depot's last unit is never held provisionally. |
+| *Début d'intervention* at 10:00, *Fin d'intervention* at 11:05, Paris, out of contract | Labor 1 h 30 = €138 HT plus €79 travel. At 10:25 it would be one hour (€92). |
+| *Contre-visite · Pièce manquante* out of contract in Lyon, then the return | The first draft holds €69 travel plus labor. The return draft holds labor and parts, without travel. Receipt of the part offers the customer slots with the original priority. |
+| *Client absent* for `411LY1704`, then for Premium `411LY1886` | A €69 travel-only draft for the first. No draft for the second. Both customers are offered new slots. |
+| Close `INT-IDF-2026-19110` (Kalda `RESIS-KAL-100`) and `INT-IDF-2026-18971` (Polarys) | The Kalda claim goes to the outbox automatically. Polarys opens a *Réclamations pièces* ticket with its countdown. Each customer invoice still bills the part according to the plan. |
+| Close a Glacéo replacement under warranty without a nameplate photo | Signing is blocked until the photo is added. The claim is then sent once. |
 | Open a second guest session or an expired link | No other visitor’s changes or coordinates are visible. Reset restores the original schedule and invalidates old links. |
 
 ## Open decisions
@@ -493,6 +537,7 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 | How the customer identifies themselves | A. One-time code by email or mobile, matched to CRM sites, with a SIRET lookup for unknown customers and office validation. B. A job-scoped link sent by the office or after a signature, with no self-service for new customers. C. Customer code plus SIRET. | Lyon's EBP export has no email column, and only 725 of 1,229 Lyon customers have a mobile number. In Paris, 4,089 emails map to 3,855 distinct addresses, so one email can match several sites. A–C each need a site picker. |
 | What to simplify to ship everything by 17:30 | Recommended: simulate the moving technician marker with a clearly labeled position. Keep *Encore 15 min* and ETA recalculation. | Live foreground location on a test phone is the hardest part to make reliable. |
 | Who reviews drafts | Each branch's own accountant (billing assistant in Paris, branch accountant in Lyon), or one shared queue owned by the Paris billing assistant | Under the hiring freeze, a shared queue adds Lyon volume to one person in Paris. |
+| Billing a part that the manufacturer reimburses | Decided for the pilot: keep current practice and bill the part according to the plan | To validate with the CFO or a lawyer. The warranty runs from the machine's commissioning, and Brévane sold 71 of the 84 machines with filed claims. |
 
 ## Delivery and business case
 
