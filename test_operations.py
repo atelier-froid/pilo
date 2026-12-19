@@ -49,6 +49,15 @@ class OperationsTest(TestCase):
                     info(self.s, self.jobs[key])["eta"], "En attente de pièce"
                 )
 
+    def test_delayed_protected_stop_cannot_be_bypassed(self) -> None:
+        protected = "PLAN-2026-0173"
+        self.jobs[protected]["delay"] = 15
+        blocked = self.jobs[CONFLICT]
+        blocked["picked"] = True
+        self.assertEqual(info(self.s, blocked)["previous"], protected)
+        with self.assertRaises(ValueError):
+            self.act("depart", CONFLICT, "E054", location="manual")
+
     def test_one_unit_cannot_be_used_twice(self) -> None:
         self.act("hold", CONFLICT, quantity="1", available=TRANSFER)
         self.assertEqual(len(self.held()), 1)

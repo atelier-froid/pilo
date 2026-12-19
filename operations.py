@@ -55,17 +55,23 @@ def _window(now: datetime, job: Row, prior: list[Row]) -> tuple[datetime, dateti
     return max(start, center - 5 * MIN), center + 5 * MIN
 
 
+def _predecessors(route: list[Row], job: Row) -> list[Row]:
+    """Only the protected stop can run in a contested slot."""
+    prior: list[Row] = []
+    for stop in route:
+        if stop["planif_id"] == job["planif_id"]:
+            break
+        if not prior or stop["creneau_prevu"] != prior[-1]["creneau_prevu"]:
+            prior.append(stop)
+    return prior
+
+
 def info(s: Row, job: Row) -> Row:
     """Derive both views from the same clock, without mutating on a read."""
     now = s["now"]
     phase = job.get("phase", "planned")
     route = _route(s, job)
-    prior: list[Row] = []
-    for stop in route:
-        if stop["creneau_prevu"] >= job["creneau_prevu"]:
-            break
-        if not prior or stop["creneau_prevu"] != prior[-1]["creneau_prevu"]:
-            prior.append(stop)
+    prior = _predecessors(route, job) if phase != "cancelled" else []
     same = [j for j in route if j["creneau_prevu"] == job["creneau_prevu"]]
     conflict = bool(same and same[0] != job)
     fix = job.get("fix")
@@ -332,7 +338,7 @@ def handle(s: Row, f: Form) -> None:
     elif action == "depart" and info(s, job)["ready"]:
         if f.get("location") not in ("manual", "simulated"):
             raise ValueError("Choisir le mode de localisation.")
-        prior = [j for j in _route(s, job) if j["creneau_prevu"] < job["creneau_prevu"]]
+        prior = _predecessors(_route(s, job), job)
         earliest = now
         if any(j.get("delay") and j.get("phase") != "signed" for j in prior):
             _, high = _window(now, job, prior)
