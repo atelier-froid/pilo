@@ -1113,6 +1113,8 @@ def _signed_snapshot(report: dict[str, Any]) -> dict[str, Any]:
             "version",
             "outcome",
             "elapsed_min",
+            "measured_min",
+            "corrected_min",
             "labor_start",
             "labor_end",
             "parts",
@@ -1573,6 +1575,17 @@ def _finalize_report(
         warranty.check(s, job, report, _equipment(job), _catalog(), file=True)
 
 
+def _labor_minutes(job: dict[str, Any]) -> int | None:
+    start, end = job.get("labor_start"), job.get("labor_end")
+    if not isinstance(start, datetime) or not isinstance(end, datetime):
+        return None
+    if end < start:
+        raise ValueError("La fin d’intervention précède le début.")
+    # Keep any started minute so 60 min 01 s correctly enters the third half hour.
+    minutes, remainder = divmod(end - start, timedelta(minutes=1))
+    return minutes + bool(remainder)
+
+
 def _parse_report(
     job: dict[str, Any],
     f: dict[str, str],
@@ -1592,18 +1605,42 @@ def _parse_report(
     else:
         outcome = "repare"
 
-    if "elapsed_min" in f and _trim(f.get("elapsed_min")) != "":
-        elapsed = _parse_minutes(f.get("elapsed_min"))
-    elif existing:
-        elapsed = _int(existing.get("elapsed_min"), 60)
-    elif job.get("labor_start") and job.get("labor_end"):
-        elapsed = max(
-            1, (job["labor_end"] - job["labor_start"]) // timedelta(minutes=1)
-        )
-    else:
-        elapsed = 60
+    measured = _labor_minutes(job)
+    corrected = None
+    recording = f.get("action") in {
+        "sign_technician",
+        "sign_customer",
+        "submit_report",
+        "save_offline",
+        "sync_offline",
+    }
     if outcome == "client_absent":
         elapsed = 0
+    elif measured is None:
+        if recording:
+            raise ValueError(
+                "Enregistrez le début et la fin d’intervention avant de signer."
+            )
+        # A pre-work quote uses the one-hour minimum. It is never a service record.
+        elapsed = _parse_minutes(f.get("elapsed_min") or "60")
+    else:
+        previous = existing.get("corrected_min") if existing else None
+        elapsed = previous if previous is not None else measured
+        if _trim(f.get("elapsed_min")):
+            elapsed = _parse_minutes(f["elapsed_min"])
+        if elapsed < 1 and recording:
+            raise ValueError(
+                "La durée est nulle. Corrigez et confirmez le temps sur place."
+            )
+        if elapsed != measured:
+            if elapsed != previous and (
+                f.get("action") == "sign_customer"
+                or not _truthy(f.get("confirm_elapsed"))
+            ):
+                raise ValueError(
+                    f"Chronomètre : {measured} min. Confirmez la correction de durée."
+                )
+            corrected = elapsed
 
     if outcome != "repare":
         parts: dict[str, int] = {}
@@ -1668,6 +1705,8 @@ def _parse_report(
         "status": _trim(existing.get("status")) if existing else "draft",
         "outcome": outcome,
         "elapsed_min": elapsed,
+        "measured_min": measured,
+        "corrected_min": corrected,
         "labor_start": job.get("labor_start"),
         "labor_end": job.get("labor_end"),
         "parts": parts,
@@ -2036,6 +2075,7 @@ def context(s: dict, args: dict) -> dict:
         else "contre_visite",
         "default_subreason": outcome,
         "default_elapsed": elapsed,
+        "measured_min": _labor_minutes(job),
         "default_note": _trim(report.get("note")) if report else "",
         "default_photo": _trim(report.get("photo")) if report else "",
         "default_reason": _trim(report.get("reason")) if report else "",
@@ -2101,7 +2141,9 @@ def handle(s: dict, f: dict) -> None:
     now_iso = now.isoformat(timespec="minutes")
 
     if action in {"start_labor", "end_labor"}:
-        if job.get("phase") != "arrived" or job_id in s["reports"]:
+        if job.get("phase") != "arrived" or (
+            job_id in s["reports"] and s["reports"][job_id].get("status") != "draft"
+        ):
             raise ValueError(
                 "Le chronomètre est disponible à l’arrivée, avant le rapport."
             )
@@ -2114,6 +2156,14 @@ def handle(s: dict, f: dict) -> None:
             if not job.get("labor_start") or job.get("labor_end"):
                 raise ValueError("Aucune intervention en cours.")
             job["labor_end"] = now
+            if job_id in s["reports"]:
+                s["reports"][job_id].update(
+                    labor_start=job["labor_start"],
+                    labor_end=now,
+                    measured_min=_labor_minutes(job),
+                    elapsed_min=_labor_minutes(job),
+                    corrected_min=None,
+                )
             message = "Fin d’intervention"
         _add_outbox(
             s, f"field:{job_id}:{action}", f"{job_id} · {message} à {now:%H h %M}."
@@ -2142,7 +2192,10 @@ def handle(s: dict, f: dict) -> None:
         task = s["supply_tasks"].get(f"SUP-{job_id}")
         if not task or job.get("phase") != "signed":
             raise ValueError("Aucune pièce attendue.")
-        if task["status"] == "recue":
+        if (
+            task["status"] == "recue"
+            or s["reschedule_requests"].get(job_id, {}).get("status") == "planifiee"
+        ):
             return
         if task["status"] == "a_commander":
             raise ValueError("Validez la demande d’achat avant réception.")
@@ -2193,6 +2246,7 @@ def handle(s: dict, f: dict) -> None:
             raise ValueError(
                 "Le retour est déjà planifié. Contactez le planning avant de corriger."
             )
+        warranty.withdraw(s, job_id)
         s["reschedule_requests"].pop(job_id, None)
         s["supply_tasks"].pop(f"SUP-{job_id}", None)
         s["field_followups"].pop(job_id, None)
@@ -2347,7 +2401,7 @@ def handle(s: dict, f: dict) -> None:
         else:
             report_for_quote = base
             report_for_quote["outcome"] = outcome
-            if _form_has_parts(f) or "elapsed_min" in f:
+            if job.get("labor_end") and (_form_has_parts(f) or "elapsed_min" in f):
                 # The technician is editing the quote, not signing the installation.
                 report_for_quote.update(
                     status="draft", tech_signature="", customer_signature=""
@@ -2418,7 +2472,10 @@ def handle(s: dict, f: dict) -> None:
         if existing.get("status") != "offline" and not existing.get("offline_pending"):
             raise ValueError("Aucun brouillon hors ligne à synchroniser.")
         offline_form = existing.get("offline_form", {})
-        merged: dict[str, str] = {"outcome": _trim(offline_form.get("outcome"))}
+        merged: dict[str, str] = {
+            "action": "sync_offline",
+            "outcome": _trim(offline_form.get("outcome")),
+        }
         merged["elapsed_min"] = str(offline_form.get("elapsed_min", 60))
         merged["note"] = _trim(offline_form.get("note"))
         merged["photo"] = _trim(offline_form.get("photo"))

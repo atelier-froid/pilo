@@ -19,7 +19,13 @@ LYON = "PLAN-2026-0031"
 SIGNED = {"tech_signature": "Technicien", "customer_signature": "Client"}
 
 
-def arrive(job_id: str) -> dict:
+def work(state: dict, job_id: str, minutes: int = 60) -> None:
+    act(state, "start_labor", job_id)
+    state["now"] += timedelta(minutes=minutes)
+    act(state, "end_labor", job_id)
+
+
+def arrive(job_id: str, *, perform_work: bool = True) -> dict:
     jobs = {
         row["planif_id"]: row
         for row in read_csv("interventions/interventions_planifiees")
@@ -44,13 +50,15 @@ def arrive(job_id: str) -> dict:
             },
         )
     assert not operations.info(state, job)["marker"]
+    if perform_work:
+        work(state, job_id)
     return state
 
 
 @pytest.mark.parametrize(("minutes", "labor"), [(65, 13800), (25, 9200)])
 def test_paris_clock_excludes_travel_and_rounds_up(minutes: int, labor: int) -> None:
     job = "PLAN-2026-0145"
-    state = arrive(job)
+    state = arrive(job, perform_work=False)
     state["now"] = datetime(2026, 12, 1, 10)
     act(state, "start_labor", job)
     state["now"] += timedelta(minutes=minutes)
@@ -62,6 +70,38 @@ def test_paris_clock_excludes_travel_and_rounds_up(minutes: int, labor: int) -> 
     act(state, "submit_report", job, outcome="resolu", **SIGNED)
     assert state["reports"][job]["elapsed_min"] == minutes
     assert state["drafts"][f"BRO-{job}"]["total"] == 7900 + labor
+
+
+@pytest.mark.parametrize("action", ["submit_report", "sign_technician", "save_offline"])
+def test_work_requires_a_completed_clock_even_with_manual_duration(action: str) -> None:
+    state = arrive(LYON, perform_work=False)
+    with pytest.raises(ValueError, match="début et la fin"):
+        act(state, action, elapsed_min="45", confirm_elapsed="1", **SIGNED)
+    act(state, "start_labor")
+    with pytest.raises(ValueError, match="Terminez"):
+        act(state, action, elapsed_min="45", confirm_elapsed="1", **SIGNED)
+    assert not state["reports"] and not state["drafts"]
+
+
+@pytest.mark.parametrize("offline", [True, False])
+def test_elapsed_override_requires_confirmation_and_preserves_measured_time(
+    offline: bool,
+) -> None:
+    state = arrive(LYON, perform_work=False)
+    work(state, LYON, 65)
+    action = "save_offline" if offline else "sign_technician"
+    with pytest.raises(ValueError, match="Confirmez la correction"):
+        act(state, action, tech_signature="E099", elapsed_min="25")
+    act(state, action, tech_signature="E099", elapsed_min="25", confirm_elapsed="1")
+    if offline:
+        act(state, "sync_offline")
+    act(state, "sign_customer", customer_signature="Client")
+    signed = state["reports"][LYON]["versions"][0]
+    assert (
+        signed["measured_min"] == 65
+        and signed["corrected_min"] == signed["elapsed_min"] == 25
+    )
+    assert state["drafts"][f"BRO-{LYON}"]["total"] == 8600
 
 
 def booked_breakdown(premium: bool) -> tuple[dict, str]:
@@ -129,6 +169,7 @@ def test_missing_part_first_visit_plan_coverage(job_id: str, amount: int) -> Non
 
 def test_priced_order_requires_approval_and_receipt_before_rescheduling():
     state, jid = booked_breakdown(False)
+    work(state, jid)
     act(
         state,
         "submit_report",
@@ -155,6 +196,7 @@ def test_priced_order_requires_approval_and_receipt_before_rescheduling():
 
 def test_first_visit_receipt_and_return_never_double_bill_travel() -> None:
     state, job_id = booked_breakdown(False)
+    work(state, job_id)
     act(
         state,
         "sign_technician",
@@ -173,6 +215,9 @@ def test_first_visit_receipt_and_return_never_double_bill_travel() -> None:
         act(state, "receive_part", job_id)
     slot = field.context(state, {"job": job_id})["followup_slots"][0]
     act(state, "book_followup", job_id, date=slot["date"], slot=slot["slot"])
+    scheduled = deepcopy(state)
+    act(state, "receive_part", job_id)
+    assert state == scheduled
     with pytest.raises(ValueError):
         act(state, "book_followup", job_id, date=slot["date"], slot=slot["slot"])
     key = f"RET-{job_id}"
@@ -188,6 +233,7 @@ def test_first_visit_receipt_and_return_never_double_bill_travel() -> None:
                 "location": "manual",
             },
         )
+    work(state, key)
     act(state, "submit_report", key, part_ref="REGUL-KAL-100", **SIGNED)
     assert state["drafts"][f"BRO-{key}"]["total"] == 8600 + 27122
     assert len(state["drafts"]) == 2 and len(state["field_stock"]) == 1
@@ -195,6 +241,7 @@ def test_first_visit_receipt_and_return_never_double_bill_travel() -> None:
 
 def test_senior_offer_and_replacement_diagnosis_are_separate_from_billing() -> None:
     state, job_id = booked_breakdown(False)
+    work(state, job_id)
     act(
         state,
         "submit_report",
@@ -272,7 +319,7 @@ def test_signature_cannot_cover_changed_work() -> None:
     act(state, "sign_technician", tech_signature="E099", note="Contrôle")
     with pytest.raises(ValueError):
         act(state, "sign_customer", customer_signature="Client", elapsed_min="120")
-    act(state, "submit_report", elapsed_min="120")
+    act(state, "submit_report", elapsed_min="120", confirm_elapsed="1")
     assert not state["reports"][LYON]["tech_signature"]
     assert not state["drafts"] and not state["field_stock"]
     act(state, "submit_report", **SIGNED)
@@ -358,6 +405,9 @@ def test_reopen_and_reprice_preserve_installed_extra_parts() -> None:
     post(client, "pickup")
     post(client, "depart", location="manual")
     post(client, "arrive")
+    post(client, "start_labor", path)
+    post(client, "clock", when="2026-12-01T08:30")
+    post(client, "end_labor", path)
     form = {
         "qty_REGUL-KAL-100": "1",
         "extra_ref_1": "SONDE-UNI-100",
@@ -387,6 +437,10 @@ def test_offline_replay_keeps_original_workspace_revision() -> None:
     post(client, "pickup")
     post(client, "depart", location="manual")
     post(client, "arrive")
+    post(client, "start_labor", path)
+    post(client, "clock", when="2026-12-01T08:35")
+    post(client, "end_labor", path)
+    assert 'name="elapsed_min" value="65"' in client.get(path).text
     post(client, "save_offline", path, note="Essai", offline_id="saved")
     assert 'data-offline-id="saved"' in client.get(path).text
     version = workspace_state(client)["version"]
@@ -462,6 +516,7 @@ def test_booked_price_survives_closeout(reason: str, day: int, expected: int) ->
                 "location": "manual",
             },
         )
+    work(state, job_id)
     act(state, "submit_report", job_id, **SIGNED)
     assert (
         state["drafts"][f"BRO-{job_id}"]["total"] == job["price"]["total"] == expected

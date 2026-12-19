@@ -175,6 +175,28 @@ def check(
             s.setdefault("outbox", {}).setdefault(reference, " · ".join(details))
 
 
+def withdraw(s: dict, job_id: str) -> None:
+    """Archive this visit's previous submissions before a corrected signature."""
+    claims_by_id = s.get("live_claims", {})
+    for identity, claim in list(claims_by_id.items()):
+        if claim["key"] != job_id:
+            continue
+        if claim.get("credit") or claim.get("credit_ref"):
+            raise ValueError("Avoir déjà rapproché. Contactez le service financier.")
+        prior = claims_by_id.pop(identity)
+        reference = f"claim:{identity}"
+        message = s.get("outbox", {}).pop(reference, None)
+        s.get("alerts", {}).pop(reference, None)
+        s.get("alerts", {}).pop(f"return:{identity}", None)
+        s.setdefault("claim_history", []).append(
+            {
+                "claim": prior,
+                "withdrawn": s["now"],
+                "message": message,
+            }
+        )
+
+
 def claims(s: dict) -> list[dict]:
     """Return a fresh countdown without modifying an issued request."""
     rows = []

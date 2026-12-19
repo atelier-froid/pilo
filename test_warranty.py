@@ -29,6 +29,24 @@ def _case(part: str) -> tuple[dict, dict, dict, dict]:
     return state, job, report, equipment
 
 
+@pytest.mark.parametrize("part", ["COMP-VUL-100", "RESIS-KAL-100"])
+def test_corrected_report_supersedes_only_its_own_claim(part):
+    s, job, report, machine = _case(part)
+    report.update(
+        retained="yes", tech_signature="T", customer_signature="C", status="signed"
+    )
+    warranty.check(s, job, report, machine, field._catalog(), file=True)
+    assert len(warranty.claims(s)) == 1
+    warranty.withdraw(s, "AUTRE")
+    assert len(warranty.claims(s)) == 1
+    warranty.withdraw(s, job["planif_id"])
+    warranty.withdraw(s, job["planif_id"])
+    assert not warranty.claims(s) and not s.get("alerts") and not s.get("outbox")
+    assert len(s["claim_history"]) == 1
+    warranty.check(s, job, report, machine, field._catalog(), file=True)
+    assert len(warranty.claims(s)) == 1
+
+
 def test_glaceo_requires_photo_and_sends_once_after_both_signatures() -> None:
     s, job, report, equipment = _case("COMP-GLA-100")
     with app.test_request_context():

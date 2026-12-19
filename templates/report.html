@@ -14,14 +14,24 @@
 <div class="row"><strong>Début · {{job.labor_start.strftime('%H:%M')}}</strong>
 {% if job.labor_end %}<strong>Fin · {{job.labor_end.strftime('%H:%M')}}</strong>{% else %}<span class="badge">En cours</span>{% endif %}</div>
 {% endif %}
-{% if not report and not job.labor_end %}
+{% if (not report or report.status=='draft') and not job.labor_end %}
 <form method="post" class="stack">{{fields()}}
 {% if job.labor_start %}
+<small>Avancez l’horloge de simulation pour enregistrer le temps écoulé.</small>
 <button name="action" value="end_labor" class="primary">Fin d’intervention</button>
 {% else %}
 <button name="action" value="start_labor" class="primary">Début d’intervention</button>
 {% endif %}
 </form>
+{% if not job.labor_start %}
+<details><summary>Client absent</summary>
+<form method="post" class="stack" id="report">{{fields()}}
+<input type="hidden" name="outcome" value="client_absent">
+<label>Précisions sur le passage<textarea name="note"></textarea></label>
+<label>Signature du technicien · nom complet<input name="tech_signature" required autocomplete="off"></label>
+<button name="action" value="sign_technician">Signer la tentative de visite</button>
+</form></details>
+{% endif %}
 {% endif %}
 {% if quote or quote_preview %}
 <section class="stack">
@@ -46,6 +56,7 @@
 <hr>
 <h2>{{report.outcome_label}}</h2>
 <strong>{% if report.elapsed_min %}{{report.elapsed_min}} min sur place · {% endif %}{{report.status_label}}</strong>
+{% if report.corrected_min %}<small>Chronomètre · {{report.measured_min}} min · Durée corrigée et confirmée · {{report.corrected_min}} min</small>{% endif %}
 {% if report.missing_ref %}<p>Pièce attendue · {{report.missing_ref}}</p>{% endif %}
 {% if report.reason %}<p>{{report.reason}}</p>{% endif %}
 {% if report.diagnosis and report.diagnosis!=report.reason %}<p>{{report.diagnosis}}</p>{% endif %}
@@ -67,7 +78,7 @@
 <button name="action" value="submit_report" formnovalidate onclick="this.form.elements.disputed.value='1'">Signaler un désaccord</button>
 <input type="hidden" name="disputed" value="">
 </form>
-{% elif not is_signed and (not job.labor_start or job.labor_end) %}
+{% elif not is_signed and job.labor_end %}
 <h2>Compte rendu</h2>
 <form method="post" class="stack" id="report">{{fields()}}
 <fieldset class="results"><legend>Résultat</legend>
@@ -79,7 +90,8 @@
 <select name="subreason">
 {% for choice in subreasons %}<option value="{{choice.value}}" {{'selected' if choice.value==default_subreason}}>{{choice.label}}</option>{% endfor %}
 </select></label>
-<label data-for="repare contre_visite">Temps sur place en minutes<input type="number" min="1" name="elapsed_min" value="{{default_elapsed or 60}}" required></label>
+<label data-for="repare contre_visite">Temps sur place en minutes · chronomètre {{measured_min}} min<input type="number" min="1" name="elapsed_min" value="{{default_elapsed}}" required></label>
+<label data-for="repare contre_visite"><input type="checkbox" name="confirm_elapsed" value="1">Je confirme la correction si la durée diffère du chronomètre.</label>
 {% if reserved_ref %}<label data-for="repare">Quantité installée · {{reserved_ref}}<input name="qty_{{reserved_ref}}" type="number" min="0" value="{{reserved_qty}}"></label>{% endif %}
 <datalist id="parts">{% for part in catalog_parts %}<option value="{{part.ref}}">{{part.label}}</option>{% endfor %}</datalist>
 <details data-for="repare" {{'open' if extra_rows|length > 2}}><summary>Autres pièces et justificatifs</summary>
