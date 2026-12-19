@@ -1,11 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1140" viewBox="0 0 1440 1140" role="img" aria-labelledby="title description" font-family="Arial, Helvetica, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1880" viewBox="0 0 1440 1880" role="img" aria-labelledby="title description" font-family="Arial, Helvetica, sans-serif">
 <title id="title">Pilo | AI agent orchestration</title>
 <desc id="description">Codex agents start with French service records and a shared specification. Booking, field and finance worktrees converge at independent review and browser tests. Findings return to the owning branch. Verified changes ship to Vercel and Neon for a four-tab invoice walkthrough.</desc>
-<rect x="0" y="0" width="1440" height="1140" rx="0" fill="#F6F7F9" stroke="#F6F7F9" stroke-width="2"/>
+<rect x="0" y="0" width="1440" height="1880" rx="0" fill="#F6F7F9" stroke="#F6F7F9" stroke-width="2"/>
 <g transform="translate(48 33) scale(1.55)"><path fill="#ff861a" d="M0 34L3.3 16Q3.5 14 5 13L27 0L26 17Q26 19 24 20Z"/><path fill="#e86900" d="M4 14L24 20L13 26Z"/></g>
 <text x="104" y="80" font-size="54" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">Pilo</text>
 <path d="M236 40V86" stroke="#CCD7DF" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<text x="266" y="77" font-size="44" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">AI agent orchestration</text>
+<text x="266" y="77" font-size="42" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">A   /   How we built Pilo with AI</text>
 <text x="1390" y="72" font-size="20" font-weight="700" fill="#006858" text-anchor="end" letter-spacing="1.3">ATELIER FROID   /   KAOLY 2026</text>
 <rect x="48" y="120" width="586" height="193" rx="18" fill="#FFFFFF" stroke="#D1DBE3" stroke-width="2"/>
 <text x="74" y="157" font-size="20" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="1.6">01   RESEARCH</text>
@@ -17,7 +17,7 @@
 <rect x="722" y="120" width="620" height="193" rx="18" fill="#10233D" stroke="#10233D" stroke-width="2"/>
 <text x="750" y="157" font-size="20" font-weight="700" fill="#FFAA55" text-anchor="start" letter-spacing="1.6">02   DESIGN   /   CODEX</text>
 <text x="750" y="200" font-size="32" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">GPT-6.3-Astra  ·  High</text>
-<text x="750" y="240" font-size="25" font-weight="400" fill="#E8F0F6" text-anchor="start" letter-spacing="0">Turn exceptions into tests in SPEC.md.</text>
+<text x="750" y="240" font-size="25" font-weight="400" fill="#E8F0F6" text-anchor="start" letter-spacing="0">Reason through exceptions in SPEC.md.</text>
 <text x="750" y="277" font-size="25" font-weight="400" fill="#E8F0F6" text-anchor="start" letter-spacing="0">Plan one shared work order across four views.</text>
 <path d="M1032 314V341H251V367M1032 341H1139V367M695 341V367" stroke="#44647A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(251 379) rotate(0)"/>
@@ -70,4 +70,40 @@
 <text x="767" y="980" font-size="20" font-weight="700" fill="#80DECA" text-anchor="start" letter-spacing="1.6">LIVE CHECK   /   MAISON MOREL</text>
 <text x="767" y="1026" font-size="32" font-weight="700" fill="#FFFFFF" text-anchor="start" letter-spacing="0">€428.66 incl. VAT</text>
 <text x="767" y="1066" font-size="24" font-weight="400" fill="#E8F0F6" text-anchor="start" letter-spacing="0">Match the signed visit to the customer PDF.</text>
+<path d="M48 1140H1390" stroke="#C6D4DF" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="48" y="1204" font-size="42" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">B   /   How Pilo uses data in production</text>
+<text x="48" y="1254" font-size="20" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="1.6">DISPATCH   /   STATISTICAL PREDICTION</text>
+<text x="746" y="1254" font-size="20" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="1.6">FINANCE   /   RULE-BASED RECONCILIATION</text>
+<rect x="48" y="1280" width="646" height="145" rx="18" fill="#FFFFFF" stroke="#D1DBE3" stroke-width="2"/>
+<text x="71" y="1319" font-size="28" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">Group completed repairs</text>
+<text x="71" y="1361" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Use Paris breakdowns before September 2026.</text>
+<text x="71" y="1395" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Group by machine type, brand and symptom family.</text>
+<rect x="746" y="1280" width="646" height="145" rx="18" fill="#FFFFFF" stroke="#D1DBE3" stroke-width="2"/>
+<text x="769" y="1319" font-size="28" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">Link service reports to invoices</text>
+<text x="769" y="1361" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Check the job ID in Sage and EBP records first.</text>
+<text x="769" y="1395" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">A missing reference leaves billing status open.</text>
+<rect x="48" y="1477" width="646" height="145" rx="18" fill="#FFFFFF" stroke="#D1DBE3" stroke-width="2"/>
+<text x="71" y="1516" font-size="28" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">Rank up to three parts</text>
+<text x="71" y="1558" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Count the share of similar visits using each part.</text>
+<text x="71" y="1592" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Check stock before a provisional hold at ≥60%.</text>
+<rect x="746" y="1477" width="646" height="145" rx="18" fill="#FFFFFF" stroke="#D1DBE3" stroke-width="2"/>
+<text x="769" y="1516" font-size="28" font-weight="700" fill="#10233D" text-anchor="start" letter-spacing="0">Find candidates for eligible repairs</text>
+<text x="769" y="1558" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Compare branch, SIRET or client ID, and net price.</text>
+<text x="769" y="1592" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Keep invoices issued within 42 days of the visit.</text>
+<rect x="48" y="1674" width="646" height="145" rx="18" fill="#E1F2EF" stroke="#B6DDD6" stroke-width="2"/>
+<text x="71" y="1713" font-size="28" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="0">PLAN-2026-0146   /   Suggest only</text>
+<text x="71" y="1755" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">10 of 169 similar visits used CONTA-UNI-100.</text>
+<text x="71" y="1789" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">At 5.9%, show the part without reserving it.</text>
+<rect x="746" y="1674" width="646" height="145" rx="18" fill="#E1F2EF" stroke="#B6DDD6" stroke-width="2"/>
+<text x="769" y="1713" font-size="28" font-weight="700" fill="#006858" text-anchor="start" letter-spacing="0">LY26-5211   /   Ask Finance to verify</text>
+<text x="769" y="1755" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">LY-F2026-04025 matches the €241 net estimate.</text>
+<text x="769" y="1789" font-size="24" font-weight="400" fill="#324B65" text-anchor="start" letter-spacing="0">Finance checks the possible link before billing.</text>
+<path d="M371 1427v32" stroke="#44647A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(371 1474) rotate(0)"/>
+<path d="M371 1624v32" stroke="#44647A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(371 1671) rotate(0)"/>
+<path d="M1069 1427v32" stroke="#44647A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(1069 1474) rotate(0)"/>
+<path d="M1069 1624v32" stroke="#44647A" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M-10 -14L0 0L10 -14Z" fill="#44647A" transform="translate(1069 1671) rotate(0)"/>
 </svg>
