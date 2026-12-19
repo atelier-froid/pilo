@@ -1,7 +1,7 @@
 """Recompute the cost and revenue scenarios in BUSINESS.md from the pinned organizer export.
 
 Usage: python3 -B business_evidence.py [data_dir]   (default: .local/event/data)
-Default window: 1 December 2025 to 30 November 2026. See BUSINESS.md for exceptions and A1-A10.
+Default window: 1 December 2025 to 30 November 2026. See BUSINESS.md for assumptions A1-A8.
 """
 
 from __future__ import annotations
@@ -25,20 +25,20 @@ DAYS = 230  # working days
 WEEKS = 46
 
 # Assumptions (see BUSINESS.md)
-KM_PER_VISIT = 40  # A1 senior technician interview: 120 km a day, about three visits
-EUR_PER_KM = 0.35  # A2 van running cost
+KM_PER_VISIT = 40  # A7 senior technician interview: 120 km a day, about three visits
+EUR_PER_KM = 0.35  # A7 van running cost
 RETURNS_AVOIDED = (0.30,)  # A3
-RECOVERY_LYON = (Decimal(1),)  # A4 unbilled Lyon and Paris work and Lyon parts
-RECOVERY_WARRANTY = (Decimal(1),)  # A4
-TRAVEL_CUT = 0.03  # A5 better assignment of the nearest eligible technician
-REPORT_MIN_SAVED, REPORT_SHARE = 2, 0.70  # A6 prefilled report
-DRAFT_CUT = 0.50  # A7 share of invoice preparation removed by automatic drafts
-SMS_PER_VISIT, EUR_PER_SMS = 3, 0.045  # A8
-LEAK_ACCEPT = (Decimal('0.50'),)  # A10 share of dated cases converted during planned visits
-LOST_CALLS_RECOVERED = Decimal(1)  # A11 lost breakdown calls captured by self-booking and the job link
+RECOVERY_LYON = (Decimal(1),)  # A1 unbilled Lyon and Paris work and Lyon parts
+RECOVERY_WARRANTY = (Decimal(1),)  # A1
+TRAVEL_CUT = 0.03  # A4 better assignment of the nearest eligible technician
+REPORT_MIN_SAVED, REPORT_SHARE = 2, 0.70  # A5 prefilled report
+DRAFT_CUT = 0.50  # A8 share of invoice preparation removed by automatic drafts
+SMS_PER_VISIT, EUR_PER_SMS = 3, 0.045  # unit economics
+LEAK_ACCEPT = (Decimal('0.50'),)  # A2 share of dated cases converted during planned visits
+LOST_CALLS_RECOVERED = Decimal(1)  # A6 lost breakdown calls captured by self-booking and the job link
 VAT = Decimal('1.2')  # rate observed on every Sage and EBP invoice
 PRICE_MONTH = 790
-CUT = {  # A9 share of each office task removed
+CUT = {  # A8 share of each office task removed
     "create_request": 0.30,
     "contract_check": 1.0,
     "followup_calls": 0.25,
