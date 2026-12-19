@@ -44,13 +44,19 @@ These are illustrative screen states. Travel times, signatures, offers and stock
 |---|---|---|
 | Dispatch · desktop | Paris/Lyon board, day map, technician workload, part status, deadlines and exceptions | Review a quote, propose an assignment, confirm stock, handle delays, reassign and review billing |
 | Technician · phone | Today’s stops, assigned machine, symptoms, previous diagnosis, pickup and next action | Accept or decline, confirm pickup, start travel, update remaining time, report the outcome and sign |
-| Customer · phone | *Mon intervention* opens on the next step for one work order, including return visits | Review a quote, choose a slot, follow arrival, sign a report and retrieve issued documents |
+| Customer · phone | A private link to their quote, appointment, arrival window, last update and report | Accept or decline a quote, request a change, acknowledge the visit and view their own documents |
 
-Dispatch and technicians sign in with their staff roles. Customers open a private link in a mobile browser without installing an app or creating an account. Offer this service on every plan and for one-off repairs. Equipment and history across jobs belong in the [Premium portal](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/conditions_contrats_2026.md), which requires a separate sign-in and falls outside the pilot.
+Use the board for coordination. The technician opens directly on the next action. The customer needs no app install or account. The customer link covers one job and grants no access to the fleet, other customers or internal notes.
 
 ## Customer access
 
 The [service representative](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/05_charge_clientele_sav.md) estimates 20 calls to scheduling each day just to check arrival times. Give the caller the same arrival window dispatch sees, even when they cannot open a link.
+
+**Pilot proposal.** Dispatch and technicians sign in with their staff roles. Customers use a mobile browser without creating an account. Offer the same job link on every plan and for one-off repairs. Persistent access to equipment and history across jobs belongs in the [Premium portal](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/conditions_contrats_2026.md), which requires a separate sign-in and falls outside the pilot.
+
+### Identifying the site before booking
+
+For *Prendre rendez-vous*, verify a mobile number or email with a single-use code before showing saved sites. Offer a site picker only for sites where staff have confirmed this contact’s booking rights. Show machines and coverage only for the selected site. A shared mailbox, customer code or SIRET can help staff find a record but cannot establish authority. For an unknown or ambiguous match, collect the request without revealing records and route it to the office for verification. Once booked, open *Mon intervention* for that work order alone.
 
 ### Getting the link
 
@@ -73,7 +79,7 @@ Lyon accounts for 47 of the 190 [scheduled visits](https://github.com/abhinxx/ka
 
 ### Expiry and recovery
 
-Limit each link to one recipient, their permitted actions and one work order. Check that scope on every page, update and download. For remote quote decisions, booking changes, signatures and document access, require a fresh single-use code sent to the confirmed contact. Bind the code to the action and current version. Opening a link alone never confirms anything.
+Limit each link to one recipient, their permitted actions and one work order. Check that scope on every page, update and download. For remote quote or out-of-contract price decisions, booking changes, signatures and document access, require a fresh single-use code sent to the confirmed contact. Bind the code to the action and current version. Opening a link alone never confirms anything.
 
 For the pilot, expire links seven days after issue. On expiry, revocation or replacement, stop updates and invalidate sessions and codes associated with the old link. Show *Lien indisponible* with *Recevoir un nouveau lien* and a phone option, without revealing job details.
 
@@ -306,12 +312,12 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 | Time | Show on the hosted app |
 |---|---|
 | 0–60 s | Open the E054 conflict. Change available stock and show which visits Pilo protects, which remain blocked and why. |
-| 60–80 s | Compare the two Lyon jobs at 15:30 on 4 December. Confirm pickup for Maison Morel. Select *Envoyer le lien de suivi* and scan the QR code or open the simulated SMS. |
+| 60–80 s | Switch to the Lyon replay on 4 December. Compare two 15:30 jobs requiring the same controller. Confirm pickup for Maison Morel and open the customer link. |
 | 80–105 s | Extend the preceding visit by 15 minutes. Watch the office and customer windows update. Start the final trip and show the location source and timestamp. |
 | 105–150 s | Arrive, confirm the part, sign twice and show the invoice draft. Contrast the Paris contract case. |
 | 150–180 s | Show the delayed job still awaiting its own part, the reporting baseline and the pilot offer. |
 
-The QR code and *Suivre mon intervention* in the simulated SMS open the same customer view on a second phone or in a new tab. Keep verification codes in the judge’s simulated inbox. Share only the selected customer’s access within that replay. Never send real messages.
+For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon intervention* in the simulated SMS open the same customer view on a second phone or in a new tab. Keep verification codes in the judge’s simulated inbox. Share only the selected customer’s access within that replay. Never send real messages.
 
 ### Source cases and acceptance tests
 
@@ -324,6 +330,7 @@ The QR code and *Suivre mon intervention* in the simulated SMS open the same cus
 | Open Lyon `PLAN-2026-0031` | Maison Morel Nord 54, `EQ-272478`, original `LY26-5545`. Technician `E099` has `PLAN-2026-0048` immediately before this 15:30–17:30 visit. The prior stop is an estimated origin. |
 | Scan the Maison Morel QR code and delay `PLAN-2026-0048` by 15 minutes | The customer sees the revised window within five seconds under normal connectivity. Show one delay notification and no prior address. Reassignment removes the old marker on the open phone. |
 | Open Lyon `PLAN-2026-0081` (`411LY0450`) with no added contact | Offer a callback, preserve the appointment and queue no SMS. Confirm a mobile number to enable delivery. |
+| Verify a shared email with booking rights for only one of two sites | Only the authorized site and its machines appear. The resulting job link cannot reopen the site picker. |
 | Open a tracking-only link, then request the invoice or approve a quote | Neither action is available. The authorized buyer must verify the action. A used code or an earlier quote version cannot authorize a new decision. |
 | Advance seven days, then request a new link | The old page stops receiving updates. Only the replacement opens the job. A new destination requires staff verification. |
 | Compare `PLAN-2026-0001` | Both jobs require `REGUL-KAL-100`. The latter awaits delivery. Depot snapshot shows 0 in Lyon and 3 in Paris. Verify transfer availability and timing. Never reuse the first job’s received unit. |
