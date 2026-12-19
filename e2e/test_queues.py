@@ -295,6 +295,30 @@ def test_pilot_calculations(page: Page, base: str) -> None:
         expect(page.locator("main")).to_contain_text(result)
 
 
+def test_individual_invoice_detail_on_phone(page: Page, base: str) -> None:
+    sign_morel(page, base)
+    page.locator('a[href*="/finance?focus=BRO"]').click()
+    page.set_viewport_size({"width": 320, "height": 780})
+    act(page, "approve_draft")
+    preview = page.get_by_role("region", name="Détail du prix")
+    expect(preview).to_be_visible()
+    expect(preview).to_contain_text("1 × 271,22 €")
+    expect(preview).to_contain_text("2 × 43,00 € par demi-heure")
+    expect(preview).to_contain_text("Déplacement du retour non refacturé")
+    expect(preview).to_contain_text("TVA (20 %)")
+    expect(preview.locator("dd")).to_have_text([
+        "271,22 €", "86,00 €", "0,00 €", "357,22 €", "71,44 €", "428,66 €"
+    ])
+    assert page.evaluate("document.documentElement.scrollWidth") <= 320
+    expect(page.get_by_role("button", name="Envoyer la facture", exact=True)).to_be_visible()
+    expect(page.locator("button[value=send_batch]")).to_have_count(0)
+    page.reload()
+    expect(preview).to_be_visible()
+    act(page, "send_invoice")
+    expect(preview).to_have_count(0)
+    expect(page.locator("#brouillons")).to_contain_text("Envoyée")
+
+
 def test_single_invoice_correction_and_send(page: Page, base: str) -> None:
     sign_morel(page, base)
     page.locator('a[href*="/finance?focus=BRO"]').click()
@@ -307,7 +331,15 @@ def test_single_invoice_correction_and_send(page: Page, base: str) -> None:
     expect(drafts).to_contain_text("À vérifier")
     act(page, "approve_draft")
     expect(drafts.locator("button[value=approve_draft]")).to_have_count(0)
+    preview = drafts.get_by_role("region", name="Détail du prix")
+    expect(preview).to_contain_text("REGUL-KAL-100")
+    expect(preview).to_contain_text("Ajustement manuel")
+    expect(preview).to_contain_text("Remise validée")
+    expect(preview.locator("dd")).to_have_text([
+        "271,22 €", "86,00 €", "0,00 €", "-7,17 €", "350,05 €", "70,01 €", "420,06 €"
+    ])
     act(page, "send_invoice")
+    expect(preview).to_have_count(0)
     expect(drafts.locator("button[value=send_invoice]")).to_have_count(0)
     page.get_by_label("Statut", exact=True).select_option("sent")
     page.get_by_role("button", name="Filtrer").click()
