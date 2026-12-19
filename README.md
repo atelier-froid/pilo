@@ -2,6 +2,71 @@
 
 [Product specification](SPEC.md) · [Business case](BUSINESS.md) · [Collections checks](COLLECTIONS.md)
 
+## Ten problems Pilo helps Brévane solve
+
+[Lire en français](#version-française)
+
+### Before and during the visit
+
+1. **When will the technician arrive?** In one year, the service desk answered **7,739 calls asking for updates** and missed **15%** of all incoming service calls. Pilo recalculates the arrival window at each step using the median duration for that type of job and IGN travel times. Customers can follow the estimate from a link on their phone.
+
+2. **Urgent repairs wait too long.** In Paris, the median wait for a P1 repair is **17 hours**. Drawing on more than **24,000 past repairs**, Pilo estimates urgency from the symptoms the customer describes and whether goods are at risk. It offers only slots that meet the contractual response time.
+
+3. **The right part may be in another van.** In one year, **4,355 visits** ended with a part to order. In **43%** of the recent Paris cases studied, another van carried the part in the November inventory snapshot. Pilo predicts likely parts from the equipment type, brand and symptoms, then checks nearby vans and depots. It reserves confirmed parts and places provisional holds on high-confidence predictions.
+
+4. **Difficult repairs benefit from experience.** In Paris, junior technicians resolved about **64%** of breakdowns on the first visit, compared with **72%** for seniors. Pilo scores each job’s difficulty and offers complex repairs to senior technicians in the relevant trade first.
+
+### From the signed report to payment
+
+5. **Completed work goes unbilled.** Matching work orders against active contracts and Sage and EBP invoices flagged **417 visits in Lyon and 230 in Paris** without a matching invoice, worth an estimated **€133k before VAT**. Pilo prepares a draft invoice from the signed report for billable work.
+
+6. **Parts can disappear from the invoice.** In Lyon, **306 invoices** matched the base price even though the technician’s notes mentioned parts. The potential gap is **€58k before VAT**. Pilo extracts part references from the notes and flags discrepancies for review. Staff check the signed report and contract before adding any charge.
+
+7. **Customers get billed for covered work.** In Lyon, **214 visits** were billed despite full contract coverage. Accounting also received **421 complaints** about Lyon invoices. Pilo checks the specific machine, the contract in force on the service date and the applicable rate card.
+
+8. **Warranty deadlines pass unnoticed.** For **80 replacements**, the filing window closed with no matching claim on record. Pilo checks the installed part, commissioning date and manufacturer’s rules, then counts down the **60 days** from replacement. It automatically emails complete claims where the manufacturer accepts email and routes other cases to finance.
+
+9. **Overdue invoices go unchased.** On 1 December 2026, **623 Paris invoices** worth **€544k including VAT** were at least 13 days overdue with no recorded reminder. In the historical sample, **7%** remained unpaid without a reminder, compared with **0%** after one to three reminders. Pilo follows Brévane’s reminder schedule, applies approval rules and pauses when a customer disputes an invoice.
+
+10. **Equipment outside maintenance contracts misses leak checks.** Brévane’s records show **1,484 machines** outside contract coverage were overdue. Pilo compares the refrigerant charge with the applicable threshold, checks the last inspection date and suggests adding the check to a visit already scheduled at that site.
+
+Figures come from Brévane’s synthetic records. See the [calculations](business_evidence.py), [time periods and assumptions](SPEC.md) and [business case](BUSINESS.md). The demo simulates all outbound messages.
+
+### Version française
+
+<details>
+<summary>Dix problèmes que Pilo aide Brévane à résoudre</summary>
+
+### Avant et pendant l’intervention
+
+1. **Quand le technicien arrivera-t-il ?** En un an, le SAV a répondu à **7 739 appels de suivi** et manqué **15 %** de l’ensemble des appels. Pilo recalcule l’heure d’arrivée à chaque étape à partir de la durée médiane du type d’intervention et des temps de trajet IGN. Le client suit l’estimation depuis son lien.
+
+2. **Les urgences attendent.** À Paris, le délai médian avant le début d’un dépannage P1 atteint **17 h**. À partir de plus de **24 000 dépannages** passés, Pilo classe l’urgence selon le symptôme décrit et le risque pour les marchandises. Il propose uniquement les créneaux compatibles avec le délai du contrat.
+
+3. **La bonne pièce est parfois dans le fourgon d’un collègue.** En un an, **4 355 interventions** se sont terminées avec une pièce à commander. Dans **43 %** des cas récents étudiés à Paris, la pièce figurait dans le stock d’un autre fourgon lors de l’inventaire de novembre. Pilo prédit les références probables selon la machine, la marque et le symptôme, puis cherche le stock disponible le plus proche dans les fourgons et les dépôts. Il réserve les pièces confirmées et pose une réservation provisoire si la prédiction est suffisamment fiable.
+
+4. **Les pannes difficiles demandent de l’expérience.** À Paris, les juniors résolvent environ **64 %** des dépannages dès la première visite, contre **72 %** pour les seniors. Pilo évalue la difficulté et propose d’abord les interventions délicates aux seniors du métier concerné.
+
+### De la fin des travaux au règlement
+
+5. **Des interventions restent sans facture.** Le rapprochement des interventions, des contrats en vigueur et des factures Sage et EBP fait ressortir **417 interventions à Lyon et 230 à Paris**, soit environ **133 k€ HT** à vérifier. À partir du rapport signé, Pilo prépare un brouillon de facture pour les travaux facturables.
+
+6. **Des pièces peuvent manquer sur la facture.** À Lyon, **306 factures** correspondent au tarif de base alors que les notes mentionnent des pièces, soit **58 k€ HT potentiels**. Pilo extrait les références des notes, compare le montant facturé au tarif attendu et signale les écarts. Le rapport signé permet de vérifier la pose et la prise en charge avant toute correction.
+
+7. **Des travaux couverts par contrat sont facturés.** À Lyon, **214 interventions couvertes** ont été facturées. La comptabilité a aussi reçu **421 contestations** de factures lyonnaises. Pilo vérifie la machine dans le parc, la validité du contrat à la date de l’intervention et la grille tarifaire applicable.
+
+8. **Les délais de garantie expirent.** Pour **80 remplacements**, le délai a expiré sans demande retrouvée. Pilo rapproche la pièce posée, la date de mise en service et les règles du fabricant. Un compte à rebours suit les **60 jours** après le remplacement. Pilo automatise l’envoi par courriel lorsque le dossier est complet et confie les autres cas à l’équipe financière.
+
+9. **Les retards de paiement s’accumulent.** Au 1er décembre 2026, **623 factures parisiennes** en retard d’au moins 13 jours restaient sans relance enregistrée, soit **544 k€ TTC**. Dans l’historique étudié, **7 %** des factures sans relance restaient impayées, contre **0 %** après une à trois relances. Pilo suit le calendrier de Brévane, applique les validations requises et suspend les relances en cas de contestation.
+
+10. **Les contrôles d’étanchéité sont oubliés hors contrat.** Dans les données de Brévane, **1 484 machines hors contrat** ont dépassé leur échéance. Pilo compare la charge en fluide au seuil applicable et vérifie la date du dernier contrôle. Il propose le contrôle lors d’une visite déjà prévue sur le site.
+
+Les chiffres proviennent des données synthétiques de Brévane. Voir les [calculs](business_evidence.py), les [périodes et hypothèses](SPEC.md) et le [bilan économique](BUSINESS.md). Dans la démo, les envois sont simulés.
+
+</details>
+
+## Using Pilo
+
 Planning opens in **Tableau**. Each visit appears once, with conflicts flagged even when a part is missing. Select a card for the map and actions, or switch to **Liste**. Use **Filtres** to combine priority, technician, visit type, column and blockers with search, branch and date. The two views share the same selection criteria. Workflow actions move the cards. The replay uses the synthetic Brévane export, Paris local time and simulated messages. Each guest has a separate in-memory workspace. Share the customer QR link to follow one visit in another browser.
 
 ## Language
