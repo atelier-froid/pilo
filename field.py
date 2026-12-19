@@ -61,6 +61,7 @@ QUOTE_KIND_LABELS = {
 }
 QUOTE_STATUS_LABELS = {
     "pending": "En attente d'accord client",
+    "revision_requested": "Révision demandée",
     "approved": "Accepté par le client",
     "declined": "Refusé par le client",
     "superseded": "Version remplacée",
@@ -2119,12 +2120,32 @@ def handle(s: dict, f: dict) -> None:
         )
         return
 
+    if action == "approve_purchase":
+        task = s["supply_tasks"].get(f"SUP-{job_id}")
+        if not task or job.get("phase") != "signed" or task["status"] != "a_commander":
+            raise ValueError("Aucun achat à valider.")
+        try:
+            expected = date.fromisoformat(f.get("expected", ""))
+        except ValueError as exc:
+            raise ValueError("Indiquez la date de livraison prévue.") from exc
+        if expected < now.date():
+            raise ValueError("La livraison prévue doit être à venir.")
+        task.update(status="commandee", expected=expected, approved_at=now_iso)
+        _add_outbox(
+            s,
+            f"field:{job_id}:order",
+            f"{job_id} · Pièce commandée · Livraison prévue le {expected:%d/%m/%Y}.",
+        )
+        return
+
     if action == "receive_part":
         task = s["supply_tasks"].get(f"SUP-{job_id}")
         if not task or job.get("phase") != "signed":
             raise ValueError("Aucune pièce attendue.")
         if task["status"] == "recue":
             return
+        if task["status"] == "a_commander":
+            raise ValueError("Validez la demande d’achat avant réception.")
         ref = _trim(f.get("missing_ref") or task["ref"]).upper()
         if ref not in _catalog() or (
             task["status"] != "a_identifier" and ref != task["ref"]

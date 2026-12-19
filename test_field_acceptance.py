@@ -72,6 +72,10 @@ def booked_breakdown(premium: bool) -> tuple[dict, str]:
     if not premium:
         approve_price(state)
     job = reserve(state, view)
+    operations.handle(
+        state,
+        {"action": "accept", "job": job["planif_id"], "tech": job["offer"]["techs"][0]},
+    )
     job_id = job["planif_id"]
     for action in ("depart", "arrive"):
         operations.handle(
@@ -121,6 +125,32 @@ def test_missing_part_first_visit_plan_coverage(job_id: str, amount: int) -> Non
         assert state["drafts"][f"BRO-{job_id}"]["total"] == amount
     else:
         assert not state["drafts"]
+
+
+def test_priced_order_requires_approval_and_receipt_before_rescheduling():
+    state, jid = booked_breakdown(False)
+    act(
+        state,
+        "submit_report",
+        jid,
+        outcome="piece_manquante",
+        missing_ref="REGUL-KAL-100",
+        missing_qty="1000",
+        **SIGNED,
+    )
+    task = state["supply_tasks"]["SUP-" + jid]
+    assert task["purchase_qty"] > 0 and task["purchase_ht"] > 0
+    with pytest.raises(ValueError):
+        act(state, "receive_part", jid)
+    with pytest.raises(ValueError):
+        act(state, "approve_purchase", jid, expected="2026-11-30")
+    act(state, "approve_purchase", jid, expected="2026-12-02")
+    assert task["status"] == "commandee" and not field.followup_slots(
+        state, state["jobs"][jid]
+    )
+    assert f"field:{jid}:order" in state["outbox"]
+    act(state, "receive_part", jid)
+    assert task["status"] == "recue"
 
 
 def test_first_visit_receipt_and_return_never_double_bill_travel() -> None:
@@ -417,6 +447,10 @@ def test_booked_price_survives_closeout(reason: str, day: int, expected: int) ->
         view = describe(state, reason, machine="EQ-272478", symptom=LEAK)
         approve_price(state)
     job = reserve(state, view)
+    operations.handle(
+        state,
+        {"action": "accept", "job": job["planif_id"], "tech": job["offer"]["techs"][0]},
+    )
     job_id = job["planif_id"]
     for action in ("depart", "arrive"):
         operations.handle(

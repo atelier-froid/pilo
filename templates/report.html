@@ -105,10 +105,17 @@
 {% else %}
 {% if supply_task.sources %}<details><summary>Stocks à confirmer</summary>
 {% for source,qty in supply_task.sources.items() %}<p>{{source}} · {{qty}}</p>{% endfor %}</details>{% endif %}
-{% if supply_task.purchase_qty %}<p>Demande d’achat à valider · {{supply_task.purchase_qty}} pièce(s) · {{supply_task.purchase_ht|money}} HT</p>{% endif %}
+{% if supply_task.status=='a_commander' %}
+<p>Demande d’achat à valider · {{supply_task.purchase_qty}} pièce(s) · {{supply_task.purchase_ht|money}} HT</p>
+<form method="post" class="stack">{{fields()}}
+<label>Livraison prévue<input name="expected" type="date" min="{{s.now.date().isoformat()}}" required></label>
+<button name="action" value="approve_purchase" class="primary">Valider l’achat simulé</button></form>
+{% else %}
+{% if supply_task.expected %}<p>Pièce commandée · Livraison prévue le {{supply_task.expected.strftime('%d/%m/%Y')}}</p>{% endif %}
 <form method="post" class="stack">{{fields()}}
 {% if supply_task.status=='a_identifier' %}<label>Référence reçue<input name="missing_ref" required></label>{% endif %}
 <button name="action" value="receive_part" class="primary">Confirmer la réception</button></form>
+{% endif %}
 {% endif %}
 {% endif %}
 {% if followup %}<p class="notice">Reprise par un technicien confirmé{% if followup.offered_to %} · {{followup.offered_to}}{% endif %}</p>{% endif %}
