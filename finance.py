@@ -1381,7 +1381,7 @@ def context(s: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
     ready_drafts = [item for item in all_drafts if item["status"] == "ready"]
     review_drafts = [item for item in all_drafts if item["status"] == "review"]
     focus_draft = next((item for item in all_drafts if item["id"] == query), None)
-    search = _invoice_search(s, args, today, "" if focus_draft else query)
+    search = _invoice_search(s, {}, today, "") if focus_draft else _invoice_search(s, args, today, query)
 
     outbox = s.get("outbox", {})
     recent_outbox = [

@@ -47,6 +47,8 @@
 {% set row=focus_invoice %}
 {% if search.selected %}
 <a href="?{{criteria}}&amp;debut={{start}}#suivi">Retour à la liste</a>
+{% elif search.site or search.state %}
+<a href="?{{dict(site=search.site, etat=search.state)|urlencode}}#suivi">Retour à la liste</a>
 {% else %}
 <a href="?file={{file|urlencode}}&amp;debut={{start}}#{{'brouillons' if file=='brouillons' else 'suivi'}}">Retour à la liste</a>
 {% endif %}

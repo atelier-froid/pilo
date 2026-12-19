@@ -9,6 +9,9 @@ def test_search_preserves_page_and_keeps_batches_separate(
     page: Page, base: str
 ) -> None:
     sign_morel(page, base)
+    page.goto(base + "/finance?q=BRO-PLAN-2026-0031&site=Paris&etat=paid")
+    expect(page.locator("#brouillons")).to_contain_text("BRO-PLAN-2026-0031")
+    expect(page.locator("#suivi")).to_have_count(0)
     page.goto(base + "/finance?file=brouillons&branch=Vénissieux")
     expect(page.locator("button[value=approve_batch]")).to_be_visible()
     totals = page.locator(".metrics").inner_text()
@@ -48,6 +51,11 @@ def test_search_preserves_page_and_keeps_batches_separate(
 
 
 def test_phone_customer_search_after_payment(phone: Page, base: str) -> None:
+    phone.goto(base + "/finance?q=LY-F2026-03641&site=Lyon&etat=overdue")
+    expect(phone.locator("#facture")).to_contain_text("LY-F2026-03641")
+    phone.get_by_role("link", name="Retour à la liste").click()
+    expect(phone.locator("#suivi")).to_contain_text("Résultats")
+    expect(phone.locator("form[role=search] summary")).to_contain_text("Lyon · En retard")
     phone.goto(base + "/finance")
     form = phone.get_by_role("search")
     form.get_by_label("Client ou référence").fill("le mamma ii 96")
