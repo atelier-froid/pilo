@@ -1,0 +1,23 @@
+{% macro filters(branch, extra) %}
+  <details>
+    <summary>Filtres{% if branch %} · {{'Paris' if branch=='Gennevilliers' else 'Lyon'}}{% endif %}{% if extra %} · {{extra}}{% endif %}</summary>
+    <div class="stack">
+      <select name="branch" aria-label="Agence">
+        <option value="">Toutes les agences</option>
+        {% for key, label in [('Gennevilliers','Paris'), ('Vénissieux','Lyon')] %}
+        <option value="{{key}}" {{'selected' if branch == key}}>{{label}}</option>
+        {% endfor %}
+      </select>
+      {{caller()}}
+    </div>
+  </details>
+  <button>Rechercher</button>
+{% endmacro %}
+
+{% macro pages(params, offset, size, matches, noun) %}
+  <div class="toolbar">
+    <small>{{offset + 1}}–{{[offset + size, matches]|min}} sur {{matches}} {{noun}}{{'s' if matches > 1}}</small>
+    {% if offset %}<a href="?{{params}}&amp;offset={{offset-size}}">Précédent{{'es' if noun == 'machine' else 's'}}</a>{% endif %}
+    {% if offset+size < matches %}<a href="?{{params}}&amp;offset={{offset+size}}">Suivant{{'es' if noun == 'machine' else 's'}}</a>{% endif %}
+  </div>
+{% endmacro %}

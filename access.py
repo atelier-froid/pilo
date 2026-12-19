@@ -1,9 +1,13 @@
 """Office verification and private slot selection for a single incoming request."""
 
+import re
 from datetime import timedelta
 from secrets import token_urlsafe
 
 import booking
+from dispatch import BRANCHES
+
+PAGE_SIZE = 12
 
 
 def _requests(s: dict) -> dict:
@@ -17,20 +21,47 @@ def _requests(s: dict) -> dict:
 def context(s: dict, args: dict) -> dict:
     rows = _requests(s)
     selected = rows.get(args.get("ref")) or next(iter(rows.values()), None)
-    query = args.get("q", "").strip().casefold()
+    query = args.get("q", "").strip()
+    branch = args["branch"] if args.get("branch") in BRANCHES else ""
+    clients = booking._clients()
+    cities = sorted({site["city"] for site in clients.values() if site["city"]})
+    city = args["city"] if args.get("city") in cities else ""
+    searching = bool(query or branch or city)
     sites = [
         site
-        for site in booking._clients().values()
-        if query
-        and query
-        in " ".join(site[k] for k in ("id", "name", "city", "address")).casefold()
-    ][:12]
+        for site in clients.values()
+        if searching
+        and (not branch or site["branch"] == branch)
+        and (not city or site["city"] == city)
+        and query.casefold()
+        in " ".join(
+            site[k] for k in ("id", "name", "city", "address", "postal")
+        ).casefold()
+    ]
+    offset = (
+        int(args["offset"])
+        if re.fullmatch(r"[0-9]{1,5}", args.get("offset", ""))
+        else 0
+    )
+    if offset >= len(sites) or offset % PAGE_SIZE:
+        offset = 0
+    page = sites[offset : offset + PAGE_SIZE]
     client = args.get("client", "")
+    if searching and clients.get(client) not in page:
+        client = ""
     return {
         "requests": list(rows.values()),
         "selected": selected,
-        "sites": sites,
-        "site": booking._clients().get(client),
+        "query": query,
+        "branch": branch,
+        "city": city,
+        "cities": cities,
+        "searching": searching,
+        "offset": offset,
+        "page_size": PAGE_SIZE,
+        "matches": len(sites),
+        "sites": page,
+        "site": clients.get(client),
         "machines": booking._equipment_by_client().get(client, []),
     }
 
