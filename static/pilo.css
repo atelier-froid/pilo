@@ -18,6 +18,7 @@
   accent-color: var(--green);
 }
 
+[hidden] { display: none !important }
 *, *::before, *::after { box-sizing: border-box }
 body, h1, h2, h3, h4, p, figure, dl, dd, form { margin: 0 }
 body { overflow-wrap: anywhere }
@@ -93,7 +94,9 @@ details.clock {
   font-weight: 650;
   border: 0;
 }
-.clock form {
+.more { position: relative; align-self: center; border: 0 }
+.more summary { padding-inline: 12px }
+header .popover {
   position: absolute;
   right: 0;
   z-index: 3;
@@ -105,7 +108,13 @@ details.clock {
   text-align: left;
   border-radius: 12px;
 }
-.clock button[value="clock"] { background: var(--orange); border-color: transparent }
+.more .popover { width: 215px; left: 0; padding: 6px }
+.more .popover a { min-height: 46px; border-radius: 6px }
+.clock .popover { max-height: calc(100dvh - 72px); overflow: auto; gap: 5px }
+.clock .popover a { display: flex; align-items: center; min-height: 44px }
+.clock .popover button { width: 100% }
+.clock .popover hr { margin-block: 8px }
+.clock .popover form.stack button[value="clock"] { background: var(--orange); border-color: transparent }
 
 /* Page layouts */
 main {
@@ -378,7 +387,8 @@ tbody tr:hover { background-color: #f8fafb }
 .results label:has(:checked) { background: var(--mint); border-radius: 8px; border-color: transparent }
 .results input { accent-color: var(--green) }
 button.menu { display: none }
-@media (max-width: 1120px) {
+a.metric[aria-current] { background: var(--cream); border-color: var(--orange) }
+@media (max-width: 960px) {
   body > header { flex-wrap: wrap; row-gap: 0 }
   body > header nav { order: 2; flex-basis: 100% }
   nav a { min-height: 44px; padding-inline: 8px }
@@ -400,7 +410,10 @@ button.menu { display: none }
   .menu:not([hidden])[aria-expanded="false"] + nav { display: none }
   nav { font-size: .89rem; column-gap: 0 }
   nav a { padding-inline: 5px }
-  nav:has(a:nth-child(5)) a { flex: 1 1 33%; justify-content: center }
+  #sections > a, #sections .more a { flex: 1 1 50%; justify-content: center }
+  #sections .more { display: contents }
+  #sections .more summary { display: none }
+  #sections .more .popover { display: flex; width: 100%; position: static; flex: 1 1 100%; flex-wrap: wrap; box-shadow: none; padding: 0; border: 0 }
   nav a.active::after, nav a[aria-current="page"]::after { inset-inline: 2px }
   main { margin-top: 14px }
   .phone { padding: 13px; gap: 10px }

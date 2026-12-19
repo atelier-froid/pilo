@@ -50,3 +50,11 @@ flask --app app run --port 5055
 Open http://127.0.0.1:5055 in a browser. Use a second tab for a local QR link. A second device requires a reachable origin. Run a single process. Restarting clears all guest data. The role switcher and SMS inbox simulate staff and customer decisions. This is a demo for synthetic data only.
 
 Run `ruff check . && mypy --check-untyped-defs *.py && python -m pytest -q`. Run `python -B evidence.py` to verify the historical collections baseline.
+
+### Browser journeys
+
+Install `pip install -r requirements-browser.txt` in the same environment. With Chrome installed, run `python -m pytest -q e2e`. Alternatively run `playwright install chromium` and set `PILO_BROWSER=chromium` for the tests. Each run starts a private local server on a free port. Separate desktop and phone contexts share only the links sent through the demo.
+
+The terminal summary counts distinct form action values attempted across those contexts. It includes cancelled and offline submissions. It does not measure successful outcomes, unique button instances or links. The tests check the results separately.
+
+Use **Simulation** for the three reference visits, the clock and a confirmed reset. **Plus** groups customer verification, leak checks, financial follow-up and pilot figures. On phones, **Menu** opens all sections. Open a report from its assigned visit after arrival.
