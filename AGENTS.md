@@ -1,0 +1,18 @@
+# Pilo
+
+Coordinate Paris and Lyon dispatch, customer arrival estimates and signed field reports through one work order. See [the spec](SPEC.md) for product decisions and real fixture IDs.
+
+## Run and check
+
+- Run `python3 -B evidence.py` from the root. See README for the pinned data export. Run the single-process Flask replay per README. Keep each guest isolated and tick the replay clock under the mutation lock.
+- Run `pylint --persistent=n evidence.py`, then `mypy --strict --cache-dir=.local/mypy evidence.py`. Run ruff check ., mypy --check-untyped-defs *.py and python -m pytest after changes and compare collections totals against COLLECTIONS.md. No package installation is required to reproduce the figures.
+- Keep audio, transcripts, models, extracts and scratch outputs under ignored `.local/`. Keep the remote private until instructed otherwise.
+
+## Data pitfalls
+
+- Use a Europe/Paris replay clock for 1–5 December 2026 appointments. The historical collections analysis uses the close of 1 December. Distinguish balances including VAT from pricing before VAT.
+- Distinguish estimated origins from live locations. Stop tracking on arrival or reassignment. A warehouse snapshot cannot prove a part has been picked up.
+- French screens and outreach drafts. Keep source IDs next to each recommendation. Use exact decimal currency or integer cents.
+- Lyon's blank reminder count means unknown. Its blank job reference proves nothing about whether work was billed. Technician initials are ambiguous. A shared client name cannot prove equipment coverage.
+- A complaint is a reason to pause. Check the service date, the actual machine, the plan and the work before recommending any adjustment. Never infer parts charges from a missing line.
+- Use only the synthetic dataset for the demo. No real emails, invoice postings, payments, formal demands or credit notes. Keep demo state isolated per visitor.
