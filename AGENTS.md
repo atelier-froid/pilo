@@ -1,6 +1,33 @@
 # Pilo
 
-Coordinate Paris and Lyon dispatch, customer arrival estimates and signed field reports through one work order. See [the spec](SPEC.md) for product decisions and real fixture IDs.
+Brévane’s Paris and Lyon teams lose information as a repair moves from booking to dispatch, field service and billing. Pilo keeps the customer, dispatcher, technician and finance team on one work order, from the first request through payment follow-up.
+
+## Problems Pilo addresses
+
+### Booking and dispatch
+
+- **Urgent jobs wait too long.** Pilo uses symptoms, risk to goods and contract deadlines to offer feasible slots.
+- **Visits compete for the same technician.** The dispatch board flags overlaps and shows alternatives while protecting confirmed appointments.
+- **Difficult repairs need an experienced technician.** Pilo offers complex jobs to senior technicians in the relevant trade first.
+- **Technicians arrive without the right part.** Pilo ranks likely parts from past repairs, checks van and depot stock, and asks the technician to confirm pickup.
+- **Customers call for updates.** A tracking link shows the revised arrival window when an earlier visit runs late.
+
+### On site
+
+- **Customers face unexpected charges.** They can check machine coverage, see the minimum price for uncovered work and approve a quote before work begins.
+- **Paper reports delay billing.** Technicians record time, parts and both signatures on their phone. Finance receives a draft for billable work.
+- **Leak checks get overlooked.** Dispatch can schedule checks included in a contract. The [fleet analysis](business_evidence.py) also identifies overdue machines outside contract coverage.
+
+### Billing and follow-up
+
+- **Completed jobs may go unbilled.** Pilo compares reports with Sage and EBP invoices. Finance verifies possible matches before issuing another bill.
+- **Installed parts can be left off invoices.** The Lyon analysis flags parts mentioned in notes when the invoice matches the base price. Staff verify installation and coverage before adding a charge.
+- **Customers get billed for covered work.** Pilo checks the specific machine, contract dates and rate card for the day of service.
+- **Quotes go unanswered.** Sales can see which quotes need preparation and which customer replies need checking.
+- **Warranty deadlines pass unnoticed.** Pilo tracks the 60-day window after replacement, simulates eligible email claims and routes exceptions to Finance.
+- **Overdue invoices slip through.** Finance sees which reminders are due. Disputes pause reminders, and an unknown reminder count requires verification.
+
+See the [measured examples](README.md#ten-problems-pilo-helps-brévane-solve) and [product decisions and fixture IDs](SPEC.md).
 
 ## Build and runtime workflow
 
