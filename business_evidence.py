@@ -1,7 +1,7 @@
 """Recompute the cost and revenue scenarios in BUSINESS.md from the pinned organizer export.
 
 Usage: python3 -B business_evidence.py [data_dir]   (default: .local/event/data)
-Default window: 1 December 2025 to 30 November 2026. See BUSINESS.md for exceptions and A1-A9.
+Default window: 1 December 2025 to 30 November 2026. See BUSINESS.md for exceptions and A1-A10.
 """
 
 from __future__ import annotations
@@ -34,6 +34,7 @@ TRAVEL_CUT = 0.03  # A5 better assignment of the nearest eligible technician
 REPORT_MIN_SAVED, REPORT_SHARE = 2, 0.70  # A6 prefilled report
 DRAFT_CUT = 0.50  # A7 share of invoice preparation removed by automatic drafts
 SMS_PER_VISIT, EUR_PER_SMS = 3, 0.045  # A8
+LEAK_ACCEPT = (Decimal('0.30'), Decimal('0.50'))  # A10 share of dated cases converted during planned visits
 PRICE_MONTH = 790
 CUT = {  # A9 share of each office task removed
     "create_request": 0.30,
@@ -377,6 +378,11 @@ def main() -> None:
     print("\n== Adjacent levers ==")
     print(f"   express contracts expired unrenewed {len(express)} = {euro(sum(Decimal(c['prix_annuel_ht']) for c in express))} HT a year")
     overdue_out = contract_overdue = unknown_charge = 0
+    offer_n = offer_value = screened = visited = 0
+    visited_clients = {r["client_ref"] for r in done} | {r["Code client"] for r in lyon if r["Etat"] == "TERMINEE"}
+    planned_clients = {p["client_ref"] for p in rows("interventions/interventions_planifiees.csv")
+                       if "2026-12-01" <= p["date_prevue"] <= "2026-12-05"}
+    planned_n = 0
     for e in parc.values():
         g = GWP.get(e["fluide"])
         if g is None:
@@ -392,8 +398,17 @@ def main() -> None:
             if e["contrat_id"]:
                 contract_overdue += 1
             else:
-                overdue_out += 145 if e["agence"] == "Gennevilliers" else 135
+                fee = 145 if e["agence"] == "Gennevilliers" else 135
+                overdue_out += fee
+                screened += 1
+                visited += e["client_ref"] in visited_clients
+                if last is not None:  # a dated, overdue check: offer it with the customer's next visit
+                    offer_n += 1
+                    offer_value += fee
+                    planned_n += e["client_ref"] in planned_clients
     print(f"   leak checks: out of contract overdue {euro(overdue_out)} HT at the rate card; under contract overdue {contract_overdue}; unknown charge {unknown_charge}")
+    print(f"   at customers with a completed visit: {visited}/{screened} machines flagged outside contracts")
+    print(f"   candidates (dated and overdue, out of contract): {offer_n:,.0f} machines = {euro(offer_value)} HT; at customers with a 1-5 December visit: {planned_n}")
 
     # ---- Lyon parts written only in Observations ----
     ref_re = re.compile(r"\b([A-Z]{4,5}-[A-Z]{3}-\d{3})\b")
@@ -491,6 +506,7 @@ def main() -> None:
             "extra paid repairs": Decimal(str(repairs * 100 - avoided * 20)),
             "van km": Decimal(str((avoided * KM_PER_VISIT + route_km) * EUR_PER_KM)),
             "absence travel billed": Decimal(len(no_bill) * 79),
+            "leak checks accepted": offer_value * LEAK_ACCEPT[idx],
             "subscription": Decimal(-PRICE_MONTH * 12),
         }
         print(f"   {label}: " + ", ".join(f"{k} {euro(v)}" for k, v in items.items()) + f" -> TOTAL {euro(sum(items.values()))}"

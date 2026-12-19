@@ -270,6 +270,15 @@ Brévane commits to perform the regulatory leak check for every contract custome
 - When the charge is unknown (2,794 machines, 1,854 of them in Lyon), ask the technician to record charge and refrigerant at the next visit on that machine.
 - Record each completed check on the report and in the refrigerant register, as the memo requires for a DREAL inspection.
 
+#### Leak checks offered to out-of-contract customers
+
+The same scan also covers machines without a contract. For those machines the check is a sale at the rate card's flat fee, €145 HT in Paris or €135 HT in Lyon. The [QHSE manager](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/14_responsable_qhse.md) says these checks are never offered today. The legal obligation rests on the customer.
+
+- **When to offer.** Brévane makes the offer when a visit is already planned at the site, so the check adds no extra trip. Today 1,484 out-of-contract machines at 5 t CO2e or more have a dated, overdue check (€212,550 HT at the rate card). Of 3,321 flagged machines including missing dates, 3,107 (94%) belong to customers with a completed visit in the last 12 months. 46 dated cases match customers on the 1–5 December schedule. Confirm the machine is at the same site, check the technician’s qualifications and recheck capacity for the extra 47 minutes before offering the work and again at acceptance.
+- **Acceptance.** Nothing is done or billed without the authorized buyer's acceptance, because the check is a priced sale. Pilo sends the offer on the job link before the visit, with the machine, refrigerant, charge, tonnes CO2e, last check date and price. On site, the technician can also propose it. A person authorized to approve prices then accepts on the technician's device with a single-use code. Otherwise the offer stays on the link.
+- **Missing date.** When the last check date is blank, Pilo makes no claim to the customer. The technician first checks the label or the register on site.
+- **After the check.** Record the accepted check on the same visit. Only after completion and signature, the draft bills the flat fee and never a second travel fee. The check is recorded on the report and in the refrigerant register.
+
 Apply actions only to the current plan version. Keep an audit entry for the trigger, inputs, outcome and any override. Replaying an event must leave one reservation, offer or notification per intended action. Release obsolete holds on cancellation or reassignment. Without verified quantity, travel time or qualifications, show *À confirmer* and identify the missing fact.
 
 #### A decision a judge can verify in 60 seconds
@@ -553,6 +562,8 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 | Open disputed `LY-F2025-00340` | The customer claims contract coverage, and the invoice is still unpaid after four reminders. Pilo pauses reminders and routes it to finance. |
 | Advance the clock to a formal notice step | Pilo prepares the notice for finance approval. Nothing is sent automatically. |
 | Replay a payment date for a reminded invoice | The sequence stops. No later reminder is queued. |
+| Open Paris `PLAN-2026-0041` (`CLI-13286`, 4 December 10:00–12:00) | Out-of-contract `EQ-142913` holds 5.18 kg R404A (20.3 t CO2e), last checked 4 September 2025. After site and schedule confirmation, Pilo offers the check at €145 HT on the job link. If the buyer accepts, reserve 47 minutes. After the signed check, add €145 with no second travel fee. If the customer declines or does not answer, nothing is added. |
+| Open Paris `PLAN-2026-0078` (`CLI-11759`), which awaits a part | `EQ-125470` holds 19.7 kg R404A (77.3 t CO2e), so it needs a check every 6 months. Its last check was 6 February 2026. Recheck the site and capacity before making the offer when the visit is rescheduled. |
 | Run the leak-check scan on 1 December | `EQ-100009` (Premium `CT-IDF-1491`, 21.87 kg R404A = 85.8 t CO2e, last check 5 September 2025) needs a check every 6 months and is proposed now. `EQ-106807` (Confort `CT-LY-0096`, 37.6 t, last check 10 July 2025) is overdue on the 12-month rule. Neither creates a draft, because every plan includes the check. |
 | An unverified contact books in Lyon | The request is saved without revealing records. No slot grid appears until the office confirms the site and the contact's authority, then the slots arrive through the job link. |
 | *Contre-visite · Remplacement nécessaire* out of contract in Paris, 45 minutes on site | The visit is billed as a breakdown: €79 travel plus one hour of labor (€92). The replacement quote follows separately. |
