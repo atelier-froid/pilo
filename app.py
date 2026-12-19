@@ -54,6 +54,8 @@ PROFILES = (
 pages["finance"] = "Finance"
 modules["finance"] = "finance"
 guests: OrderedDict[str, dict] = OrderedDict()
+pages.update(office="Suivi financier", pilot="Pilote")
+modules.update(office="followup", pilot="pilot")
 lock = RLock()
 MOREL = "PLAN-2026-0031"
 CONFLICT = "PLAN-2026-0009"
@@ -170,6 +172,8 @@ def update(s: dict, page: str, f: dict) -> None:
         if when.tzinfo or when < s["now"] or when > datetime(2027, 4, 1):
             raise ValueError("Avancez l’horloge ou réinitialisez la démonstration.")
         s["now"] = when
+    elif page == "pilot":
+        abort(400)
     elif page in modules:
         if page == "field":
             job = s["jobs"][f["job"]]
