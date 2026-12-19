@@ -17,6 +17,23 @@ The [organizer export](https://github.com/abhinxx/kaoly-hackathon-2026/tree/c157
 - From 1 December 2025 through 30 November 2026, 6,232 distinct completed visits include 1,360 returns. Among the 6,102 with usable entry dates, the median time from visit to office entry is seven calendar days. This measures reporting delay, not payment delay.
 - Of 47 Lyon appointments in the 1–5 December schedule, 20 are return visits and six await a part. Some returns require a diagnosis first. Measure preventable trips separately.
 
+## Design and screen flows
+
+Start with the Lyon technician who sometimes [leaves paper reports in the van](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/09_technicien_junior_lyon.md). Give them one large primary action at a time. Follow the [Pilo visual direction](outputs/pilo-design/01-brand.png). Use navy text, orange for the next action and a labeled green check for a completed step. Test at 390 × 844 with touch targets of at least 44 px.
+
+![Technician screens showing departure, time updates and the service report](outputs/pilo-design/02-tech.png)
+
+| Moment | Screen | What changes |
+|---|---|---|
+| Before booking | [Quote, approval and appointment](outputs/pilo-parcours/01-devis-rendez-vous.png) | The customer sees the itemized price before choosing an available slot. |
+| Assignment | [Compare technicians and accept a mission](outputs/pilo-parcours/02-affectation.png) | Include pickup time when explaining why the nearest technician may arrive later. |
+| Missing part | [Stock lookup and transfer request](outputs/pilo-parcours/03-piece-manquante.png) | Show depot quantities and keep the visit pending until receipt is confirmed. |
+| Delay and departure | [Customer tracking](outputs/pilo-design/03-client.png) | Update the estimate first. Reveal the map only on the final leg. |
+| Office coordination | [Dispatcher map and work list](outputs/pilo-design/04-dispatch.png) | Show the delayed visit, outstanding part and signed job awaiting billing together. |
+| Closeout | [Two signatures and an invoice draft](outputs/pilo-parcours/04-signatures-facture.png) | Reconcile the installed part, minimum labor and return travel against the approved quote. |
+
+These are illustrative screen states. Travel times, signatures, offers and stock confirmations shown in them are example inputs. The hosted demo must calculate each decision from the selected records and actions.
+
 ## One work order, three views
 
 | Who | What they see | What they can do |
@@ -156,4 +173,26 @@ Compare similar routes and workdays before and during the pilot. Track arrival i
 
 At €100 incremental contribution per additional paid repair, ten extra repairs per month cover the subscription alone. Include any lost return labor, extra logistics and overtime before claiming net benefit. Renew only if verified incremental contribution and avoided costs cover the full pilot cost without worse service.
 
+### Baseline and first-year forecast
+
+Use the 12 months ending 30 November 2026. Filter service invoices by issue date and match each positive invoice to one completed visit by branch, exact job reference and customer. Exclude duplicate references and invoices dated before the visit. The [billing comparison](outputs/pilo-design/05-business.png) shows a median of 15 calendar days in Lyon (3,518 matches) and two in Paris (13,803). Among 2,897 Lyon records with an entry date between visit and invoice, the median delay from entry to billing alone was nine days. Assign each signed report to a finance reviewer and flag unresolved drafts the following day.
+
+The two service queues logged 4,758 answered calls with notes about arrival or delay (1,950), parts (1,847) or a missing appointment date (961). They took 234.5 hours. Pilot targets are a Lyon median of seven days or less to invoice and 25% fewer such calls per 100 visits, with no increase in disputes. At unchanged volume this would free about 59 hours annually. Count any time converted into paid work only once.
+
+| Scenario | Additional paid repairs per year | Annual net benefit after subscription |
+|---|---:|---:|
+| Downside | 36 | −€9,880 |
+| Base | 230 | €6,300 |
+| Upside | 517 | €31,780 |
+
+Each scenario applies €100 contribution per additional repair and the full €11,880 two-branch fee. At €20 less billed labor per avoided visit, preventing 80, 241 or 402 returns reduces billing by €1,600, €4,820 or €8,040 respectively. These are illustrative estimates, subject to demand, logistics costs and staff availability.
+
+The base case models Paris productivity only. Avoiding 15% of 1,606 matched parts returns, reducing other travel by 3% and saving two minutes on 70% of remaining reports would free about 1,036 hours. Converting half into paid work at 2.25 hours per repair yields 230 additional repairs. After the modeled loss of return labor, break-even rises to 167 extra repairs a year, about 14 per month.
+
+Lyon’s matched invoices total €875,215.27 including VAT. Moving each issue date up to seven days earlier, never earlier than two days after service, could release roughly €16,088 in working capital if payment dates shift equally. Sum invoice value times days saved and divide by 365. Exclude this timing benefit from annual profit.
+
 **Submission.** Two teammates, a publicly testable guest URL, public repository, demo link and workflow diagram. Include the team name and links at the top of the README and submit the chart separately. Verify in a signed-out browser before the 17:30 Paris deadline. Follow the [submission rules](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/docs/04-rules-and-submission.md) and [judging criteria](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/docs/05-judging-and-scoring.md).
+
+## Archived concepts
+
+The [billing and collections architecture](pilo-architecture.png) and [invoice dispute walkthrough](pilo-invoice-dispute.png) document the earlier collections proposal. The active demo follows the dispatch and field workflow above.
