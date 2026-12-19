@@ -90,6 +90,7 @@ def test_quote_decision(page: Page, base: str, action: str, result: str) -> None
         expand(page, "Réponse du client")
     act(page, action)
     expect(page.locator("#dossier")).to_contain_text(result)
+    expect(page.locator("#dossier")).to_contain_text("Un concurrent est mentionné")
     expect(page.locator("#dossier button")).to_have_count(0)
     expect(page.locator("#dossier")).not_to_contain_text("Bonjour")
 
@@ -189,6 +190,8 @@ def test_match_and_block_duplicate_billing(page: Page, base: str) -> None:
     page.locator("[name=verified]").check()
     act(page, "link")
     expect(page.locator("#dossier")).to_contain_text("Facture vérifiée et associée")
+    expect(page.locator("#dossier")).to_contain_text("LY-F2026-04025 · Rapprochement initial")
+    expect(page.locator("#dossier button")).to_have_count(0)
     create_held_draft(page, base)
     expect(page.locator("#brouillons")).to_contain_text(
         "Les deux signatures sont requises"
