@@ -34,7 +34,7 @@ def post(client, action, path="/", **data):
 
 
 def test_replay(browser):
-    assert "Maison Morel" in browser.get("/tech").text
+    assert "Maison Morel" in browser.get("/tech?job=" + MOREL).text
     post(browser, "clock", when="2026-12-04T15:10")
     post(browser, "pickup")
     post(browser, "send", scope="tracking")

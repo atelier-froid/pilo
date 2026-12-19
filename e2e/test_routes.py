@@ -2,6 +2,8 @@
 
 from playwright.sync_api import expect
 
+from e2e.flows import open_morel_mission
+
 
 def test_depot_previous_and_unresolved(page, base):
     page.goto(base + "/?job=PLAN-2026-0008")
@@ -24,7 +26,7 @@ def test_phone_sharing_omits_start_and_expires(page, phone, base):
     page.locator("button[value=send]").click()
     phone.goto(base + page.locator("a[href*='/suivi/']").first.get_attribute("href"))
     expect(phone.locator(".map")).to_have_count(0)
-    page.goto(base + "/tech")
+    open_morel_mission(page, base)
     page.locator("button[value=pickup]").click()
     page.locator("button[value=depart]").first.click()
     expect(phone.locator(".marker")).to_be_visible()

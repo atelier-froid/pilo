@@ -4,6 +4,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 import predictions
+from e2e.flows import open_morel_mission
 
 
 def act(page: Page, name: str):
@@ -19,7 +20,7 @@ def advance(page: Page, stamp: str):
 
 def arrive(page: Page, base: str):
     page.set_viewport_size({"width": 390, "height": 844})
-    page.goto(base + "/tech")
+    open_morel_mission(page, base)
     expect(act(page, "depart")).to_have_count(0)
     act(page, "pickup").click()
     page.get_by_role("button", name="Partir sans localisation").click()
@@ -163,7 +164,7 @@ def test_verified_mobile_and_revocation(page, base):
 
 
 def test_delay_end_sharing_and_cancel(page, base):
-    page.goto(base + "/tech")
+    open_morel_mission(page, base)
     advance(page, "2026-12-04T15:10")
     act(page, "pickup").click()
     page.locator("summary", has_text="Retard").click()
@@ -182,8 +183,12 @@ def test_delay_end_sharing_and_cancel(page, base):
     act(page, "cancel").click()
     expect(page.locator("#visit")).to_contain_text("Annulée")
     expect(page.locator("#visit button")).to_have_count(0)
-    page.goto(base + "/tech")
+    open_morel_mission(page, base)
     expect(page.locator(".phone button")).to_have_count(0)
+    page.get_by_role("link", name="Mes missions").click()
+    closed = page.locator(".mission.closed", has_text="Maison Morel")
+    expect(closed).to_contain_text("Annulée")
+    expect(page.locator(".featured")).to_contain_text("Supérette Express")
 
 
 def test_quote_revision_decline_and_reprice(page, base):
