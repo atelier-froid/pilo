@@ -90,16 +90,21 @@ def test_inspection_is_proposed_then_booked_once_without_billing(
     with pytest.raises(ValueError, match="Complétez"):
         update(s, "field", {"job": jid, "action": "sync_offline"})
     assert not s.get("refrigerants") and not s["drafts"]
+    offline = key == "EQ-100009"
     update(
         s,
         "field",
         {
             "job": jid,
-            "action": "sign_technician",
+            "action": "save_offline" if offline else "sign_technician",
             "tech_signature": tech,
             "leak_result": "clear",
         },
     )
+    assert not s["reports"][jid].get("incomplete_reading")
+    if offline:
+        update(s, "field", {"job": jid, "action": "sync_offline"})
+    assert s["reports"][jid]["status"] == "awaiting_signatures"
     assert not s.get("refrigerants")
     update(
         s,

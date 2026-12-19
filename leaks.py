@@ -291,6 +291,7 @@ def record(s: dict, job: dict, report: dict | None, form: dict) -> None:
             raise ValueError("Vérifiez le fluide et la charge en kg.")
         if check and not result:
             raise ValueError("Précisez le résultat du contrôle d’étanchéité.")
+        report.pop("incomplete_reading", None)
         pending[jid] = {"fluid": fluid, "kg": kg, "result": result}
     if jid not in pending:
         if check and report.get("tech_signature"):
