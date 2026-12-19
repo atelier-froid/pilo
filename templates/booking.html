@@ -91,7 +91,12 @@
     {% if unknown_ref %}
       <span class="badge ok">Demande reçue</span>
       <p>Référence : <strong>{{ unknown_ref }}</strong></p>
+      {% if slots_ready %}
+      <p>Votre site a été vérifié. Votre lien privé est disponible.</p>
+      {% else %}
       <p class="muted">Le service client vérifie votre site et vous recontacte.</p>
+      {% endif %}
+      {% if request_token %}<a class="primary" href="/demande/{{ request_token }}">{{'Ouvrir mon intervention' if slots_ready else 'Suivre ma demande'}}</a>{% endif %}
     {% else %}
       <p class="muted">Nous n'avons pas trouvé de site rattaché à ce contact. Laissez vos informations, le service client vérifiera votre site.</p>
       <form method="post" class="stack">

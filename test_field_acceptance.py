@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pytest
 
 import field
+import finance
 import operations
 from app import app
 from evidence import read_csv
@@ -284,11 +285,82 @@ def test_senior_offer_and_replacement_diagnosis_are_separate_from_billing() -> N
         diagnosis="Machine irréparable",
         **SIGNED,
     )
-    quote = state["quotes"][f"DEV-{job_id}"]
+    quote = state["quotes"][f"REM-{job_id}"]
     assert (
         quote["diagnosis"] == "Machine irréparable" and quote["kind"] == "remplacement"
     )
-    assert not state["drafts"] and not state["reschedule_requests"]
+    assert state["drafts"][f"BRO-{job_id}"]["total"] == 15500
+    assert not state["reschedule_requests"]
+
+
+@pytest.mark.parametrize(
+    ("job_id", "amount"),
+    [("PLAN-2026-0145", 17100), ("PLAN-2026-0152", 9200), ("PLAN-2026-0174", 0)],
+)
+def test_replacement_diagnosis_is_billed_separately_by_plan(
+    job_id: str, amount: int
+) -> None:
+    state = arrive(job_id, perform_work=False)
+    work(state, job_id, 45)
+    job = state["jobs"][job_id]
+    if amount == 17100:
+        act(state, "prepare_quote", job_id)
+        visit_quote = state["quotes"][f"DEV-{job_id}"]
+        act(state, "approve_quote", job_id, code=visit_quote["code"])
+    act(
+        state,
+        "submit_report",
+        job_id,
+        outcome="remplacement",
+        diagnosis="Machine irréparable",
+        **SIGNED,
+    )
+    report = state["reports"][job_id]
+    replacement = state["quotes"][report["replacement_quote_id"]]
+    assert replacement["diagnosis"] == "Machine irréparable"
+    assert replacement["total"] is None and not replacement["lines"]
+    assert "code" not in replacement and replacement["status"] == "draft"
+    if amount == 17100:
+        assert visit_quote["status"] == "approved" and job["approved"]
+        assert sorted(state["drafts"][f"BRO-{job_id}"]["lines"].values()) == [
+            7900,
+            9200,
+        ]
+    finance.tick(state)
+    if not amount:
+        assert report["service_only"] and not state["drafts"]
+        return
+    key = f"BRO-{job_id}"
+    assert state["drafts"][key]["total"] == amount
+    assert state["drafts"][key]["status"] == "ready"
+    del state["drafts"][key]
+    finance.tick(state)
+    assert state["drafts"][key]["total"] == amount
+    finance.handle(state, {"action": "approve_draft", "id": key})
+    assert state["drafts"][key]["status"] == "issued"
+    assert replacement["status"] == "draft"
+
+
+def test_scheduled_prequote_visit_is_free_even_when_replacement_is_needed() -> None:
+    jid = "PLAN-2026-0145"
+    state = arrive(jid)
+    state["jobs"][jid]["type"] = "visite_devis"
+    act(
+        state,
+        "submit_report",
+        jid,
+        outcome="remplacement",
+        diagnosis="Hors service",
+        **SIGNED,
+    )
+    report = state["reports"][jid]
+    assert report["service_only"] and not state["drafts"]
+    assert (
+        state["quotes"][report["replacement_quote_id"]]["diagnosis"] == "Hors service"
+    )
+    del report["service_only"]
+    finance.tick(state)
+    assert not state["drafts"]
 
 
 def act(state: dict, action: str, job: str = LYON, **form: str) -> None:
@@ -486,7 +558,7 @@ def test_changed_outcome_reverses_installed_stock_and_supersedes_repair_draft(
         **SIGNED,
     )
     assert not state["field_stock"]
-    if outcome == "piece_manquante":
+    if outcome in {"piece_manquante", "remplacement"}:
         assert state["drafts"][key]["total"] == 8600
     else:
         assert key not in state["drafts"] and state["reports"][LYON]["service_only"]

@@ -24,10 +24,12 @@ from flask import (
     url_for,
 )
 
+import access
 import customer
 import dispatch
 import documents
 import finance
+import leaks
 import operations
 import predictions
 import warranty
@@ -54,8 +56,10 @@ PROFILES = (
 pages["finance"] = "Finance"
 modules["finance"] = "finance"
 guests: OrderedDict[str, dict] = OrderedDict()
-pages.update(office="Suivi financier", pilot="Pilote")
-modules.update(office="followup", pilot="pilot")
+pages.update(
+    office="Suivi financier", access="Demandes", leaks="Étanchéité", pilot="Pilote"
+)
+modules.update(office="followup", access="access", leaks="leaks", pilot="pilot")
 lock = RLock()
 MOREL = "PLAN-2026-0031"
 CONFLICT = "PLAN-2026-0009"
@@ -180,6 +184,15 @@ def update(s: dict, page: str, f: dict) -> None:
             if action == "arrive" or job.get("phase") not in ("arrived", "signed"):
                 raise ValueError("Confirmez votre arrivée depuis la mission.")
         importlib.import_module(modules[page]).handle(s, f)
+        if page == "field" and action in {
+            "sign_technician",
+            "sign_customer",
+            "submit_report",
+            "save_offline",
+            "sync_offline",
+            "reopen_report",
+        }:
+            leaks.record(s, job, s["reports"][f["job"]], f)
         if page == "booking" and action == "book" and s.get("booked"):
             jid = s["booked"]
             key = jid + ":tracking"
@@ -400,6 +413,41 @@ def workspace(page: str):
         )
 
 
+@app.route("/demande/<token>", methods=["GET", "POST"])
+def requested_visit(token: str):
+    """Show only the verified request, with no access to the staff workspace."""
+    with lock:
+        for workspace_state in guests.values():
+            link = access.lookup(workspace_state, token)
+            if not link:
+                continue
+            error = ""
+            if request.method == "POST":
+                trial = deepcopy(workspace_state)
+                try:
+                    access.request_handle(
+                        trial, access.lookup(trial, token), request.form.to_dict()
+                    )
+                except ValueError as exc:
+                    error = str(exc)
+                else:
+                    workspace_state.clear()
+                    workspace_state.update(trial)
+                    return redirect(request.path)
+            return render_template(
+                "request.html",
+                error=error,
+                **access.request_context(workspace_state, link),
+            )
+        if request.method == "POST" and request.form.get("action") == "renew":
+            for workspace_state in guests.values():
+                if access.renew(workspace_state, token):
+                    break
+        return render_template(
+            "error.html", message="Lien indisponible", renew=True
+        ), 410
+
+
 @app.get("/illustration")
 def illustration():
     return send_file("outputs/pilo-design/03-client.png")
@@ -451,6 +499,11 @@ def track(token: str):
                 key = link["job"] + ":" + link["scope"]
                 try:
                     customer.handle(trial, trial["links"][key], form)
+                    if form["action"] == "customer_sign":
+                        jid = link["job"]
+                        leaks.record(
+                            trial, trial["jobs"][jid], trial["reports"][jid], {}
+                        )
                 except ValueError as exc:
                     if "customer_challenge" not in trial["links"][key]:
                         link.pop("customer_challenge", None)

@@ -58,10 +58,12 @@
 <strong>{% if report.elapsed_min %}{{report.elapsed_min}} min sur place · {% endif %}{{report.status_label}}</strong>
 {% if report.corrected_min %}<small>Chronomètre · {{report.measured_min}} min · Durée corrigée et confirmée · {{report.corrected_min}} min</small>{% endif %}
 {% if report.missing_ref %}<p>Pièce attendue · {{report.missing_ref}}</p>{% endif %}
+{% if report.replacement_quote_id %}<p>Devis de remplacement à préparer · {{report.replacement_quote_id}}</p>{% endif %}
 {% if report.reason %}<p>{{report.reason}}</p>{% endif %}
 {% if report.diagnosis and report.diagnosis!=report.reason %}<p>{{report.diagnosis}}</p>{% endif %}
 {% for part in report.part_rows %}<p>{{part.label}} · {{part.ref}} × {{part.qty}}</p>{% endfor %}
 {% if report.note %}<p>{{report.note}}</p>{% endif %}
+{% if report.refrigerant %}<p>{{report.refrigerant.fluid}} · {{report.refrigerant.kg}} kg · {{report.refrigerant.result or 'Charge relevée'}}</p>{% endif %}
 {% if report.tech_signature %}<div class="notice ok">Technicien signataire · {{report.tech_signature}}</div>{% endif %}
 {% if report.customer_signature %}<div class="notice ok">Client signataire · {{report.customer_signature}}</div>{% endif %}
 {% endif %}
@@ -105,6 +107,7 @@
 <label data-for="remplacement">Diagnostic<input name="diagnosis" value="{{default_diagnosis}}" required></label>
 <input type="hidden" name="evidence_form" value="1">
 {% include "warranty.html" %}
+{% include "refrigerant.html" %}
 <label>Signature du technicien · nom complet<input name="tech_signature" required autocomplete="off"></label>
 <button class="primary" name="action" value="sign_technician">Signer et faire signer</button>
 <button name="action" value="save_offline" formnovalidate>Conserver le brouillon</button>
