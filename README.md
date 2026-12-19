@@ -29,10 +29,18 @@ flowchart LR
 ## Replay assumptions
 
 - A booking holds capacity until a technician accepts. For a blocking Lyon ice-machine fault, open **Terrain** with the correct work order. Matching senior technicians have the first two minutes. Advance the clock before the five-minute expiry to see the expanded offer.
-- Arrival slots bound the arrival time. The replay propagates estimated work and travel to later stops. The illustrated map uses a simulated 14-minute final leg for Maison Morel and a 44-minute fallback for new assignments. No live routing or background location is required.
+- Arrival slots bound the arrival time. The replay propagates estimated work and travel to later stops. The map uses cached IGN driving times between town or arrondissement centres. Maison Morel uses 20 minutes for the 6 km leg between Lyon 7e and Lyon 6e. Its estimate moves from 15:36–15:46 to 15:51–16:01 after the 15-minute delay. The 14-minute spec input remains a separate test. Where the route is unknown, the fallback is 44 minutes. Assignment comparisons still use conservative scheduling assumptions.
 - The part suggestions use frequencies from completed Paris breakdowns before September 2026. A provisional hold gives way to confirmed demand. The source inventory is a snapshot. Confirm transfers and pickup separately.
 - A tracking link lets the contact request changes and sign a report. A separate buyer link handles quotes and PDFs. Use the simulated inbox for a fresh code per decision. Typed names, warranty photos, supplier approvals and outbound communications are simulated.
 - Keep the 219 blank Lyon reminder histories separate from the 623 explicit zeros in the 842 candidate invoices. Verify the blank field before enabling a first reminder.
+
+### Offline map
+
+The synthetic addresses do not reliably match real streets. The origin is the previous stop's district or the agency town. The destination is also approximate. Confirm both endpoints before using a route operationally. Identical areas and missing pairs show no route. The customer sees only the last portion while simulated sharing is active. The app makes no mapping requests during the replay.
+
+Map data © IGN, 18–19 December 2026, [Licence Ouverte 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/). The 119 cached legs use [Géoplateforme geocoding](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/geocodage/) and [BD TOPO driving routes](https://cartes.gouv.fr/aide/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/calcul-itineraire/) for the fastest car journey without traffic. Distances are rounded to metres and durations up to whole minutes. No names, street addresses or job references are needed to obtain them.
+
+The offline backgrounds use [Plan IGN](https://data.geopf.fr/tms/1.0.0/PLAN.IGN/metadata.json) road, rail, water, built area and vegetation layers at zoom 12. Lines in `roads.json` are simplified in Web Mercator pixel coordinates at 896 pixels per tile, starting at tile (2070, 1405) for Paris and (2101, 1459) for Lyon.
 
 ## Local demo
 

@@ -32,10 +32,12 @@ import finance
 import leaks
 import operations
 import predictions
+import roads
 import warranty
 from evidence import read_csv
 
 app = Flask(__name__)
+app.jinja_env.globals["map_view"] = roads.map_view
 app.config.update(
     SECRET_KEY=token_urlsafe(32),
     SESSION_COOKIE_SAMESITE="Lax",
@@ -130,7 +132,9 @@ def guest() -> dict:
 def private(response: Response) -> Response:
     response.headers.update(
         {
-            "Cache-Control": "no-store",
+            "Cache-Control": "public, max-age=3600"
+            if request.endpoint == "static" and request.path.endswith(".webp")
+            else "no-store",
             "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff",
         }
