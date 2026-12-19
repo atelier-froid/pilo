@@ -2,6 +2,12 @@
 
 Coordinate Paris and Lyon dispatch, customer arrival estimates and signed field reports through one work order. See [the spec](SPEC.md) for product decisions and real fixture IDs.
 
+## Build and runtime workflow
+
+![Parallel development, review and deployment followed by parts prediction and invoice reconciliation](docs/pilo-workflow.png)
+
+[Open the full-size diagram](docs/pilo-workflow.png) · [Editable SVG](docs/pilo-workflow.svg)
+
 ## Run and check
 
 - Run `python3 -B evidence.py` from the root. See README for the pinned data export. Run the single-process Flask replay per README. Keep each guest isolated and tick the replay clock under the mutation lock.
