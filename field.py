@@ -134,8 +134,6 @@ def _invoice_index() -> tuple[
         amount = _cents_from_euros(
             row.get("montant_ht") if "montant_ht" in row else row.get("Total HT")
         )
-        if not client or day is None or amount is None:
-            continue
         nature = (row.get("nature") or row.get("Nature") or "").strip().lower()
         ref = (row.get("intervention_id") or row.get("Réf. bon") or "").strip()
         record = {
@@ -147,9 +145,10 @@ def _invoice_index() -> tuple[
             "nature": nature,
             "complaint": number in complaints,
         }
-        by_client.setdefault(client, []).append(record)
         if ref:
             by_ref.setdefault(ref, []).append(record)
+        if client and day is not None and amount is not None:
+            by_client.setdefault(client, []).append(record)
     return by_client, by_ref
 
 
@@ -182,7 +181,7 @@ def _cents_from_euros(value: Any) -> int | None:
         return None
     try:
         return int((Decimal(text) * 100).quantize(Decimal(1)))
-    except InvalidOperation:
+    except (InvalidOperation, ValueError, OverflowError):
         return None
 
 
@@ -366,10 +365,9 @@ def _default_parts(job: dict[str, Any]) -> dict[str, int]:
 
 
 def _form_has_parts(f: dict[str, str]) -> bool:
-    return any(
-        key.startswith(("qty_", "extra_ref_", "extra_qty_"))
-        or key in {"part_ref", "part_qty", "parts"}
-        for key in f
+    return "parts" in f or any(
+        (key.startswith(("qty_", "extra_ref_")) or key == "part_ref") and _trim(value)
+        for key, value in f.items()
     )
 
 
@@ -1674,7 +1672,9 @@ def _parse_report(
         "parts": parts,
         "note": note,
         "photo": photo,
-        "nameplate": pick("nameplate") if "evidence_form" not in f else _trim(f.get("nameplate")),
+        "nameplate": pick("nameplate")
+        if "evidence_form" not in f
+        else _trim(f.get("nameplate")),
         "retained": pick("retained")
         if "evidence_form" not in f
         else _trim(f.get("retained")),
@@ -1970,6 +1970,12 @@ def context(s: dict, args: dict) -> dict:
     if not isinstance(default_parts, dict):
         default_parts = {}
     reserved_qty = _int(default_parts.get(reserved_ref), 0) if reserved_ref else 0
+    extra_rows = [
+        {"ref": ref, "qty": qty}
+        for ref, qty in sorted(default_parts.items())
+        if ref != reserved_ref and qty
+    ]
+    extra_rows.extend([{"ref": "", "qty": ""}, {"ref": "", "qty": ""}])
     signature_ready = bool(
         report
         and _trim(report.get("tech_signature"))
@@ -2023,7 +2029,7 @@ def context(s: dict, args: dict) -> dict:
         "reserved_qty": reserved_qty,
         "reserved_selected": bool(reserved_qty > 0),
         "catalog_parts": catalog_parts,
-        "extra_rows": [1, 2],
+        "extra_rows": extra_rows,
         "default_outcome": outcome
         if outcome in {"repare", "client_absent"}
         else "contre_visite",
@@ -2207,6 +2213,9 @@ def handle(s: dict, f: dict) -> None:
                 if version.get("code") == code:
                     raise ValueError("Code expiré : version antérieure du devis.")
             raise ValueError("Code acheteur invalide.")
+        if action == "approve_quote" and current.get("status") == "approved":
+            # Acknowledge the same decision only. Never apply the price a second time.
+            return
         if current.get("code_used") or current.get("status") in {
             "approved",
             "declined",
@@ -2317,6 +2326,12 @@ def handle(s: dict, f: dict) -> None:
         else:
             report_for_quote = base
             report_for_quote["outcome"] = outcome
+            if _form_has_parts(f) or "elapsed_min" in f:
+                # The technician is editing the quote, not signing the installation.
+                report_for_quote.update(
+                    status="draft", tech_signature="", customer_signature=""
+                )
+                s["reports"][job_id] = report_for_quote
         _ensure_quote(
             s,
             job_id,
@@ -2330,15 +2345,26 @@ def handle(s: dict, f: dict) -> None:
         return
 
     if action == "save_offline":
+        if "version" in f and str(s.get("version")) != str(f["version"]):
+            raise ValueError(
+                "Le dossier a changé. Comparez le brouillon avant de le reprendre."
+            )
         existing = s["reports"].get(job_id)
         existing = existing if isinstance(existing, dict) else None
-        if existing and existing.get("status") == "signed":
-            return
+        if existing and existing.get("status") in {
+            "signed",
+            "awaiting_signatures",
+            "submitted",
+        }:
+            raise ValueError(
+                "Le rapport a déjà été transmis. Le brouillon reste sur cet appareil."
+            )
         _arrived_required(job, existing)
         parsed = _parse_report(job, f, existing)
         parsed["job_id"] = job_id
         parsed["status"] = "offline"
         parsed["offline_pending"] = True
+        parsed["offline_id"] = _trim(f.get("offline_id"))
         parsed["offline_form"] = {
             key: copy.deepcopy(parsed.get(key))
             for key in (

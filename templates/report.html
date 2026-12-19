@@ -1,6 +1,11 @@
 {% macro fields() %}{{guard()}}<input type="hidden" name="job" value="{{job_id}}">{% endmacro %}
-<section class="phone stack">
+<section class="phone stack" id="field-report" data-job="{{job_id}}" data-guard="{{s.guard}}" data-offline-id="{{report.offline_id if report and report.status=='offline' else ''}}">
 <div class="row"><strong>Bon d’intervention</strong><span class="badge">{{branch_label}} · {{technicien}}</span></div>
+<div id="pending" class="notice warn" hidden>
+<p role="status"></p>
+<details><summary>Consulter le brouillon local</summary><dl></dl>
+<button type="button" id="discard-draft">Écarter cette copie locale</button></details>
+</div>
 <h1>{{client_name}}</h1>
 <small>{{job_id}} · {{arrived_label}} · {{job.equipement_id}}</small>
 <strong>{{equipment_label}}</strong>
@@ -49,7 +54,7 @@
 {% if report.tech_signature %}<div class="notice ok">Technicien signataire · {{report.tech_signature}}</div>{% endif %}
 {% if report.customer_signature %}<div class="notice ok">Client signataire · {{report.customer_signature}}</div>{% endif %}
 {% endif %}
-{% if is_signed and (not reschedule or reschedule.status!='planifiee') %}
+{% if is_signed and (not reschedule or reschedule.status!='planifiee') and (not draft or draft.status not in ['issued', 'sent']) %}
 <form method="post">{{fields()}}<button name="action" value="reopen_report">Corriger et faire signer à nouveau</button></form>
 {% elif report and report.status=='offline' %}
 <form method="post">{{fields()}}<button name="action" value="sync_offline" class="primary">Synchroniser le bon</button></form>
@@ -77,9 +82,10 @@
 <label data-for="repare contre_visite">Temps sur place en minutes<input type="number" min="1" name="elapsed_min" value="{{default_elapsed or 60}}" required></label>
 {% if reserved_ref %}<label data-for="repare">Quantité installée · {{reserved_ref}}<input name="qty_{{reserved_ref}}" type="number" min="0" value="{{reserved_qty}}"></label>{% endif %}
 <datalist id="parts">{% for part in catalog_parts %}<option value="{{part.ref}}">{{part.label}}</option>{% endfor %}</datalist>
-<details data-for="repare"><summary>Autres pièces et justificatifs</summary>
-{% for n in extra_rows %}<div class="row">
-<label>Référence<input name="extra_ref_{{n}}" list="parts"></label><label>Quantité<input name="extra_qty_{{n}}" type="number" min="0"></label></div>{% endfor %}
+<details data-for="repare" {{'open' if extra_rows|length > 2}}><summary>Autres pièces et justificatifs</summary>
+{% for part in extra_rows %}<div class="row">
+<label>Référence<input name="extra_ref_{{loop.index}}" value="{{part.ref}}" list="parts"></label><label>Quantité<input name="extra_qty_{{loop.index}}" value="{{part.qty}}" type="number" min="0"></label></div>{% endfor %}
+<button type="submit" name="action" value="prepare_quote" formnovalidate>Recalculer le devis</button>
 <label>Photo · lien facultatif<input name="photo" value="{{default_photo}}"></label></details>
 <label>Travail réalisé<textarea name="note">{{default_note}}</textarea></label>
 <label data-for="piece_manquante">Pièce à commander<input name="missing_ref" value="{{default_missing_ref}}" list="parts"></label>
@@ -90,7 +96,6 @@
 <label>Signature du technicien · nom complet<input name="tech_signature" required autocomplete="off"></label>
 <button class="primary" name="action" value="sign_technician">Signer et faire signer</button>
 <button name="action" value="save_offline" formnovalidate>Conserver le brouillon</button>
-<p class="notice warn" id="pending" hidden>Brouillon hors connexion. Nouvelle tentative à la reconnexion.</p>
 </form>
 {% endif %}
 {% if supply_task %}

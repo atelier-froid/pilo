@@ -2,12 +2,16 @@
 
 from copy import deepcopy
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 
 import field
 import operations
+from app import app
 from evidence import read_csv
+from test_app import post
+from test_app import state as workspace_state
 from test_booking_acceptance import LEAK, approve_price, describe, reserve, visit
 
 PARIS = "PLAN-2026-0008"
@@ -283,11 +287,121 @@ def test_quote_revision_requires_new_code_and_version() -> None:
     with pytest.raises(ValueError):
         act(state, "approve_quote", quote_id=quote["id"] + ":v1", code=quote["code"])
     act(state, "approve_quote", code=quote["code"])
+    accepted = deepcopy(state)
+    approved_code = quote["code"]
+    act(state, "approve_quote", code=approved_code)
+    assert state == accepted
     with pytest.raises(ValueError):
-        act(state, "approve_quote", code=quote["code"])
+        act(state, "decline_quote", code=approved_code)
     act(state, "submit_report", parts="REGUL-KAL-100:2", **SIGNED)
+    with pytest.raises(ValueError):
+        act(state, "approve_quote", code=approved_code)
     assert quote["status"] == "pending" and quote["version"] == 3
     assert state["drafts"][f"BRO-{LYON}"]["status"] == "review"
+
+
+def test_invoice_reference_blocks_even_if_matching_metadata_is_missing() -> None:
+    rows = {
+        "FA-REF": {"intervention_id": LYON, "montant_ht": "NaN"},
+        "LY-REF": {"Réf. bon": LYON, "Date": "?", "Total HT": "250,00"},
+    }
+    with patch.object(field, "invoices", return_value=rows):
+        field._invoice_index.cache_clear()
+        try:
+            clients, refs = field._invoice_index()
+            assert not clients and len(refs[LYON]) == 2
+            state = arrive(LYON)
+            act(state, "prepare_quote")
+            act(state, "approve_quote", code=state["quotes"][f"DEV-{LYON}"]["code"])
+            act(state, "submit_report", part_ref="REGUL-KAL-100", **SIGNED)
+            draft = state["drafts"][f"BRO-{LYON}"]
+            assert draft["status"] == "review"
+            assert all(ref in draft["reason"] for ref in rows)
+        finally:
+            field._invoice_index.cache_clear()
+
+
+def test_reopen_and_reprice_preserve_installed_extra_parts() -> None:
+    client = app.test_client()
+    client.get("/")
+    path = f"/field?job={LYON}"
+    post(client, "pickup")
+    post(client, "depart", location="manual")
+    post(client, "arrive")
+    form = {
+        "qty_REGUL-KAL-100": "1",
+        "extra_ref_1": "SONDE-UNI-100",
+        "extra_qty_1": "2",
+        "extra_ref_2": "",
+        "extra_qty_2": "",
+        "elapsed_min": "60",
+    }
+    post(client, "submit_report", path, **form, **SIGNED)
+    post(client, "reopen_report", path)
+    for action in ("prepare_quote", "submit_report"):
+        html = client.get(path).text
+        assert 'name="extra_ref_1" value="SONDE-UNI-100"' in html
+        assert 'name="extra_qty_1" value="2"' in html
+        post(client, action, path, **form, **SIGNED)
+    state = workspace_state(client)
+    assert state["reports"][LYON]["status"] == "signed"
+    assert state["field_stock"][f"{LYON}:SONDE-UNI-100"]["qty"] == 2
+    assert state["quotes"][f"DEV-{LYON}"]["total"] == 35722 + 2 * 1539
+    assert state["drafts"][f"BRO-{LYON}"]["total"] == 35722 + 2 * 1539
+
+
+def test_offline_replay_keeps_original_workspace_revision() -> None:
+    client = app.test_client()
+    client.get("/")
+    path = f"/field?job={LYON}"
+    post(client, "pickup")
+    post(client, "depart", location="manual")
+    post(client, "arrive")
+    post(client, "save_offline", path, note="Essai", offline_id="saved")
+    assert 'data-offline-id="saved"' in client.get(path).text
+    version = workspace_state(client)["version"]
+    post(
+        client, "sign_technician", path, tech_signature="E099", note="Contrôle terminé"
+    )
+    current = deepcopy(workspace_state(client)["reports"][LYON])
+    assert current["status"] == "awaiting_signatures"
+    stale = post(client, "save_offline", path, version=version, note="Ancien relevé")
+    assert stale.status_code == 409
+    assert workspace_state(client)["reports"][LYON] == current
+
+
+@pytest.mark.parametrize("outcome", ["remplacement", "piece_manquante", "a_revoir"])
+def test_changed_outcome_reverses_installed_stock_and_supersedes_repair_draft(
+    outcome: str,
+) -> None:
+    state = arrive(LYON)
+    act(state, "submit_report", part_ref="REGUL-KAL-100", **SIGNED)
+    key = f"BRO-{LYON}"
+    assert state["field_stock"] and state["drafts"][key]["total"] == 35722
+    act(state, "reopen_report")
+    act(
+        state,
+        "submit_report",
+        outcome=outcome,
+        reason="Nouvelle intervention",
+        **SIGNED,
+    )
+    assert not state["field_stock"]
+    if outcome == "piece_manquante":
+        assert state["drafts"][key]["total"] == 8600
+    else:
+        assert key not in state["drafts"] and state["reports"][LYON]["service_only"]
+
+
+@pytest.mark.parametrize("status", ["issued", "sent"])
+def test_no_report_correction_after_issuance(status: str) -> None:
+    state = arrive(LYON)
+    act(state, "submit_report", part_ref="REGUL-KAL-100", **SIGNED)
+    state["drafts"][f"BRO-{LYON}"]["status"] = status
+    before = deepcopy(state)
+    with pytest.raises(ValueError, match="déjà émise"):
+        act(state, "reopen_report")
+    assert state == before
 
 
 @pytest.mark.parametrize(
