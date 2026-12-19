@@ -5,6 +5,7 @@ Coordinate Paris and Lyon dispatch, customer arrival estimates and signed field 
 ## Run and check
 
 - Run `python3 -B evidence.py` from the root. See README for the pinned data export. Run the single-process Flask replay per README. Keep each guest isolated and tick the replay clock under the mutation lock.
+- Leave `DATABASE_URL` unset for disposable local sessions. The Vercel demo uses a dedicated PostgreSQL database. Stage only the runtime and synthetic fixtures with `python3 -B stage_demo.py`, then check `/healthz` and follow [the demo guide](DEMO.md). Never commit the staged directory or a database URL.
 - Run `pylint --persistent=n evidence.py`, then `mypy --strict --cache-dir=.local/mypy evidence.py`. Run ruff check ., mypy --check-untyped-defs *.py and python -m pytest after changes and compare collections totals against COLLECTIONS.md. No package installation is required to reproduce the figures.
 - After UI changes run `python -m pytest -q e2e` with the browser environment from README. This suite is separate from the default Python checks. Use disposable sessions and the synthetic replay.
 - Keep audio, transcripts, models, extracts and scratch outputs under ignored `.local/`. Keep the remote private until instructed otherwise.

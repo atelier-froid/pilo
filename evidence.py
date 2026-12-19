@@ -8,7 +8,10 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
-DATA = Path(__file__).resolve().parent / ".local/event/data"
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT / "replay_data"
+if not DATA.is_dir():
+    DATA = ROOT / ".local/event/data"
 AS_OF = date(2026, 12, 1)
 MAILBOX = "compta@brevane-fc.fr"
 REFERENCE = re.compile(r"\b(?:LY-F|FA)20\d{2}-\d+\b")

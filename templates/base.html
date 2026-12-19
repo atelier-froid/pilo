@@ -2,7 +2,15 @@
 <html lang="{{lang}}"><head>
 {% include 'head.html' %}
 {% if page=='tech' %}<link rel="stylesheet" href="/static/missions.css">{% endif %}
-<title>{{ _(pages[page]) }} · Pilo</title></head>
+{% set roles = {'dispatch':'Planificateur', 'tech':'Technicien', 'field':'Technicien', 'booking':'Client', 'finance':'Comptable', 'access':'Service client', 'leaks':'Responsable QHSE', 'pilot':'Direction'} %}
+{% if page == 'office' %}
+  {% set role = {'quotes':'Commercial', 'claims':'Responsable garanties', 'billing':'Comptable'}[group] %}
+  {% set section = queues[group][0] %}
+{% else %}
+  {% set role = roles[page] %}
+  {% set section = {'dispatch':'Planning', 'field':'Bon d’intervention'}.get(page, pages[page]) %}
+{% endif %}
+<title>{{ _(role) }} · {{ _(section) }} · Pilo</title></head>
 <body data-version="{{s.version}}" data-watch="workspace">
 {% macro guard() %}<input type="hidden" name="guard" value="{{s.guard}}"><input type="hidden" name="version" value="{{s.version}}">{% endmacro %}
 <header><a class="brand" href="/">Pilo</a>
