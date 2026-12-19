@@ -12,6 +12,9 @@ from e2e.flows import advance, finish_visit, morel, open_morel_mission
 def test_navigation(page, base, width):
     page.set_viewport_size({"width": width, "height": 844})
     page.goto(base + "/")
+    expect(page.locator("#sections > a strong")).to_have_text(
+        ["Client", "Planificateur", "Technicien", "Comptable"]
+    )
     for route, title in [
         ("tech", "Technicien · Terrain"),
         ("booking", "Client · Rendez-vous"),

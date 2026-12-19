@@ -22,9 +22,9 @@
 <span class="nav-label"><strong>{{ _(roles[key]) }}</strong> <small>{{ _('Planning' if key == 'dispatch' else pages[key]) }}</small></span>
 {%- endmacro %}
 <nav id="sections" aria-label="Sections">
+  <a href="/booking" {{'aria-current=page' if page=='booking'}}>{{ nav_label('booking') }}</a>
   <a href="/" {{'aria-current=page' if page=='dispatch'}}>{{ nav_label('dispatch') }}</a>
   <a href="{{terrain}}" {{'aria-current=page' if page in ('tech','field')}}>{{ nav_label('tech') }}</a>
-  <a href="/booking" {{'aria-current=page' if page=='booking'}}>{{ nav_label('booking') }}</a>
   <a href="/finance" {{'aria-current=page' if page=='finance'}}>{{ nav_label('finance') }}</a>
   <details class="more">
     <summary>{{ nav_label(page) if page in extras else _('Plus') }}</summary>
