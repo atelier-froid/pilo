@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from functools import lru_cache
@@ -23,6 +23,22 @@ STATUS_LABELS = {
     "review": "À vérifier",
     "issued": "Émise",
     "sent": "Envoyée",
+}
+INVOICE_PAGE_SIZE = 12
+AGING: dict[str, tuple[str, Callable[[int], bool]]] = {
+    "not_due": ("Non échu", lambda d: d <= 0),
+    "1-13": ("1–13 jours", lambda d: 1 <= d <= 13),
+    "14-30": ("14–30 jours", lambda d: 14 <= d <= 30),
+    "31-60": ("31–60 jours", lambda d: 31 <= d <= 60),
+    "61-90": ("61–90 jours", lambda d: 61 <= d <= 90),
+    "91-180": ("91–180 jours", lambda d: 91 <= d <= 180),
+    "180+": ("> 180 jours", lambda d: d > 180),
+}
+INVOICE_STATES = {
+    "paid": "Payées",
+    "open": "Ouvertes",
+    "overdue": "En retard",
+    **{key: label for key, (label, _) in AGING.items()},
 }
 WARRANTY_MONTHS = {
     "Polarys": 24,
@@ -1183,17 +1199,8 @@ def _bucket(views: list[dict[str, Any]]) -> dict[str, int]:
 
 
 def _aging(open_views: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    buckets = [
-        ("Non échu", lambda d: d <= 0),
-        ("1–13 jours", lambda d: 1 <= d <= 13),
-        ("14–30 jours", lambda d: 14 <= d <= 30),
-        ("31–60 jours", lambda d: 31 <= d <= 60),
-        ("61–90 jours", lambda d: 61 <= d <= 90),
-        ("91–180 jours", lambda d: 91 <= d <= 180),
-        ("> 180 jours", lambda d: d > 180),
-    ]
     result: list[dict[str, Any]] = []
-    for label, predicate in buckets:
+    for label, predicate in AGING.values():
         matching = [item for item in open_views if predicate(int(item["days_overdue"]))]
         result.append(
             {
@@ -1245,26 +1252,70 @@ def _raw_schedule_counts(overdue_views: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def _focus_invoice(s: dict[str, Any], query: str, today: date) -> dict[str, Any] | None:
-    query = query.strip()
-    if not query:
-        return None
-    lowered = query.lower()
-    exact: dict[str, Any] | None = None
-    partial: dict[str, Any] | None = None
+def _matches_invoice_state(s: dict[str, Any], fact: dict[str, Any], today: date, state: str) -> bool:
+    payment = _payment_date(s, fact)
+    if payment is not None and payment <= today:
+        return state == "paid"
+    days = (today - fact["due"]).days
+    if state in AGING:
+        return AGING[state][1](days)
+    return state == "open" or (state == "overdue" and days > 0)
+
+
+def _invoice_search(s: dict[str, Any], args: dict[str, Any], today: date, query: str) -> dict[str, Any]:
+    site = args.get("site") if args.get("site") in ("Paris", "Lyon") else ""
+    state = args.get("etat") if args.get("etat") in INVOICE_STATES else ""
+    selected = str(args.get("focus") or "").strip() if "q" in args else ""
+    result: dict[str, Any] = {
+        "active": bool(query or site or state or selected),
+        "selected": selected,
+        "site": site,
+        "state": state,
+        "states": INVOICE_STATES,
+        "size": INVOICE_PAGE_SIZE,
+        "focus": None,
+        "rows": [],
+        "count": 0,
+        "start": 0,
+    }
+    if not result["active"]:
+        return result
+
+    # Keep the detail visible even if a payment removes it from the search.
+    if selected:
+        fact = next((row for row in _invoice_facts() if row["number"] == selected), None)
+        if fact and fact["invoice_date"] <= today:
+            result["focus"] = _invoice_view(s, fact, today)
+        return result
+
+    needle = query.casefold()
+    matches = []
+    clients = _state(s)["clients"]
     for fact in _invoice_facts():
+        if fact["invoice_date"] > today or (site and fact["city"] != site):
+            continue
+        if state and not _matches_invoice_state(s, fact, today, state):
+            continue
         number = fact["number"]
-        if number.lower() == lowered:
-            exact = fact
-            break
-        if partial is None and (
-            lowered in number.lower()
-            or lowered in fact["client"].lower()
-            or lowered in fact["client_name"].lower()
-        ):
-            partial = fact
-    selected = exact or partial
-    return _invoice_view(s, selected, today) if selected else None
+        if needle == number.casefold():
+            result["focus"] = _invoice_view(s, fact, today)
+            return result
+        client = clients.get(number) or fact["client"]
+        name = fact["client_name"] if client == fact["client"] else _client_name(fact["branch"], client)
+        if not needle or any(needle in field.casefold() for field in (number, client, name, fact["job_ref"])):
+            matches.append(fact)
+
+    matches.sort(key=lambda item: (item["invoice_date"], item["number"]), reverse=True)
+    try:
+        start = int(args.get("debut", 0))
+    except (TypeError, ValueError):
+        start = 0
+    if not 0 <= start < len(matches) or start % INVOICE_PAGE_SIZE:
+        start = 0
+    result["count"] = len(matches)
+    result["start"] = start
+    result["rows"] = [_invoice_view(s, fact, today) for fact in matches[start:start + INVOICE_PAGE_SIZE]]
+    return result
 
 
 def tick(s: dict[str, Any]) -> None:
@@ -1280,7 +1331,8 @@ def context(s: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
     today = _now(s).date()
     vue = str(args.get("vue") or args.get("view") or "all").strip().lower()
     agence = str(args.get("agence") or args.get("branch") or "").strip()
-    query = str(args.get("focus") or args.get("facture") or args.get("q") or args.get("invoice") or "").strip()
+    reference = args.get("focus") or args.get("facture") or args.get("invoice")
+    query = str(args.get("q", reference) or "").strip()
 
     open_views = _open_invoice_views(s, today)
     overdue = [item for item in open_views if item["overdue"]]
@@ -1328,10 +1380,8 @@ def context(s: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
     issued_pending = [item for item in all_drafts if item["status"] == "issued"]
     ready_drafts = [item for item in all_drafts if item["status"] == "ready"]
     review_drafts = [item for item in all_drafts if item["status"] == "review"]
-    focus_invoice = _focus_invoice(s, query, today)
-    focus_draft = None
-    if query:
-        focus_draft = next((item for item in all_drafts if item["id"] == query), None)
+    focus_draft = next((item for item in all_drafts if item["id"] == query), None)
+    search = _invoice_search(s, {}, today, "") if focus_draft else _invoice_search(s, args, today, query)
 
     outbox = s.get("outbox", {})
     recent_outbox = [
@@ -1408,7 +1458,8 @@ def context(s: dict[str, Any], args: dict[str, Any]) -> dict[str, Any]:
         "missing_client_invoices": missing_client,
         "overdue_invoices": overdue,
         "open_invoices": open_views,
-        "focus_invoice": focus_invoice,
+        "focus_invoice": search["focus"],
+        "search": search,
         "recent_outbox": recent_outbox,
         "outbox_count": len(outbox),
     }
