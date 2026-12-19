@@ -1,8 +1,6 @@
 """Office verification and private slot selection for a single incoming request."""
 
 import re
-from datetime import timedelta
-from secrets import token_urlsafe
 
 import booking
 from dispatch import BRANCHES
@@ -125,7 +123,7 @@ def _withdraw(s: dict, row: dict) -> None:
     row.pop("link", None)
     data = row.get("booking", {})
     data.pop("price_code", None)
-    s["outbox"].pop(data.pop("price_outbox_key", ""), None)
+    s["inbox"].pop(data.get("price_inbox_key", ""), None)
     s["outbox"].pop("request:" + row["reference"], None)
     if "tracking" in row:
         key = data["booked_planif_id"] + ":tracking"
@@ -197,6 +195,7 @@ def handle(s: dict, form: dict) -> None:
     row["client"] = client
     row["booking"] = {
         "verified": True,
+        "price_inbox_key": "price:" + ref,
         "contact_norm": row["contact_norm"],
         "allowed_sites": [client],
         "site": client,
@@ -295,16 +294,9 @@ def request_handle(s: dict, link: dict | None, form: dict) -> None:
         jid = scoped["booked"]
         s["jobs"][jid]["request_ref"] = row["reference"]
         key = jid + ":tracking"
-        row["tracking"] = s.setdefault("links", {})[key] = {
-            "token": token_urlsafe(),
-            "job": jid,
-            "scope": "tracking",
-            "assignment": 0,
-            "client": row["client"],
-            "expires": s["now"] + timedelta(days=7),
-        }
+        if key in s["links"]:
+            row["tracking"] = s["links"][key]
         row["status"] = "Rendez-vous confirmé"
-        s["outbox"][key] = f"Confirmation simulée · {jid}"
     else:
         raise ValueError("Action indisponible.")
     row["booking"] = scoped["booking"]

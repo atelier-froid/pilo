@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import pytest
 
+import customer
 import field
 import finance
 import operations
@@ -167,7 +168,7 @@ def test_absent_customer_gets_new_slots_and_only_applicable_travel(
             "Déplacement Lyon": 6900
         }
     slots = field.context(state, {"job": job_id})["followup_slots"]
-    assert slots and slots[0]["label"] in state["outbox"][f"field:{job_id}:reschedule"]
+    assert slots and slots[0]["label"] in state["outbox"][f"field:{job_id}:reschedule:v1"]
 
 
 @pytest.mark.parametrize(
@@ -205,9 +206,13 @@ def test_priced_order_requires_approval_and_receipt_before_rescheduling():
     assert task["status"] == "commandee" and not field.followup_slots(
         state, state["jobs"][jid]
     )
-    assert f"field:{jid}:order" in state["outbox"]
+    assert set(state["outbox"]) == {jid + ":tracking", jid + ":depart"}
+    link = state["links"][jid + ":tracking"]
+    view = customer.context(state, link)["customer"]
+    assert view["next_step"] == "Pièce commandée · Livraison prévue le 02/12/2026."
     act(state, "receive_part", jid)
     assert task["status"] == "recue"
+    assert customer.context(state, link)["customer"]["next_step"] == "Pièce reçue."
 
 
 def test_first_visit_receipt_and_return_never_double_bill_travel() -> None:

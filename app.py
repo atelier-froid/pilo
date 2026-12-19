@@ -3,7 +3,7 @@
 import importlib
 from collections import OrderedDict
 from copy import deepcopy
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from functools import cache
 from io import BytesIO
@@ -35,6 +35,7 @@ import operations
 import planning
 import predictions
 import roads
+import tracking
 import warranty
 from evidence import read_csv
 
@@ -150,31 +151,6 @@ def contact(job: dict) -> str:
     return digits if len(digits) == 10 and digits.startswith(("06", "07")) else ""
 
 
-def issue(s: dict, job: dict, scope: str) -> None:
-    jid = job["planif_id"]
-    mobile = contact(job)
-    if not mobile:
-        s["alerts"]["callback:" + jid] = (
-            f"{jid} · Rappeler le client, mobile à vérifier."
-        )
-        return
-    job["mobile"] = mobile
-    s["alerts"].pop("callback:" + jid, None)
-    key = jid + ":" + scope
-    s["inbox"].pop(key, None)
-    s["links"][key] = {
-        "token": token_urlsafe(),
-        "job": jid,
-        "assignment": job.get("assignment", 0),
-        "scope": scope,
-        "client": job["client_ref"],
-        "expires": s["now"] + timedelta(days=7),
-    }
-    s["outbox"][key] = (
-        f"SMS simulé · •••• {mobile[-2:]} · Suivre mon intervention · {jid}"
-    )
-
-
 def update(s: dict, page: str, f: dict) -> None:
     action = f["action"]
     if action == "clock":
@@ -199,19 +175,6 @@ def update(s: dict, page: str, f: dict) -> None:
             "reopen_report",
         }:
             leaks.record(s, job, s["reports"][f["job"]], f)
-        if page == "booking" and action == "book" and s.get("booked"):
-            jid = s["booked"]
-            key = jid + ":tracking"
-            if key not in s["links"]:
-                s["links"][key] = {
-                    "token": token_urlsafe(),
-                    "job": jid,
-                    "scope": "tracking",
-                    "assignment": 0,
-                    "client": s["jobs"][jid]["client_ref"],
-                    "expires": s["now"] + timedelta(days=7),
-                }
-                s["outbox"][key] = f"Confirmation simulée · {jid}"
     else:
         job = s["jobs"][f["job"]]
         if action == "send":
@@ -226,7 +189,7 @@ def update(s: dict, page: str, f: dict) -> None:
                         k: v for k, v in s["links"].items() if v["job"] != f["job"]
                     }
                 job["mobile"] = mobile
-            issue(s, job, f["scope"])
+            tracking.issue(s, job, f["scope"], contact(job), "Lien de suivi")
         elif action == "revoke":
             s["links"].pop(f["job"] + ":" + f["scope"], None)
             s["inbox"].pop(f["job"] + ":" + f["scope"], None)
@@ -424,6 +387,11 @@ def workspace(page: str):
                 profiles=PROFILES,
                 booking_link=s["links"].get(s.get("booked", "") + ":tracking"),
             )
+        ctx["message_links"] = {
+            key: link["token"]
+            for link in s["links"].values() if s["now"] < link["expires"]
+            for key in link["messages"]
+        }
         return render_template(
             "base.html", **{**ctx, "page": page, "pages": pages, "s": s}
         )
@@ -505,7 +473,9 @@ def track(token: str):
                 and request.method == "POST"
                 and request.form.get("action") == "renew"
             ):
-                issue(s, s["jobs"][link["job"]], link["scope"])
+                tracking.issue(
+                    s, s["jobs"][link["job"]], link["scope"], link["contact"], "Nouveau lien"
+                )
                 s["version"] += 1
             return render_template(
                 "error.html", message="Lien indisponible", renew=bool(link)

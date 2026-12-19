@@ -7,6 +7,7 @@ from typing import Any
 import dispatch
 import predictions
 import roads
+import tracking
 
 Row = dict[str, Any]
 Form = Mapping[str, str]
@@ -153,16 +154,6 @@ def info(s: Row, job: Row) -> Row:
     }
 
 
-def _notify(s: Row, job: Row, event: str, message: str) -> None:
-    key = job["planif_id"]
-    if job.get("mobile"):
-        s["outbox"].setdefault(f"{key}:{event}", f"{key} · {message}")
-    else:
-        s["alerts"][f"callback:{key}"] = (
-            f"{key} · Rappeler le client, mobile non confirmé."
-        )
-
-
 def _allocate(s: Row, ref: str, quantity: int, available: datetime) -> None:
     """A picked unit stays consumed even on cancellation or reassignment."""
     remaining = quantity - s.get("consumed", {}).get(ref, 0)
@@ -293,7 +284,6 @@ def tick(s: Row) -> None:
             _, high = _window(s["now"], job, [])
             remaining = high - 5 * MIN - s["now"]
             if 0 < remaining.total_seconds() <= 15 * 60 and not job.get("nearby"):
-                _notify(s, job, "nearby", "Arrivée prévue d’ici environ 15 minutes.")
                 job["nearby"] = True
         if job.get("offer"):
             _update_offer(s, job)
@@ -319,10 +309,10 @@ def _delay(s: Row, job: Row, minutes: str) -> None:
         view = info(s, stop)
         key = stop["planif_id"]
         if view["eta"] != before[key]:
-            _notify(
+            tracking.notify(
                 s,
                 stop,
-                "delay:" + view["eta"],
+                key + ":delay:" + view["eta"],
                 "Retard, arrivée estimée entre " + view["eta"].replace(" – ", " et "),
             )
         if view["risk"]:
@@ -378,7 +368,6 @@ def handle(s: Row, f: Form) -> None:
             if job.get("reservation"):
                 s["alerts"].pop("part:" + job["planif_id"], None)
                 s["alerts"].pop("purchase:" + job["planif_id"], None)
-            _notify(s, job, f"assigned:{tech}", "Un technicien a accepté votre intervention.")
     elif action == "pickup" and not driving:
         firm = job.get("reservation") and not job["reservation"]["provisional"]
         if (
@@ -413,7 +402,7 @@ def handle(s: Row, f: Form) -> None:
             job["fix"] = now
         view = info(s, job)
         job["nearby"] = _window(now, job, [])[1] <= now + 20 * MIN
-        _notify(s, job, "depart", "Technicien en route · " + view["eta"])
+        tracking.notify(s, job, job["planif_id"] + ":depart", "Technicien en route · " + view["eta"])
         if view["risk"]:
             key = job["planif_id"]
             s["alerts"][f"late:{key}"] = f"{key} · Créneau menacé, rappeler le client."
@@ -422,6 +411,5 @@ def handle(s: Row, f: Form) -> None:
         if action == "arrive":
             job.pop("offer", None)
             job.update(phase="arrived", arrived=now)
-            _notify(s, job, "arrive", "Le technicien est sur place.")
     else:
         raise ValueError("Action incompatible avec l’état actuel de la visite.")

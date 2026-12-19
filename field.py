@@ -11,6 +11,7 @@ from typing import Any
 
 import booking
 import dispatch
+import tracking
 import warranty
 from evidence import invoices, parse_day, read_csv, signals
 
@@ -245,7 +246,7 @@ def _ensure_state(s: dict[str, Any]) -> None:
         s["now"] = datetime(2026, 12, 1, 7, 30)
     if not isinstance(s.get("jobs"), dict) or not s["jobs"]:
         s["jobs"] = {job_id: dict(row) for job_id, row in _plans().items()}
-    for key in ("outbox", "drafts", "reports", "alerts", "quotes"):
+    for key in ("outbox", "inbox", "drafts", "reports", "alerts", "quotes"):
         if not isinstance(s.get(key), dict):
             s[key] = {}
     for key in (
@@ -811,10 +812,6 @@ def _sync_quote_mirror(q: dict[str, Any]) -> None:
         q[key] = current.get(key)
 
 
-def _add_outbox(s: dict[str, Any], key: str, text: str) -> None:
-    s["outbox"].setdefault(key, text)
-
-
 def _add_alert(s: dict[str, Any], key: str, text: str) -> None:
     s["alerts"].setdefault(key, text)
 
@@ -879,11 +876,7 @@ def _new_quote_version(
     q["branch"] = _branch_name(job.get("agence"))
     q["client"] = _trim(job.get("client_ref"))
     _sync_quote_mirror(q)
-    _add_outbox(
-        s,
-        f"devis:{qid}:v{number}:code",
-        f"Devis {qid} version {number} ({QUOTE_KIND_LABELS.get(kind, kind)}) : code acheteur {code}.",
-    )
+    s["inbox"][qid] = f"Devis {qid} version {number} · Code acheteur {code}"
     if "price" in job and not versions[:-1]:
         job["booking_price"] = job["price"]
     if job.get("type") != "devis":
@@ -1452,10 +1445,12 @@ def _offer_slots(s: dict, job: dict, outcome: str, ref: str = "") -> None:
         s["field_followups"][job_id]["offered_to"] = slots[0]["tech"]
     message = "Pièce reçue. " if ref else ""
     labels = " / ".join(slot["label"] for slot in slots)
-    _add_outbox(
+    version = s["reports"][job_id]["version"]
+    tracking.notify(
         s,
-        f"field:{job_id}:reschedule",
-        f"{job_id} · {message}Choisissez votre prochain créneau : {labels}.",
+        job,
+        f"field:{job_id}:reschedule:v{version}",
+        f"{message}Choisissez votre prochain créneau : {labels}.",
     )
 
 
@@ -1482,11 +1477,11 @@ def _book_followup(s: dict, job: dict, f: dict) -> None:
     )
     s["jobs"][visit["planif_id"]] = visit
     request.update(status="planifiee", return_job_id=visit["planif_id"])
-    _add_outbox(
-        s,
-        f"field:{job_id}:booked",
-        f"{visit['planif_id']} · Visite confirmée le {slot['label']}.",
-    )
+    link = tracking.active(s, job)
+    if link:
+        tracking.issue(
+            s, visit, "tracking", link["contact"], f"Visite confirmée le {slot['label']}."
+        )
 
 
 def _finalize_report(
@@ -1512,22 +1507,12 @@ def _finalize_report(
         s["alerts"].pop(f"field:{job_id}:signature", None)
     report["summary"] = _summary(job, report)
 
-    if tech_signed:
-        _add_outbox(
-            s, f"field:{job_id}:outcome", f"{job_id} · {OUTCOMES[outcome]['label']}."
-        )
     if not tech_signed or (outcome != "client_absent" and not customer_signed):
         report["status"] = "awaiting_signatures"
         missing = "technicien" if not tech_signed else "client"
         s["alerts"][f"field:{job_id}:signature"] = (
             f"Signature {missing} manquante pour {job_id} : facturation bloquée."
         )
-        if tech_signed:
-            _add_outbox(
-                s,
-                f"field:{job_id}:sign",
-                f"{job_id} · Votre rapport est prêt à signer.",
-            )
         if report.get("disputed"):
             _add_alert(
                 s,
@@ -1562,10 +1547,6 @@ def _finalize_report(
             s,
             f"field:{job_id}:dispute",
             f"Rapport {job_id} contesté par le client : à vérifier.",
-        )
-    if outcome != "client_absent":
-        _add_outbox(
-            s, f"field:{job_id}:signed", f"{job_id} · Rapport d'intervention signé."
         )
 
     if outcome == "client_absent":
@@ -2200,7 +2181,6 @@ def handle(s: dict, f: dict) -> None:
             if job.get("labor_start"):
                 raise ValueError("L’intervention a déjà commencé.")
             job["labor_start"] = now
-            message = "Début d’intervention"
         else:
             if not job.get("labor_start") or job.get("labor_end"):
                 raise ValueError("Aucune intervention en cours.")
@@ -2213,10 +2193,6 @@ def handle(s: dict, f: dict) -> None:
                     elapsed_min=_labor_minutes(job),
                     corrected_min=None,
                 )
-            message = "Fin d’intervention"
-        _add_outbox(
-            s, f"field:{job_id}:{action}", f"{job_id} · {message} à {now:%H h %M}."
-        )
         return
 
     if action == "approve_purchase":
@@ -2230,11 +2206,6 @@ def handle(s: dict, f: dict) -> None:
         if expected < now.date():
             raise ValueError("La livraison prévue doit être à venir.")
         task.update(status="commandee", expected=expected, approved_at=now_iso)
-        _add_outbox(
-            s,
-            f"field:{job_id}:order",
-            f"{job_id} · Pièce commandée · Livraison prévue le {expected:%d/%m/%Y}.",
-        )
         return
 
     if action == "receive_part":
@@ -2303,8 +2274,6 @@ def handle(s: dict, f: dict) -> None:
         s["quotes"].pop(f"REM-{job_id}", None)
         for key in ("slots", "piece", "revoir", "remplacement"):
             s["alerts"].pop(f"field:{job_id}:{key}", None)
-        for key in ("reschedule", "outcome", "sign", "signed"):
-            s["outbox"].pop(f"field:{job_id}:{key}", None)
         _record_signed_version(report)
         report["version"] = _int(report.get("version"), 1) + 1
         report["status"] = "draft"
@@ -2348,6 +2317,7 @@ def handle(s: dict, f: dict) -> None:
             raise ValueError("Code déjà utilisé.")
         if current.get("status") != "pending":
             raise ValueError("Ce devis n'est plus en attente.")
+        s["inbox"].pop(quote["id"], None)
         if action == "approve_quote":
             current["status"] = "approved"
             current["code_used"] = True
@@ -2410,10 +2380,8 @@ def handle(s: dict, f: dict) -> None:
         current = _quote_current_version(quote)
         if current.get("status") != "pending" or current.get("code_used"):
             raise ValueError("Ce devis n'est plus en attente.")
-        _add_outbox(
-            s,
-            f"devis:{quote['id']}:v{current['version']}:code",
-            f"Devis {quote['id']} version {current['version']} ({QUOTE_KIND_LABELS.get(_trim(quote.get('kind')), '')}) : code acheteur {current['code']}.",
+        s["inbox"][quote["id"]] = (
+            f"Devis {quote['id']} version {current['version']} · Code acheteur {current['code']}"
         )
         return
 

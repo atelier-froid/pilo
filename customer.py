@@ -79,6 +79,15 @@ def _view(s: dict, link: dict) -> dict:
             }
     elif job.get("phase") == "signed":
         view["message"] = "Compte rendu signé."
+        if report.get("job_id") == jid:
+            view["outcome"] = field.OUTCOMES[report["outcome"]]["label"]
+            if report.get("replacement_quote_id"):
+                view["next_step"] = "Devis de remplacement en préparation."
+            task = s.get("supply_tasks", {}).get(report.get("supply_task_id"))
+            if task and task["status"] == "commandee":
+                view["next_step"] = f"Pièce commandée · Livraison prévue le {task['expected']:%d/%m/%Y}."
+            elif task and task["status"] == "recue":
+                view["next_step"] = "Pièce reçue."
         request = s.get("reschedule_requests", {}).get(jid)
         if (
             request
@@ -163,10 +172,7 @@ def handle(s: dict, link: dict, form: dict) -> None:
             code = field._buyer_code(quote["versions"])
             quote["versions"][-1]["code"] = quote["code"] = code
             link.pop("challenge", None)
-            s["outbox"].pop(f"devis:{quote['id']}:v{quote['version']}:code", None)
-            field.handle(
-                s, {"action": "request_quote_code", "job": jid, "quote_id": quote["id"]}
-            )
+            s["inbox"].pop(quote["id"], None)
         else:
             code = f"{randbelow(1_000_000):06d}"
         link["customer_challenge"] = {

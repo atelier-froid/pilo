@@ -11,6 +11,7 @@ from functools import lru_cache
 from typing import Any
 
 import operations
+import tracking
 from dispatch import candidates, trade
 from evidence import parse_day, read_csv
 
@@ -828,6 +829,7 @@ def _state(s: State) -> dict[str, Any]:
     s.setdefault("now", datetime(2026, 12, 1, 7, 30))
     s.setdefault("jobs", {})
     s.setdefault("outbox", {})
+    s.setdefault("inbox", {})
     s.setdefault("drafts", {})
     s.setdefault("reports", {})
     s.setdefault("alerts", {})
@@ -957,8 +959,7 @@ def _booking_view(s: State, b: dict[str, Any], editing: bool = False) -> dict[st
     )
     simulated_message = ""
     if code_sent and not code_expired:
-        key = str(b.get("code_outbox_key", ""))
-        simulated_message = str(s.get("outbox", {}).get(key, ""))
+        simulated_message = str(s["inbox"].get("booking-code", ""))
 
     sent = b.get("price_code_sent_at")
     price_sent = (
@@ -995,8 +996,8 @@ def _booking_view(s: State, b: dict[str, Any], editing: bool = False) -> dict[st
         "price_lines": [],
         "price_required": False,
         "price_code_sent": price_sent,
-        "simulated_price_message": s.get("outbox", {}).get(
-            b.get("price_outbox_key"), ""
+        "simulated_price_message": s.get("inbox", {}).get(
+            b.get("price_inbox_key"), ""
         )
         if price_sent
         else "",
@@ -1229,14 +1230,6 @@ def _booking_view(s: State, b: dict[str, Any], editing: bool = False) -> dict[st
     return view
 
 
-def _outbox_key(s: State) -> str:
-    outbox = s.setdefault("outbox", {})
-    index = 1
-    while f"booking-code-{index}" in outbox:
-        index += 1
-    return f"booking-code-{index}"
-
-
 def _normalize_reason(value: str) -> str:
     lowered = (value or "").strip().lower()
     return REASON_ALIASES.get(lowered, lowered)
@@ -1270,10 +1263,8 @@ def _handle_send_code(s: State, b: dict[str, Any], f: dict[str, str]) -> None:
             "step": "code",
         }
     )
-    key = _outbox_key(s)
-    b["code_outbox_key"] = key
     channel = "e-mail" if kind == "email" else "SMS"
-    s["outbox"][key] = (
+    s["inbox"]["booking-code"] = (
         f"Pilo ({channel}) : votre code de vérification est {code}. Valable 10 minutes."
     )
 
@@ -1298,6 +1289,7 @@ def _handle_verify_code(s: State, b: dict[str, Any], f: dict[str, str]) -> None:
     if not supplied or supplied != expected:
         raise ValueError("Code de vérification incorrect.")
     b.pop("code", None)
+    s["inbox"].pop("booking-code", None)
     b["code_used"] = True
     b["verified"] = True
     b["verified_at"] = now
@@ -1473,15 +1465,14 @@ def _handle_price(s: State, b: State, supplied: str | None) -> None:
     price = view["price"]
     if supplied is None:
         code = f"{secrets.randbelow(1_000_000):06d}"
-        outbox = _outbox_key(s)
+        inbox_key = b.setdefault("price_inbox_key", "price:booking")
         b.update(
             price_code=code,
             price_code_sent_at=now,
             price_code_key=key,
             price_pending=dict(price),
-            price_outbox_key=outbox,
         )
-        s["outbox"][outbox] = (
+        s["inbox"][inbox_key] = (
             f"Pilo · validation du tarif : {code}. Valable 10 minutes."
         )
         return
@@ -1493,6 +1484,7 @@ def _handle_price(s: State, b: State, supplied: str | None) -> None:
     if key != b.get("price_code_key") or price != b.get("price_pending"):
         raise ValueError("Le tarif a changé. Demandez un nouveau code.")
     b.pop("price_code")
+    s["inbox"].pop(b["price_inbox_key"], None)
     b.update(
         price_accepted=True,
         tariff_key=key,
@@ -1653,6 +1645,7 @@ def _handle_book(s: State, b: dict[str, Any], f: dict[str, str]) -> None:
 
     s.setdefault("jobs", {})[planif_id] = job
     operations.propose(s, job)
+    tracking.issue(s, job, "tracking", b["contact_norm"], "Rendez-vous confirmé")
     s["booked"] = planif_id
     b["booked_planif_id"] = planif_id
     b["step"] = "booked"
