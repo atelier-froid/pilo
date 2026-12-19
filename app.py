@@ -24,9 +24,13 @@ from flask import (
     url_for,
 )
 
+import customer
 import dispatch
+import documents
+import finance
 import operations
 import predictions
+import warranty
 from evidence import read_csv
 
 app = Flask(__name__)
@@ -47,6 +51,8 @@ PROFILES = (
     ("devis@example.invalid", "Devis DLY-260388", "411LY2132"),
     ("gerance@fournilmorandparis-20e.fr", "Contact partagé", "CLI-10106"),
 )
+pages["finance"] = "Finance"
+modules["finance"] = "finance"
 guests: OrderedDict[str, dict] = OrderedDict()
 lock = RLock()
 MOREL = "PLAN-2026-0031"
@@ -143,11 +149,13 @@ def issue(s: dict, job: dict, scope: str) -> None:
     job["mobile"] = mobile
     s["alerts"].pop("callback:" + jid, None)
     key = jid + ":" + scope
+    s["inbox"].pop(key, None)
     s["links"][key] = {
         "token": token_urlsafe(),
         "job": jid,
         "assignment": job.get("assignment", 0),
         "scope": scope,
+        "client": job["client_ref"],
         "expires": s["now"] + timedelta(days=7),
     }
     s["outbox"][key] = (
@@ -177,6 +185,7 @@ def update(s: dict, page: str, f: dict) -> None:
                     "job": jid,
                     "scope": "tracking",
                     "assignment": 0,
+                    "client": s["jobs"][jid]["client_ref"],
                     "expires": s["now"] + timedelta(days=7),
                 }
                 s["outbox"][key] = f"Confirmation simulée · {jid}"
@@ -197,6 +206,7 @@ def update(s: dict, page: str, f: dict) -> None:
             issue(s, job, f["scope"])
         elif action == "revoke":
             s["links"].pop(f["job"] + ":" + f["scope"], None)
+            s["inbox"].pop(f["job"] + ":" + f["scope"], None)
             if not any(x["job"] == f["job"] for x in s["links"].values()):
                 job.pop("mobile", None)
         elif action == "confirm_transfer":
@@ -235,6 +245,8 @@ def update(s: dict, page: str, f: dict) -> None:
                     k: v for k, v in s["links"].items() if v["job"] != f["job"]
                 }
     operations.tick(s)
+    if action == "clock" or page == "finance":
+        finance.tick(s)
     for jid, job in s["jobs"].items():
         if job.get("held") or job.get("picked") or job.get("phase") == "cancelled":
             s["alerts"].pop("purchase:" + jid, None)
@@ -358,6 +370,8 @@ def workspace(page: str):
                 )
                 guests[session["guest"]] = trial
             return redirect("/booking" if page == "booking" else request.full_path)
+        if page == "finance" and "finance" not in s:
+            finance.tick(s)
         args = request.args.to_dict()
         if page == "field":
             jid = args.get("job", MOREL)
@@ -370,6 +384,8 @@ def workspace(page: str):
             if page in modules
             else board(s, args)
         )
+        if page == "finance":
+            ctx["live_claims"] = warranty.claims(s)
         if page == "booking":
             ctx.update(
                 profiles=PROFILES,
@@ -423,10 +439,37 @@ def track(token: str):
         info = operations.info(s, j)
         if link["assignment"] != j.get("assignment", 0):
             info["marker"] = False
+        error = ""
         if request.method == "POST":
-            abort(403)
+            form = request.form.to_dict()
+            if form.get("action", "").startswith("customer_"):
+                trial = deepcopy(s)
+                key = link["job"] + ":" + link["scope"]
+                try:
+                    customer.handle(trial, trial["links"][key], form)
+                except ValueError as exc:
+                    if "customer_challenge" not in trial["links"][key]:
+                        link.pop("customer_challenge", None)
+                        s["inbox"].pop(key, None)
+                    error = str(exc)
+                else:
+                    s.clear()
+                    s.update(trial)
+                    return redirect(request.path)
+            elif link["scope"] != "documents":
+                abort(403)
+            else:
+                try:
+                    result = documents.handle(s, link, form)
+                    return result if result is not None else redirect(request.path)
+                except ValueError as exc:
+                    error = str(exc)
         return render_template(
             "track.html",
+            link=link,
+            error=error,
+            **documents.context(s, link),
+            **customer.context(s, link),
             job=j,
             info=info,
             now=s["now"],
