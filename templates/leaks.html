@@ -1,0 +1,78 @@
+<div class="toolbar">
+  <h1>Contrôles d’étanchéité</h1>
+  <a href="#registre">Registre des fluides · {{register|length}}</a>
+</div>
+<div class="metrics">
+  {% for key, label in [('due','Sous contrat à vérifier'), ('soon','Échéance sous ' ~ window ~ ' jours'), ('review','Contrat inactif'), ('missing','Charge inconnue')] %}
+  <a class="metric" href="?group={{key}}">
+    {{label}}<strong>{{counts[key].total}}</strong>
+    Paris {{counts[key].paris}} · Lyon {{counts[key].lyon}}
+  </a>
+  {% endfor %}
+</div>
+<p class="muted">{{counts.linked.total}} contrôles échus ou sans date sur les machines liées à un contrat, dont {{counts.linked.paris}} à Paris et {{counts.linked.lyon}} à Lyon. Seuls les contrats en cours ouvrent droit à une visite incluse.</p>
+<div class="board">
+  <aside class="list">
+    <form class="row">
+      <input name="q" value="{{query}}" placeholder="Machine, client ou contrat" aria-label="Rechercher dans toutes les listes">
+      <button>Rechercher</button>
+    </form>
+    <div class="toolbar">
+      <small>{{matches}} machines</small>
+      {% if offset %}<a href="?q={{query|urlencode}}&amp;group={{group}}&amp;offset={{offset-40}}">Précédentes</a>{% endif %}
+      {% if offset+40 < matches %}<a href="?q={{query|urlencode}}&amp;group={{group}}&amp;offset={{offset+40}}">Suivantes</a>{% endif %}
+    </div>
+    {% for row in rows %}
+    <a class="stop {{'active' if focus and focus.id == row.id}}" href="?equipment={{row.id}}&amp;offset={{offset}}&amp;q={{query|urlencode}}#machine">
+      <strong>{{row.name}}</strong><small>{{row.city}} · {{row.id}} · {{row.machine.fluide}}</small>
+      <span class="badge {{'warn' if not row.job and row.group == 'due'}}">
+        {{'Planifié' if row.job else 'Charge à relever' if not row.months else row.due.strftime('%d/%m/%Y') if row.due else 'Date inconnue'}}
+      </span>
+      {% if row.months %}<small>{{row.months}} mois</small>{% endif %}
+    </a>
+    {% else %}<p>Aucune machine dans cette sélection.</p>{% endfor %}
+  </aside>
+  {% if focus %}
+  {% set m = focus.machine %}
+  <article class="card stack" id="machine">
+    <div class="toolbar"><b>{{focus.id}} · {{focus.city}}</b><span>{{m.client_ref}}</span></div>
+    <h2>{{focus.name}}</h2>
+    <p>{{m.type}} · {{m.marque}} {{m.modele}} · {{m.localisation}}</p>
+    {% if focus.contract %}<p>{{focus.contract.formule}} · {{m.contrat_id}}</p>{% endif %}
+    {% if focus.months %}
+    <div class="grid">
+      <div class="metric">{{m.charge_kg|replace('.', ',')}} kg · {{m.fluide}}<strong>{{focus.display}} t CO₂e</strong>Contrôle tous les {{focus.months}} mois</div>
+      <div class="metric">Échéance<strong>{{focus.due.strftime('%d/%m/%Y') if focus.due else 'À confirmer'}}</strong>
+        Dernier contrôle · {{focus.last.strftime('%d/%m/%Y') if focus.last else 'Aucune date enregistrée'}}
+      </div>
+    </div>
+    {% if focus.job %}
+    <a class="primary" href="/?job={{focus.job}}">Ouvrir la visite · {{focus.job}}</a>
+    {% elif focus.warning %}<p class="notice warn">{{focus.warning}}. Vérifier la couverture avant toute planification.</p>
+    {% elif slots %}
+    <h3>Proposition P3 · Contrôle inclus</h3>
+    <form method="post" class="stack" action="?equipment={{focus.id}}#machine">{{guard()}}
+      <input type="hidden" name="equipment" value="{{focus.id}}">
+      <input type="hidden" name="job" value="{{focus.id}}">
+      <label>Créneau disponible
+        <select name="choice">{% for slot in slots %}<option value="{{slot.date}}|{{slot.slot}}">{{slot.label}}</option>{% endfor %}</select>
+      </label>
+      <label><input type="checkbox" name="confirmed" value="yes" required>Registre vérifié avec le client. Le contrôle reste à faire et le créneau est convenu.</label>
+      <button name="action" value="schedule" class="primary">Planifier le contrôle</button>
+    </form>
+    {% else %}<p class="notice warn">Aucun créneau disponible. Réexaminer le planning.</p>{% endif %}
+    {% else %}<p class="notice warn">{{m.fluide}} · Charge à relever lors de la prochaine visite. La fréquence reste à déterminer.</p>{% endif %}
+  </article>
+  {% endif %}
+</div>
+<section class="card" id="registre">
+  <h2>Registre des fluides</h2>
+  {% for entry in register %}
+  <div class="toolbar">
+    <div><b>{{entry.day.strftime('%d/%m/%Y')}} · {{entry.equipment}}</b><br>
+      <small>{{entry.client}} · {{entry.tech}} · <a href="/field?job={{entry.job}}">{{entry.job}} · v{{entry.version}}</a></small>
+    </div>
+    <span>{{entry.fluid}} · {{entry.kg|replace('.', ',')}} kg</span><strong>{{entry.result or 'Charge relevée'}}</strong>
+  </div>
+  {% else %}<p class="muted">Les contrôles et les relevés de charge signés pendant la démonstration apparaîtront ici.</p>{% endfor %}
+</section>

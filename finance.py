@@ -546,6 +546,10 @@ def _build_draft(s: dict[str, Any], job_id: str, job: dict[str, Any], report: di
         reasons.append(f"Facture existante pour la référence : {existing}")
 
     quote_id = str(job.get("quote_id") or report.get("quote_id") or "").strip()
+    replacement = report.get("outcome") == "remplacement"
+    if replacement:
+        # A proposed machine replacement is separate from the diagnostic call.
+        quote_id = ""
     price = job.get("price") if isinstance(job.get("price"), dict) else report.get("price")
     accepted_total = _price_total(price)
     approved = job.get("approved") if "approved" in job else report.get("approved")
@@ -553,7 +557,9 @@ def _build_draft(s: dict[str, Any], job_id: str, job: dict[str, Any], report: di
     total = 0
     parts: list[tuple[str, int]] = []
 
-    if quote_id:
+    if job.get("type") == "visite_devis":
+        source = "Grille tarifaire 2026 — visite préalable au devis gratuite"
+    elif quote_id:
         quote = _quotes().get(quote_id)
         source = f"Devis accepté {quote_id}"
         if not quote:
@@ -612,9 +618,9 @@ def _build_draft(s: dict[str, Any], job_id: str, job: dict[str, Any], report: di
             or bool(job.get("intervention_origine"))
         )
         absent = any(word in type_text for word in ("absent", "absence")) or bool(report.get("absent") or job.get("absent"))
-        leak = any(word in type_text for word in ("etanch", "étanch", "leak", "ctrl fluide", "controle"))
+        leak = not replacement and any(word in type_text for word in ("etanch", "étanch", "leak", "ctrl fluide", "controle"))
         minutes = _duration_minutes(job, report)
-        parts = _extract_parts(job, report)
+        parts = [] if replacement else _extract_parts(job, report)
         reserved = str(job.get("piece_attendue") or "").strip()
         if job.get("picked") is False and parts:
             reasons.append("Pièce non confirmée")
@@ -716,7 +722,7 @@ def _ensure_drafts(s: dict[str, Any]) -> None:
         report = s.get("reports", {}).get(job_id)
         if not isinstance(report, dict):
             report = {}
-        if report.get("service_only"):
+        if report.get("service_only") or job.get("type") == "visite_devis":
             continue
         draft_id = report.get("draft_id") or job_id
         if draft_id in s["drafts"]:
@@ -733,6 +739,8 @@ def _ensure_drafts(s: dict[str, Any]) -> None:
         if not _job_signed(job, report):
             continue
         draft, source, claim = _build_draft(s, str(job_id), job, report)
+        if report.get("outcome") == "remplacement" and not draft["total"]:
+            continue
         s["drafts"][draft["id"]] = draft
         state["sources"][draft["id"]] = source
         state["possible_claims"][draft["id"]] = claim
@@ -746,6 +754,8 @@ def _billing_block(s: dict[str, Any], draft: dict[str, Any]) -> str:
     job_id = draft["id"].removeprefix("BRO-")
     job = s["jobs"].get(job_id, {})
     report = s["reports"].get(job_id, {})
+    if job.get("type") == "visite_devis":
+        return "Visite préalable au devis gratuite."
     if not report or not _job_signed(job, report) or not _signatures_ok(job, report):
         return "Les deux signatures sont requises."
     if report.get("disputed") or job.get("disputed"):
@@ -765,7 +775,7 @@ def _billing_block(s: dict[str, Any], draft: dict[str, Any]) -> str:
         ):
             return "Absence : seul le déplacement initial hors contrat peut être facturé."
     quote = s.get("quotes", {}).get(f"DEV-{job_id}")
-    if quote and quote.get("status") != "approved":
+    if quote and quote.get("kind") != "remplacement" and quote.get("status") != "approved":
         return "Accord du client requis sur la dernière version du devis."
     if existing := _existing_invoice(job, report):
         return f"Facture existante pour la référence : {existing}."

@@ -1,0 +1,27 @@
+{% if equipment and equipment.fluide and (not equipment.charge_kg or job.type == 'controle_etancheite') %}
+{% set reading = report.refrigerant if report and report.refrigerant else {} %}
+<fieldset class="stack" data-for="{{'repare' if job.type == 'controle_etancheite' else 'repare contre_visite'}}">
+  <legend>Relevé de fluide · {{job.equipement_id}}</legend>
+  {% if not equipment.charge_kg %}<p class="notice warn">Charge inconnue. Relever le fluide et la charge sur la plaque de la machine.</p>{% endif %}
+  <label>Fluide frigorigène
+    <select name="fluid">
+      {% for code in ('R404A','R134a','R452A','R449A','R290','R744') %}
+      <option {{'selected' if code == (reading.fluid or equipment.fluide)}}>{{code}}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Charge en kg
+    <input name="charge_kg" inputmode="decimal" value="{{reading.kg if reading else equipment.charge_kg}}" {{'required' if job.type == 'controle_etancheite'}}>
+  </label>
+  {% if job.type == 'controle_etancheite' %}
+  <label>Résultat du contrôle d’étanchéité
+    <select name="leak_result" required>
+      <option value="">Choisir le résultat</option>
+      {% for code,label in [('clear','Aucune fuite détectée'),('leak','Fuite détectée'),('fixed','Fuite réparée')] %}
+      <option value="{{code}}" {{'selected' if reading.result == label}}>{{label}}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% endif %}
+</fieldset>
+{% endif %}

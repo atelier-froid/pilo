@@ -1,5 +1,6 @@
 <!doctype html><html lang="fr"><head>{% include 'head.html' %}<title>Pilo</title></head>
 <body><main class="phone"><div class="brand">Pilo</div><h1>{{message}}</h1>
+{% if detail %}<p>{{detail}}</p>{% endif %}
 {% if renew is defined %}
 {% if renew %}<form method="post"><button name="action" value="renew">Recevoir un nouveau lien</button></form>{% endif %}
 <p>Appelez votre agence Brévane pour confirmer vos coordonnées.</p>
