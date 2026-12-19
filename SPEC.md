@@ -31,7 +31,7 @@ Billing and collection leak money after the work is done. All figures below are 
 
 - **Lyon work never invoiced.** For visits from 20 October 2025 through 19 October 2026, whose six-week cutoff has passed, 417 billable visits have neither an invoice reference nor a plausible unreferenced invoice. At the rate card they total about €85,400 HT.
 - **Covered work invoiced anyway.** Over the same period, 214 Lyon visits fully covered by a contract were invoiced, totaling €39,478 HT. The `compta@` mailbox received 421 complaints titled *Facture LY-F… — erreur*, all about Lyon invoices.
-- **Receivables.** On 1 December 2026, €1.94M TTC of invoices are overdue. Of these, 842 invoices worth €693,059 TTC are more than 13 days late and have never received a reminder.
+- **Receivables.** On 1 December 2026, €1.94M TTC of invoices are overdue. Of these, 623 Paris invoices worth €543,792 TTC are more than 13 days late with no reminder recorded. Another 219 Lyon invoices (€149,267 TTC) are as late, but their reminder count is blank, which means unknown.
 
 ## Design and screen flows
 
@@ -409,7 +409,8 @@ The CFO's balance sheet shows €3.47M of trade receivables on 30 November. Expl
 
 | Step on 1 December 2026 | Invoices | Amount TTC | Who acts |
 |---|---:|---:|---|
-| First reminder due, 13+ days overdue and never reminded | 842 | €693,059 | Pilo sends |
+| First reminder due, 13+ days overdue, zero reminders recorded (Paris) | 623 | €543,792 | Pilo sends |
+| 13+ days overdue, blank reminder count (Lyon) | 219 | €149,267 | Finance checks `compta@` history, then Pilo continues the schedule |
 | Second or last reminder due | 0 | €0 | Pilo sends |
 | Formal notice due | 3 | €865 | Finance approves, never automatic |
 | Already past formal notice | 636 | €552,923 | Finance, collections |
@@ -421,6 +422,7 @@ The CFO's balance sheet shows €3.47M of trade receivables on 30 November. Expl
 - Chains and key accounts need a person's approval before each reminder. The [collections specialist](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/11_chargee_recouvrement.md) reports that chains threaten to leave when pushed. In Paris, €176,690 is overdue across 21 chain brands.
 - An invoice without a customer ID, 51 overdue invoices worth €35,046 in Sage, goes to finance for identification before any reminder.
 - Payment status comes only from Sage or EBP (`date_reglement` or `Réglée le`). A recorded payment stops the sequence. Pilo never processes payments. In the demo, replay payment dates on the controllable clock.
+- A blank Lyon reminder count means unknown, not zero. Check the `compta@` history before the first automatic reminder.
 - Rerunning the schedule must never send a step twice.
 
 **Lyon revenue at risk.** To size the leak, rebuild what each completed Lyon breakdown, return visit, leak check or absence should have cost. Use the rate card and the contract valid on the visit date: from the machine's equipment ID, or from the customer for free-text machines. Then compare with EBP. Of 6,902 invoices with a job reference, 90% match the rebuilt amount exactly. Most of the rest are covered visits that were overcharged. For visits from 20 October 2025 through 19 October 2026:
@@ -490,7 +492,7 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 | 55–75 s | Switch to the Lyon replay on 4 December. Compare two 15:30 jobs requiring the same controller. Confirm pickup for Maison Morel and open the customer view. |
 | 75–95 s | Extend the preceding visit by 15 minutes. Watch the office and customer windows update. Start the final trip and show the location source and timestamp. |
 | 95–125 s | Arrive, tap *Début d'intervention* then *Fin d'intervention*, confirm the part and sign twice. The labor is billed per started half hour, and the draft lands in *Prêt à valider*. Contrast the Paris contract case. |
-| 125–160 s | Open Finance. Approve the batch and send through the outbox. Show €1.94M overdue, the 842 first reminders due and a disputed invoice whose reminders are paused. |
+| 125–160 s | Open Finance. Approve the batch and send through the outbox. Show €1.94M overdue, the 623 first reminders due in Paris and a disputed invoice whose reminders are paused. |
 | 160–180 s | Show the Lyon revenue at risk, the reporting baseline and the pilot offer. |
 
 For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon intervention* in the simulated SMS open the same customer view on a second phone or in a new tab. Keep verification codes in the judge’s simulated inbox. Share only the selected customer’s access within that replay. Never send real messages.
@@ -527,7 +529,8 @@ For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon
 | Book the execution of signed quote `DLY-260388` twice | One visit for that quote version. The second attempt shows the existing appointment. |
 | No technician can meet a P1 deadline | No slot grid. The customer sees that dispatch has the request, and dispatch receives an immediate alert. |
 | Sign a clean contract repair, then a repair on a free-text machine | The first draft lands in *Prêt à valider*, the second in *À vérifier* with its reason. Approving the batch twice issues each draft once. |
-| Open `LY-F2026-03641` on 1 December | Due on 18 November, €237.60 TTC, never reminded. One first reminder goes to the outbox. Rerunning the schedule adds none. |
+| Open `FA2026-011415` on 1 December | Due on 14 November, €315.60 TTC, zero reminders recorded. One first reminder goes to the outbox. Rerunning the schedule adds none. |
+| Open `LY-F2026-03641` on 1 December | Due on 18 November, €237.60 TTC, blank reminder count. No automatic reminder. Finance confirms the history first. |
 | Open disputed `LY-F2025-00340` | The customer claims contract coverage, and the invoice is still unpaid after four reminders. Pilo pauses reminders and routes it to finance. |
 | Advance the clock to a formal notice step | Pilo prepares the notice for finance approval. Nothing is sent automatically. |
 | Replay a payment date for a reminded invoice | The sequence stops. No later reminder is queued. |
