@@ -4,9 +4,9 @@
 </div>
 <div class="metrics">
   {% for name, labels in queues.items() %}
-  <a class="metric" href="?queue={{name}}">
-    {{labels[0]}} · {{metrics[name][0]}} à traiter
-    <strong>{{metrics[name][1]|money}}</strong>{{labels[2]}}
+  <a class="metric" href="?queue={{name}}" {{'aria-current=page' if group==name}}>
+    {{'Garanties' if name=='claims' else labels[0]}}
+    <strong>{{metrics[name][0]}} à traiter</strong>{{metrics[name][1]|money}} HT
   </a>
   {% endfor %}
 </div>
@@ -15,13 +15,15 @@
 <div class="toolbar">
   <span>Finance · {{claim_rows|selectattr('stage', 'eq', 'ticket')|list|length}} tickets ·
     {{claim_rows|selectattr('stage', 'eq', 'ready')|list|length}} envois à la clôture</span>
+  {% if claim_rows|selectattr('stage','in',['pending','credit'])|list %}
   <a href="?queue=claims&amp;archive=1">Avoirs attendus {{claim_rows|selectattr('stage', 'eq', 'pending')|sum(attribute='cents')|money}} · Rapprochés {{claim_rows|sum(attribute='credit')|money}}</a>
+  {% endif %}
 </div>
 {% endif %}
 <div class="board">
   <aside class="list">
     <div class="toolbar">
-      <h2>{{queues[group][0]}}</h2>
+      <h2>{{'Historique' if archive else queues[group][0]}}</h2>
       <a href="?queue={{group}}{{'' if archive else '&archive=1'}}">{{'À traiter' if archive else 'Historique'}}</a>
     </div>
     <form class="row">
@@ -36,7 +38,6 @@
       <small>{{item.key}} · {{item.city}}</small>
       <span class="badge {{'warn' if item.left <= 7 and not item.status}}">{{item.status or item.reason}}</span>
       <small>{{item.deadline.strftime('%d/%m')}}</small>
-      {% if group == 'claims' and not item.status %}<small>{{item.note}} · {{'Aujourd’hui' if item.left == 0 else 'J−' ~ item.left}}</small>{% endif %}
     </a>
     {% else %}<p>Aucun dossier dans cette sélection.</p>{% endfor %}
   </aside>
@@ -57,14 +58,14 @@
       <div class="toolbar"><h3>{{t.reason}}</h3><b>{{t.cents|money}} HT</b></div>
       {% if t.machine %}
       <p>Visite du {{t.day.strftime('%d/%m/%Y')}} · {{t.machine.equipement_id}} · {{t.machine.modele}}</p>
-      <p class="muted">{{t.report}}</p>
+      {% if t.report %}<details><summary>Compte rendu de la visite</summary><p>{{t.report}}</p></details>{% endif %}
       {% endif %}
       {% if group == 'quotes' %}
       {% set q = t.quote %}
       <p>Demande reçue il y a {{q.request_age + elapsed}} jours ·
         {% if q.sent_age is none %}Non envoyé{% else %}Envoi enregistré il y a {{q.sent_age + elapsed}} jours · {{q.outbound or 'Remise à vérifier'}}{% endif %}
       </p>
-      {% if q.warning %}<p class="notice warn">{{q.warning|join(' · ')}} · Un concurrent est mentionné avant la date d’envoi. Vérifier le rapprochement avec le client.</p>{% endif %}
+      {% if q.warning %}<p class="notice {{'warn' if not t.state.closed}}">{{q.warning|join(' · ')}} · Un concurrent est mentionné avant la date d’envoi.{% if not t.status %} Vérifier le rapprochement avec le client.{% endif %}</p>{% endif %}
       {% elif group == 'claims' %}
       <p>{{t.part}} · Achat {{(t.cents - 6500)|money}} + main-d’œuvre {{6500|money}}</p>
       <p class="muted">Mise en service le {{t.machine.date_mise_en_service}} · Série {{t.serial or 'à vérifier'}}</p>
@@ -74,15 +75,16 @@
       {% elif t.stage == 'credit' %}<p class="notice ok">Avoir reçu · {{t.credit|money}} HT</p>{% endif %}
       {% else %}
       <p>Déplacement {{6900|money}} et {{((t.cents - 6900) // 4300)}} demi-heures à {{4300|money}}. Aucune référence directe en comptabilité.</p>
-      {% if t.candidates %}<p class="notice warn">{{t.candidates|join(', ')}} · Facture possible au même montant. Nouvelle facturation bloquée.</p>
-      {% else %}<p class="notice warn">Vérifier autres comptes, factures groupées, gratuité, litiges et brouillons. En l’absence de signatures, récupérer le bon au bureau.</p>{% endif %}
+      {% if t.candidates %}<p class="notice {{'warn' if not t.state.closed}}">{{t.candidates|join(', ')}} · {{'Rapprochement initial au même montant.' if t.state.closed else 'Facture possible au même montant. Nouvelle facturation bloquée.'}}</p>
+      {% elif not t.status %}<p class="notice warn">Vérifier autres comptes, factures groupées, gratuité, litiges et brouillons. En l’absence de signatures, récupérer le bon au bureau.</p>{% endif %}
       {% endif %}
       {% if t.status %}<p class="notice {{'warn' if t.status == 'Délai dépassé' else 'ok'}}">{{t.status}}</p>
       {% else %}
-      {% if t.state.draft %}<p class="notice ok">Brouillon · {{t.state.draft}}</p>{% endif %}
+      {% if t.state.draft and group=='claims' %}<details><summary>Brouillon de demande</summary><p>{{t.state.draft}}</p></details>
+      {% elif t.state.draft %}<p class="notice ok">Brouillon · {{t.state.draft}}</p>{% endif %}
       {% if group == 'quotes' %}
       {% if not t.state.draft %}
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}" class="stack">{{ref()}}
+      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="stack">{{ref()}}
         {% if q.warning %}<label><input type="checkbox" name="thread" required> Fil confirmé avec le client</label>{% endif %}
         {% if q.sent_age is not none %}
           {% if not q.outbound %}<label><input type="checkbox" name="delivery" required> Remise vérifiée</label>{% endif %}
@@ -93,14 +95,15 @@
       </form>
       {% endif %}
       {% if q.sent_age is not none %}
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}" class="row">{{ref()}}
+      <details {{'open' if t.state.draft}}><summary>Réponse du client</summary>
+      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="row">{{ref()}}
         <button name="action" value="reply">Simuler une réponse</button>
         <button name="action" value="won">Accord reçu</button>
         <button name="action" value="lost">Refus reçu</button>
-      </form>
+      </form></details>
       {% endif %}
       {% elif group == 'billing' %}
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}" class="stack">{{ref()}}
+      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="stack">{{ref()}}
         {% if t.candidates %}
         <label>Facture EBP<select name="invoice">{% for n in t.candidates %}<option>{{n}}</option>{% endfor %}</select></label>
         <label><input type="checkbox" name="verified" required> Client, prestation, date et montant vérifiés</label>
@@ -114,7 +117,7 @@
         {% endif %}
       </form>
       {% else %}
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}" class="stack">{{ref()}}
+      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="stack">{{ref()}}
         {% if not t.state.draft %}
         <button class="primary" name="action" value="prepare">{{'Rejouer la clôture et envoyer' if t.stage == 'ready' else 'Préparer la demande'}}</button>
         {% else %}
@@ -129,9 +132,14 @@
           {% endif %}
           <button class="primary" name="action" value="file">{{'Confirmer le dépôt' if t.machine.marque in ['Polarys','Inoxa'] else 'Compléter le dossier et envoyer'}}</button>
         {% endif %}
-        <button name="action" value="pending" formnovalidate>Importer une demande en attente</button>
+        <details><summary>Demande déjà déposée</summary>
+          <button name="action" value="pending" formnovalidate>Importer une demande en attente</button>
+        </details>
       </form>
       {% endif %}
+      {% endif %}
+      {% if group == 'billing' and t.key in s.drafts %}
+        <a class="primary" href="/finance?focus={{t.key}}">Ouvrir le brouillon</a>
       {% endif %}
       {% if t.stage == 'pending' %}
       <form method="post" action="?job={{t.key}}&amp;archive=1" class="stack">{{ref()}}
@@ -144,15 +152,15 @@
     </section>
     {% if not t.status %}
     <details class="card"><summary>Attribuer, reporter ou écarter</summary>
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}" class="row">{{ref()}}<label>Responsable<input name="owner" required></label><button name="action" value="assign">Attribuer</button></form>
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}" class="row">{{ref()}}<label>Prochaine revue<input type="date" name="until" required></label><button name="action" value="defer">Reporter</button></form>
-      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}" class="row">{{ref()}}<label>Motif<input name="reason" required></label><button name="action" value="dismiss">Écarter</button></form>
+      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="row">{{ref()}}<label>Responsable<input name="owner" required></label><button name="action" value="assign">Attribuer</button></form>
+      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="row">{{ref()}}<label>Prochaine revue<input type="date" name="until" min="{{tomorrow}}" required></label><button name="action" value="defer">Reporter</button></form>
+      <form method="post" action="?job={{t.key}}&amp;q={{query|urlencode}}#dossier" class="row">{{ref()}}<label>Motif<input name="reason" required></label><button name="action" value="dismiss">Écarter</button></form>
     </details>
     {% endif %}
     {% if t.state.history %}
-    <section class="card"><h3>Décisions</h3>
+    <details class="card"><summary>Décisions · {{t.state.history|length}}</summary>
       {% for stamp, label, reason in t.state.history|reverse %}<p>{{stamp.strftime('%d/%m %H:%M')}} · {{label}} {{reason}}</p>{% endfor %}
-    </section>
+    </details>
     {% endif %}
   </div>
   {% endif %}
