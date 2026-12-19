@@ -63,6 +63,43 @@ These are illustrative screen states. Travel times, signatures, offers and stock
 
 Use the board for coordination. The technician opens directly on the next action. The customer needs no app install. How the customer identifies themselves is still open (see [Open decisions](#open-decisions)). Each customer sees only their own sites and jobs. Their access never reaches the fleet, other customers or internal notes.
 
+## Customer access
+
+The [service representative](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/05_charge_clientele_sav.md) estimates 20 calls to scheduling each day just to check arrival times. Give the caller the same arrival window dispatch sees, even when they cannot open a link.
+
+**Pilot proposal.** Dispatch and technicians sign in with their staff roles. Customers use a mobile browser without creating an account. Offer the same job link on every plan and for one-off repairs. Persistent access to equipment and history across jobs belongs in the [Premium portal](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/conditions_contrats_2026.md), which requires a separate sign-in and falls outside the pilot.
+
+### Identifying the site before booking
+
+For *Prendre rendez-vous*, verify a mobile number or email with a single-use code before showing saved sites. Offer a site picker only for sites where staff have confirmed this contact’s booking rights. Show machines and coverage only for the selected site. A shared mailbox, customer code or SIRET can help staff find a record but cannot establish authority. For an unknown or ambiguous match, collect the request without revealing records and route it to the office for verification. Once booked, open *Mon intervention* for that work order alone.
+
+### Getting the link
+
+1. **New request.** Anyone can open *Demander un devis* without a customer number. Collect a name, callback number or email, site, machine, description and optional photo. Return a reference immediately and offer a private status link. Until staff confirm the match and the contact’s authority, the link shows only *Demande reçue*. Never reveal existing customer records through the form.
+2. **Call, email or existing booking.** Staff open or create the work order, confirm who should receive updates and record the preferred channel. Distinguish the on-site contact from the person authorized to approve prices or receive invoices. One person can have both roles.
+3. **Delivery.** Choose *Envoyer le lien de suivi* to send a separate private link per recipient by SMS or email. Show the masked destination and delivery state to staff. If delivery fails or only a landline is available, offer a callback and record a follow-up for dispatch. Keep the booking and allow signing on the technician’s device.
+
+Lyon accounts for 47 of the 190 [scheduled visits](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/interventions/interventions_planifiees.csv). For 17 of those visits, the [Lyon CRM](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/crm/clients_lyon_ebp.csv) lists only a phone number starting with `01`. The export has no email field. Match Vénissieux visits by `client_ref` → `Code` and confirm the recipient before delivery.
+
+### Mon intervention
+
+| What the customer sees | Next action |
+|---|---|
+| *Devis disponible* | The authorized buyer reviews the current itemized version, accepts, declines or requests a revision. |
+| *Choisir un créneau* | After authorization, select an available slot for the planned visit. Recheck availability on confirmation. Keep any existing booking until a replacement is approved. |
+| *Intervention confirmée* | Show the booked slot, latest estimate and update time. Offer *Demander un changement*. If a part blocks departure, show *Horaire à confirmer*. |
+| *Technicien en route* | Show an approximate marker only during the final leg of the current assignment. Remove it on arrival or reassignment. Keep the work order available for a return visit. |
+| *Compte rendu à signer* | The on-site contact reviews the work, time and parts and can sign or flag a disagreement. Keep price approval separate. |
+| *Mes documents* | Allow authorized recipients to retrieve signed reports and issued invoices. Keep billing drafts, internal notes, other stops and fleet data private. |
+
+### Expiry and recovery
+
+Limit each link to one recipient, their permitted actions and one work order. Check that scope on every page, update and download. For remote quote or out-of-contract price decisions, booking changes, signatures and document access, require a fresh single-use code sent to the confirmed contact. Bind the code to the action and current version. Opening a link alone never confirms anything.
+
+For the pilot, expire links seven days after issue. On expiry, revocation or replacement, stop updates and invalidate sessions and codes associated with the old link. Show *Lien indisponible* with *Recevoir un nouveau lien* and a phone option, without revealing job details.
+
+Send replacements only to a still-authorized contact at their confirmed destination. A revoked recipient cannot renew access. Staff must verify a new destination or recipient and withdraw the old access before reissuing. Log issuance, verification and revocation without recording usable links or codes in the activity history.
+
 ## Workflow
 
 ```mermaid
@@ -147,7 +184,7 @@ Offer only the standard slots (08:00–10:00, 10:00–12:00, 13:30–15:30, 15:3
 
 #### Quotes
 
-The customer can select *Demander un devis*, identify the site and machine, describe the need and optionally add a photo. Return a request reference and a private status link. Start the sales clock at receipt, including requests entered by staff. Keep one history across revisions.
+Follow [customer access](#customer-access) for intake and delivery. Start the sales clock at receipt, including requests entered by staff. Keep one history across revisions.
 
 Start from an incoming request, existing scheduled visit or accepted quote. Match the branch, customer, equipment, original visit and contract valid on the service date. Show the source of each match. Ask staff to resolve ambiguous machine descriptions or duplicate customers.
 
@@ -409,6 +446,8 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 | 125–160 s | Open Finance. Approve the batch and send through the outbox. Show €1.94M overdue, the 842 first reminders due and a disputed invoice whose reminders are paused. |
 | 160–180 s | Show the Lyon revenue at risk, the reporting baseline and the pilot offer. |
 
+For Maison Morel, select *Envoyer le lien de suivi*. The QR code and *Suivre mon intervention* in the simulated SMS open the same customer view on a second phone or in a new tab. Keep verification codes in the judge’s simulated inbox. Share only the selected customer’s access within that replay. Never send real messages.
+
 ### Source cases and acceptance tests
 
 | Action | Required result |
@@ -418,6 +457,11 @@ Use completion notes, installed parts and repair outcomes as labels only for the
 | Retry a receipt event or use a stale offer | No second allocation. The newest plan wins. A superseded action explains why it cannot run. |
 | Disconnect the prediction service | Scheduling, manual time updates, customer tracking and billing still work. Dispatch can see the fallback source. |
 | Open Lyon `PLAN-2026-0031` | Maison Morel Nord 54, `EQ-272478`, original `LY26-5545`. Technician `E099` has `PLAN-2026-0048` immediately before this 15:30–17:30 visit. The prior stop is an estimated origin. |
+| Scan the Maison Morel QR code and delay `PLAN-2026-0048` by 15 minutes | The customer sees the revised window within five seconds under normal connectivity. Show one delay notification and no prior address. Reassignment removes the old marker on the open phone. |
+| Open Lyon `PLAN-2026-0081` (`411LY0450`) with no added contact | Offer a callback, preserve the appointment and queue no SMS. Confirm a mobile number to enable delivery. |
+| Verify a shared email with booking rights for only one of two sites | Only the authorized site and its machines appear. The resulting job link cannot reopen the site picker. |
+| Open a tracking-only link, then request the invoice or approve a quote | Neither action is available. The authorized buyer must verify the action. A used code or an earlier quote version cannot authorize a new decision. |
+| Advance seven days, then request a new link | The old page stops receiving updates. Only the replacement opens the job. A new destination requires staff verification. |
 | Compare `PLAN-2026-0001` | Both jobs require `REGUL-KAL-100`. The latter awaits delivery. Depot snapshot shows 0 in Lyon and 3 in Paris. Verify transfer availability and timing. Never reuse the first job’s received unit. |
 | Accept a generated quote twice | Only one new visit exists. Pending or declined proposals cannot start ordinary billable work. |
 | Expire an offer, then accept it | Only the current offer can win. The old technician cannot update the job or share a position. |
