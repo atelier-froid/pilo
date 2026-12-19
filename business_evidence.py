@@ -33,6 +33,7 @@ TRAVEL_CUT = 0.03  # A5 better assignment of the nearest eligible technician
 REPORT_MIN_SAVED, REPORT_SHARE = 2, 0.70  # A6 prefilled report
 DRAFT_CUT = 0.50  # A7 share of invoice preparation removed by automatic drafts
 SMS_PER_VISIT, EUR_PER_SMS = 3, 0.045  # A8
+LEAK_ACCEPT = (0.30, 0.50)  # A10 out-of-contract customers accepting a leak check offered with a planned visit
 PRICE_MONTH = 790
 CUT = {  # A9 share of each office task removed
     "create_request": 0.30,
@@ -362,6 +363,9 @@ def main() -> None:
     print("\n== Adjacent levers ==")
     print(f"   express contracts expired unrenewed {len(express)} = {euro(sum(float(c['prix_annuel_ht']) for c in express))} HT a year")
     overdue_out = contract_overdue = unknown_charge = 0
+    offer_n = offer_value = 0.0
+    planned_clients = {p["client_ref"] for p in rows("interventions/interventions_planifiees.csv")}
+    planned_n = 0
     for e in parc.values():
         g = GWP.get(e["fluide"])
         if g is None:
@@ -377,8 +381,14 @@ def main() -> None:
             if e["contrat_id"]:
                 contract_overdue += 1
             else:
-                overdue_out += 145 if e["agence"] == "Gennevilliers" else 135
+                fee = 145 if e["agence"] == "Gennevilliers" else 135
+                overdue_out += fee
+                if last is not None:  # a dated, overdue check: offer it with the customer's next visit
+                    offer_n += 1
+                    offer_value += fee
+                    planned_n += e["client_ref"] in planned_clients
     print(f"   leak checks: out of contract overdue {euro(overdue_out)} HT at the rate card; under contract overdue {contract_overdue}; unknown charge {unknown_charge}")
+    print(f"   offerable now (dated and overdue, out of contract): {offer_n:,.0f} machines = {euro(offer_value)} HT; at customers with a 1-5 December visit: {planned_n}")
 
     # ---- Lyon parts written only in Observations ----
     ref_re = re.compile(r"\b([A-Z]{4,5}-[A-Z]{3}-\d{3})\b")
@@ -477,6 +487,7 @@ def main() -> None:
             "extra paid repairs": repairs * 100 - avoided * 20,
             "van km": (avoided * KM_PER_VISIT + route_km) * EUR_PER_KM,
             "absence travel billed": len(no_bill) * 79,
+            "leak checks offered": offer_value * LEAK_ACCEPT[idx],
             "subscription": -PRICE_MONTH * 12,
         }
         print(f"   {label}: " + ", ".join(f"{k} {euro(v)}" for k, v in items.items()) + f" -> TOTAL {euro(sum(items.values()))}"
