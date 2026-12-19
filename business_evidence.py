@@ -302,6 +302,9 @@ def main() -> None:
     print("\n== Warranty ==")
     print(f"   filed in window {len(filed_year)}, credits {euro(sum(float(g['avoir_ht']) for g in filed_year))}")
     print(f"   Paris replacements under warranty never filed and past 60 days: {len(expired)} = {euro(sum(expired))} HT (BUSINESS.md uses 80 = €17,816)")
+    late_refused = sum(float(g["montant_reclame_ht"]) for g in filed_year if g["statut"] == "refusée (hors délai)")
+    pending = [g for g in filed_year if g["statut"] == "en attente"]
+    print(f"   refused as late: {euro(late_refused)}; pending without credit: {len(pending)} = {euro(sum(float(g['montant_reclame_ht']) for g in pending))}")
 
     # ---- absences, Saturday, preventive allowance (Paris, invoices linked by visit) ----
     inv_by_visit: dict[str, list[float]] = defaultdict(list)
@@ -377,14 +380,84 @@ def main() -> None:
                 overdue_out += 145 if e["agence"] == "Gennevilliers" else 135
     print(f"   leak checks: out of contract overdue {euro(overdue_out)} HT at the rate card; under contract overdue {contract_overdue}; unknown charge {unknown_charge}")
 
+    # ---- Lyon parts written only in Observations ----
+    ref_re = re.compile(r"\b([A-Z]{4,5}-[A-Z]{3}-\d{3})\b")
+    inv_ref: dict[str, list[float]] = defaultdict(list)
+    for i in all_ebp:
+        if i["Réf. bon"]:
+            inv_ref[i["Réf. bon"]].append(fr_number(i["Total HT"]))
+    notes_only = notes_billed_without = 0
+    parts_gap = 0.0
+    example = ""
+    for v in rows("interventions/interventions_lyon.csv"):
+        d = day(v["Date interv"])
+        if d is None or v["Etat"] != "TERMINEE" or v["Résultat"] != "resolu" or parts[v["N° bon"]] or v["Type"] not in ("DEP", "RETOUR"):
+            continue
+        refs = [x for x in ref_re.findall(v["Observations"]) if x in catalog]
+        if not refs:
+            continue
+        notes_only += 1
+        f = plan(v["Matériel"].strip(), v["Code client"], d)
+        lab = labor(minutes(v["Durée"]), 86)
+        base = ((69 if f is None else 0) + (lab if f in (None, "Essentiel") else 0)) if v["Type"] == "DEP" else (lab if f is None else 0)
+        part = float(catalog[refs[0]]["prix_vente_ht"]) if f != "Premium" else 0.0
+        billed = inv_ref.get(v["N° bon"], [])
+        if in_window(d) and part > 0 and len(billed) == 1 and abs(billed[0] - base) < 0.6:
+            notes_billed_without += 1
+            parts_gap += part
+            if not example and f is None:
+                example = f"{v['N° bon']} {v['Code client']} {refs[0]} billed €{billed[0]:.2f} without €{part:.2f}"
+    print("\n== Lyon parts written only in free-text notes ==")
+    print(f"   resolved breakdowns and returns citing an installed part with no parts row (all history): {notes_only}")
+    print(f"   12 months, invoiced without the part: {notes_billed_without} visits = {euro(parts_gap)} HT; example {example}")
+
+    # ---- data the spec reuses: supplier lead time, caller numbers, Saturday roster, initials ----
+    by_id = {r["intervention_id"]: r for r in rows("interventions/interventions_idf.csv")}
+    gaps = sorted((datetime.strptime(r["debut_intervention"], "%Y-%m-%d %H:%M") - datetime.strptime(o["debut_intervention"], "%Y-%m-%d %H:%M")).days
+                  for r in by_id.values() if r["type"] == "revisite" and (o := by_id.get(r["intervention_origine"])) and o["resultat"] == "piece_a_commander")
+    teams = jsonl("messagerie/teams.jsonl")
+    stockout = sum(t.get("canal") == "#magasin" and t.get("texte") == "rupture fournisseur, 8 jours" for t in teams)
+    print("\n== Reused signals ==")
+    print(f"   first visit -> return for a part: median {statistics.median(gaps)} d, p90 {gaps[int(len(gaps) * 0.9)]} d; '#magasin' supplier stock-out (8 days): {stockout}")
+    calls_all = rows("telephonie/appels_aircall.csv")
+    pairs = {(r["client_ref"], r["numero_appelant"]) for r in calls_all if r["client_ref"] and r["numero_appelant"].startswith(("06", "07"))}
+    lyon_codes = {r["Code"] for r in rows("crm/clients_lyon_ebp.csv")}
+    shared = Counter(n for _, n in pairs)
+    print(f"   Aircall customer-mobile pairs {len(pairs):,}; Lyon customers covered {len({c for c, _ in pairs} & lyon_codes)}; mobiles shared by several customers {sum(1 for c in shared.values() if c > 1)}")
+    roster_sat = [r for r in rows("rh/planning_techniciens.csv") if r["date"] == "2026-12-05"]
+    print(f"   roster 5 December: {len(roster_sat)} technicians, on call {sum(r['astreinte'] == 'oui' for r in roster_sat)}")
+    initials = Counter(s["initiales"] for s in staff if s["site"] == "Vénissieux")
+    print(f"   shared initials at Vénissieux: {dict((k, n) for k, n in initials.items() if n > 1)}")
+    claims = jsonl("messagerie/courriels.jsonl")
+    replies = [e for e in claims if e.get("boite") == "achats@brevane-fc.fr" and str(e.get("objet", "")).startswith("Votre demande GAR-")]
+    print(f"   achats@ manufacturer replies on claims: {len(replies)}")
+
+    # ---- interview claims vs data ----
+    dep_done = [r for r in by_id.values() if r["type"] == "depannage" and r["statut"] == "terminee"]
+    ly_all = rows("interventions/interventions_lyon.csv")
+    ly_dep = [r for r in ly_all if r["Type"] == "DEP" and r["Etat"] == "TERMINEE"]
+    sav_ans = [r for r in calls_all if r["file"].startswith("SAV") and r["decroche"] == "oui"]
+    tagged = [r for r in sav_ans if r["motif"]]
+    q_lag = [lag(q) for q in quotes if q["date_envoi"]]
+    paris_dep = [r for r in by_id.values() if r["type"] == "depannage"]
+    print("\n== Interview claims vs data ==")
+    print(f"   first-visit resolution: Paris {sum(r['resultat'] == 'resolu' for r in dep_done) / len(dep_done):.0%}, Lyon {sum(r['Résultat'] == 'resolu' for r in ly_dep) / len(ly_dep):.0%}")
+    print(f"   return share: Paris {sum(r['type'] == 'revisite' for r in by_id.values()) / len(by_id):.1%}, Lyon {sum(r['Type'] == 'RETOUR' for r in ly_all) / len(ly_all):.1%}")
+    print(f"   answered service calls tagged follow-up: {sum(r['motif'] == 'suivi_intervention' for r in sav_ans) / len(sav_ans):.0%} of all, {sum(r['motif'] == 'suivi_intervention' for r in tagged) / len(tagged):.0%} of tagged")
+    print(f"   quote request -> sent median {statistics.median(q_lag)} d; Paris breakdowns by email or WhatsApp {sum(r['canal'] in ('email', 'whatsapp') for r in paris_dep) / len(paris_dep):.0%}")
+    reminded = [x[3] for x in overdue if x[4] not in ("", "0")]
+    never = [x[3] for x in overdue if x[4] == "0"]
+    print(f"   overdue median amount: reminded {euro(statistics.median(reminded))}, never reminded {euro(statistics.median(never))}")
+
     # ---- totals ----
     office_value = eb - ea
-    leak = lyon_unbilled + 17816
+    leak = lyon_unbilled + parts_gap + 17816
     print("\n== Cost per visit ==")
     before = {"technician": tech_visit, "van": van_visit, "office": eb / visits, "returns": part_returns * ret_cost / visits, "lost revenue": leak / visits}
     after = {"technician": tech_visit - route_h * tech_rate / visits, "van": van_visit - route_km * EUR_PER_KM / visits, "office": ea / visits,
              "returns": part_returns * (1 - RETURNS_AVOIDED[0]) * ret_cost / visits,
-             "lost revenue": (lyon_unbilled * (1 - RECOVERY_LYON[0]) + 17816 * (1 - RECOVERY_WARRANTY[0])) / visits, "subscription": PRICE_MONTH * 12 / visits}
+             "lost revenue": ((lyon_unbilled + parts_gap) * (1 - RECOVERY_LYON[0]) + 17816 * (1 - RECOVERY_WARRANTY[0])) / visits,
+             "subscription": PRICE_MONTH * 12 / visits}
     for k in before:
         print(f"   {k:<20} {before[k]:7.2f} -> {after[k]:7.2f}")
     for k in ("subscription",):
@@ -399,7 +472,8 @@ def main() -> None:
         repairs = freed_h / 2 / 2.25
         items = {
             "Lyon recovered": lyon_unbilled * RECOVERY_LYON[idx],
-            "warranty credits": 17816 * RECOVERY_WARRANTY[idx],
+            "Lyon parts billed": parts_gap * RECOVERY_LYON[idx],
+            "warranty credits": 17816 * RECOVERY_WARRANTY[idx] + late_refused,
             "extra paid repairs": repairs * 100 - avoided * 20,
             "van km": (avoided * KM_PER_VISIT + route_km) * EUR_PER_KM,
             "absence travel billed": len(no_bill) * 79,
