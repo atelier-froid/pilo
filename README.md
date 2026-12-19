@@ -1,6 +1,6 @@
 # Pilo · Atelier Froid
 
-[Product specification](SPEC.md) · [Business case](BUSINESS.md) · [Collections checks](COLLECTIONS.md)
+[Demo guide](DEMO.md) · [Product specification](SPEC.md) · [Business case](BUSINESS.md) · [Collections checks](COLLECTIONS.md)
 
 ## Ten problems Pilo helps Brévane solve
 
@@ -67,7 +67,7 @@ Les chiffres proviennent des données synthétiques de Brévane. Voir les [calcu
 
 ## Using Pilo
 
-Planning opens in **Tableau**. Each visit appears once, with conflicts flagged even when a part is missing. Select a card for the map and actions, or switch to **Liste**. Use **Filtres** to combine priority, technician, visit type, column and blockers with search, branch and date. The two views share the same selection criteria. Workflow actions move the cards. The replay uses the synthetic Brévane export, Paris local time and simulated messages. Each guest has a separate in-memory workspace. Share the customer QR link to follow one visit in another browser.
+Planning opens in **Tableau**. Each visit appears once, with conflicts flagged even when a part is missing. Select a card for the map and actions, or switch to **Liste**. Use **Filtres** to combine priority, technician, visit type, column and blockers with search, branch and date. The two views share the same selection criteria. Workflow actions move the cards. The replay uses the synthetic Brévane export, Paris local time and simulated messages. Each guest has a separate workspace. Share the customer QR link to follow one visit in another browser.
 
 ## Language
 
@@ -115,6 +115,14 @@ Map data © IGN, 18–19 December 2026, [Licence Ouverte 2.0](https://www.etalab
 
 The offline backgrounds use [Plan IGN](https://data.geopf.fr/tms/1.0.0/PLAN.IGN/metadata.json) road, rail, water, built area and vegetation layers at zoom 12. Lines in `roads.json` are simplified in Web Mercator pixel coordinates at 896 pixels per tile, starting at tile (2070, 1405) for Paris and (2101, 1459) for Lyon.
 
+## Hosted demo
+
+Run `python3 -B stage_demo.py` from a clean checkout after preparing the pinned data below. The command creates a new ignored staging directory containing the Flask runtime, translations, public assets and only the synthetic fixtures used by the demo. Link that directory to the Vercel project `pilo-atelier-froid`. Keep the repository private.
+
+Connect a dedicated PostgreSQL database through the Vercel runtime variable `DATABASE_URL`. Keep the connection string in the hosting environment. The database holds one versioned snapshot per visitor, the customer link index and the persistent session signing key. Static historical records remain in the pinned export. Set `PILO_TEST_DSN` only for disposable PostgreSQL integration tests. Run browser tests against a disposable database with `DATABASE_URL` set.
+
+Use `vercel deploy --prod --skip-domain` to stage the production build. Check `/healthz` for `postgresql`, exercise the [four-tab demo](DEMO.md), then promote the verified deployment. Use only synthetic inputs.
+
 ## Local demo
 
 Use Python 3.13 and the pinned organizer data. Run from this directory.
@@ -128,7 +136,7 @@ pip install -r requirements-dev.txt
 flask --app app run --port 5055
 ```
 
-Open http://127.0.0.1:5055 in a browser. Use a second tab for a local QR link. A second device requires a reachable origin. Run a single process. Restarting clears all guest data. The role switcher and SMS inbox simulate staff and customer decisions. This is a demo for synthetic data only.
+Open http://127.0.0.1:5055 in a browser. Use a second tab for a local QR link. A second device requires a reachable origin. Run a single process. With `DATABASE_URL` unset, guest data stays in memory and clears on restart. The role switcher and SMS inbox simulate staff and customer decisions. This is a demo for synthetic data only.
 
 Run `ruff check . && mypy --check-untyped-defs *.py && python -m pytest -q`. Run `python -B evidence.py` to verify the historical collections baseline.
 

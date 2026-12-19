@@ -13,14 +13,14 @@ def test_navigation(page, base, width):
     page.set_viewport_size({"width": width, "height": 844})
     page.goto(base + "/")
     for route, title in [
-        ("tech", "Terrain"),
-        ("booking", "Rendez-vous"),
-        ("finance", "Finance"),
-        ("office", "Suivi financier"),
-        ("access", "Demandes"),
-        ("leaks", "Étanchéité"),
-        ("pilot", "Pilote"),
-        ("", "À traiter"),
+        ("tech", "Technicien · Terrain"),
+        ("booking", "Client · Rendez-vous"),
+        ("finance", "Comptable · Finance"),
+        ("office", "Responsable garanties · Réclamations pièces"),
+        ("access", "Service client · Demandes"),
+        ("leaks", "Responsable QHSE · Étanchéité"),
+        ("pilot", "Direction · Pilote"),
+        ("", "Planificateur · Planning"),
     ]:
         if width <= 600:
             page.locator("button.menu").click()
@@ -57,6 +57,7 @@ def test_tracking_to_invoice(page, phone, base):
         "href"
     )
     phone.goto(base + link)
+    expect(phone).to_have_title("Client · Mon intervention · Pilo")
     expect(phone.locator(".map")).to_have_count(0)
     open_morel_mission(page, base)
     page.locator("button[value=pickup]").click()
@@ -89,6 +90,7 @@ def test_tracking_to_invoice(page, phone, base):
         .first.get_attribute("href")
     )
     phone.goto(base + docs)
+    expect(phone).to_have_title("Client · Mes documents · Pilo")
     for category, label in [("invoice", "Facture"), ("report", "Rapport")]:
         phone.locator(f"form:has(input[value={category}]) button[value=code]").click()
         page.reload()

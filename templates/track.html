@@ -1,4 +1,4 @@
-<!doctype html><html lang="{{lang}}"><head>{% include 'head.html' %}<title>{{ _('Mon intervention · Pilo') }}</title></head>
+<!doctype html><html lang="{{lang}}"><head>{% include 'head.html' %}<title>{{ _('Client') }} · {{ _('Mes documents' if link.scope == 'documents' else 'Mon intervention') }} · Pilo</title></head>
 <body data-watch="{{request.view_args.token}}" data-version="{{version}}">
 <main class="phone stack">
 <div class="row"><span class="brand">Pilo</span><small>{{ _('Documents' if link.scope == 'documents' else 'Suivi simulé') }}</small></div>
