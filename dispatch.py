@@ -25,8 +25,15 @@ WAITING_LABELS = {
 
 # Hypotheses de replay explicitees dans les motifs et la documentation.
 DEFAULT_NOW = datetime(2026, 12, 1, 7, 30)
-TRAVEL_MINUTES = 14
+TRAVEL_MINUTES = 44
 PICKUP_MINUTES = 15
+SERVICE_MINUTES = {
+    "depannage": 73,
+    "revisite": 52,
+    "preventive": 136,
+    "controle_etancheite": 47,
+    "etancheite": 47,
+}
 
 SLOT_RE = re.compile(r"^(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})$")
 
@@ -206,6 +213,7 @@ def scan(jobs: dict[str, Any]) -> dict[str, Any]:
             and status == "en_attente_piece"
             and not job.get("held")
             and not job.get("picked")
+            and not job.get("reservation")
         ):
             waiting[planif_id] = _waiting_label(job)
             refs.add(ref)
@@ -238,14 +246,28 @@ def scan(jobs: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _required_skill(job: Job) -> str:
-    return str(job.get("competence") or job.get("skill") or "").strip().lower()
+@lru_cache(maxsize=1)
+def _families() -> dict[str, str]:
+    return {row["equipement_id"]: row["type"] for row in read_csv("parc/parc_equipements")}
+
+
+def trade(job: Job) -> str:
+    """Le métier sert à ordonner les propositions, jamais à éliminer un candidat."""
+    explicit = str(job.get("competence") or job.get("skill") or "").strip().lower()
+    if explicit:
+        return explicit
+    family = (job.get("machine_type") or _families().get(job.get("equipement_id", ""), "")).casefold()
+    if family.startswith(("four", "hotte", "lave-vaisselle")):
+        return "cuisine"
+    if any(word in family for word in ("réfrigér", "froid", "glaçons", "condensation")):
+        return "froid"
+    return ""
 
 
 def _skill_matches(staff: dict[str, str], required: str) -> bool:
     if not required:
-        return True
-    text = f"{staff.get('poste', '')} {staff.get('niveau_technique', '')}".lower()
+        return False
+    text = staff.get("poste", "").lower()
     aliases = {
         "froid": "frigoriste",
         "frigo": "frigoriste",
@@ -261,16 +283,23 @@ def _travel_minutes(job: Job) -> int:
     return _nonnegative_int(job.get("travel_minutes"), TRAVEL_MINUTES)
 
 
+def duration(job: Job) -> int:
+    return SERVICE_MINUTES.get(job.get("type", ""), 73)
+
+
+def estimated_finish(job: Job, arrival: datetime) -> datetime:
+    """Utiliser le début réel, puis la dernière estimation donnée par le technicien."""
+    start = job.get("labor_start") or job.get("started") or job.get("arrived") or arrival
+    finish = job.get("labor_end") or job.get("work_end") or start + timedelta(minutes=duration(job))
+    return finish + timedelta(minutes=_delay_minutes(job))
+
+
 def _pickup_minutes(job: Job, state: Job) -> int:
     part = str(job.get("piece_attendue") or job.get("piece") or "").strip()
     picked = bool(job.get("picked", state.get("picked", False)))
     if not part or picked:
         return 0
     return _nonnegative_int(job.get("pickup_minutes"), PICKUP_MINUTES)
-
-
-def _local_stock_positive(ref: str, branch: str) -> bool:
-    return _warehouse_count(ref, branch) > 0 or _van_has_stock(ref, branch)
 
 
 def _schedule_slot(
@@ -282,6 +311,7 @@ def _schedule_slot(
     now: datetime,
     target_priority: int,
     target_assigned_here: bool,
+    target: Job,
 ) -> tuple[datetime, int, str] | None:
     blockers: list[tuple[datetime, datetime, str, Job]] = []
     for job_start, job_end, job_id, job in existing:
@@ -301,11 +331,15 @@ def _schedule_slot(
     previous_end: datetime | None = None
     previous_id = ""
     upcoming: list[tuple[datetime, datetime, str, Job]] = []
-    for job_start, job_end, job_id, job in blockers:
+    for job_start, job_end, job_id, job in sorted(blockers, key=lambda item: item[0]):
         if job_end <= slot_start:
-            if previous_end is None or job_end > previous_end:
-                previous_end = job_end
-                previous_id = job_id
+            start = job_start
+            if previous_end:
+                start = max(start, previous_end + timedelta(minutes=_travel_minutes(job)))
+            if job.get("phase") == "driving":
+                start = max(start, job["departed"] + timedelta(minutes=_travel_minutes(job)))
+            previous_end = estimated_finish(job, start)
+            previous_id = job_id
         elif slot_end <= job_start:
             upcoming.append((job_start, job_end, job_id, job))
         else:
@@ -316,17 +350,20 @@ def _schedule_slot(
         arrival = max(arrival, previous_end + timedelta(minutes=minutes))
     if now.date() == day:
         arrival = max(arrival, now + timedelta(minutes=minutes))
-    if arrival >= slot_end:
+    if arrival >= min(slot_end, target.get("deadline") or slot_end):
         return None
 
     disruption = 0
-    for job_start, job_end, _, job in sorted(upcoming, key=lambda item: item[0]):
-        travel_next = _nonnegative_int(job.get("travel_minutes"), TRAVEL_MINUTES)
-        next_arrival = max(job_start, slot_end + timedelta(minutes=travel_next))
-        if next_arrival > job_end:
+    # The slot bounds arrival. A preventive visit can itself exceed two hours.
+    finish = arrival + timedelta(minutes=duration(target))
+    for job_start, job_end, _, job in upcoming:
+        travel_next = _travel_minutes(job) + _pickup_minutes(job, job)
+        next_arrival = max(job_start, finish + timedelta(minutes=travel_next))
+        if next_arrival >= min(job_end, job.get("deadline") or job_end):
             return None
         if next_arrival > job_start:
             disruption += 1
+        finish = estimated_finish(job, next_arrival)
     return arrival, disruption, previous_id
 
 
@@ -346,7 +383,7 @@ def candidates(s: State, job: Job) -> list[dict[str, Any]]:
     target_id = str(job.get("planif_id") or "")
     target_state = cast(Job, jobs_map.get(target_id, {})) if target_id else {}
     target_priority = _priority_rank(job)
-    required_skill = _required_skill(job)
+    required_skill = trade(job)
     business_hours = (
         slot_start.weekday() < 5
         and slot_start.time() >= time(8, 0)
@@ -356,6 +393,7 @@ def candidates(s: State, job: Job) -> list[dict[str, Any]]:
     existing: defaultdict[str, list[tuple[datetime, datetime, str, Job]]] = defaultdict(
         list
     )
+    unknown: set[str] = set()
     for key, raw in jobs_map.items():
         item = cast(Job, raw)
         if not _active(item):
@@ -363,33 +401,27 @@ def candidates(s: State, job: Job) -> list[dict[str, Any]]:
         item_id = str(item.get("planif_id") or key)
         if target_id and item_id == target_id:
             continue
+        tech = str(item.get("technicien") or item.get("capacity_tech") or "").strip()
+        if not tech:
+            continue
         try:
             item_day = _day(item.get("date_prevue") or item.get("date"))
             item_start, item_end = _slot_bounds(item)
         except ValueError:
+            if item.get("date_prevue") == day.isoformat():
+                unknown.add(tech)
             continue
         if item_day != day:
             continue
-        tech = str(item.get("technicien") or "").strip()
-        if not tech:
-            continue
-        item_end += timedelta(minutes=_delay_minutes(item))
         existing[tech].append((item_start, item_end, item_id, item))
 
     travel = _travel_minutes(job)
     pickup = _pickup_minutes(job, target_state)
     minutes = travel + pickup
-    part = str(job.get("piece_attendue") or job.get("piece") or "").strip()
-    picked = bool(job.get("picked", target_state.get("picked", False)))
-    held = bool(job.get("held", target_state.get("held", False)))
-    part_ready = 0
-    if part and not picked and not held and not _local_stock_positive(part, branch):
-        part_ready = 1
-
-    ranked: list[tuple[datetime, int, int, int, str, dict[str, Any]]] = []
+    ranked: list[dict[str, Any]] = []
     for staff in _technicians():
         tech = staff["matricule"]
-        if staff.get("site") != branch:
+        if staff.get("site") != branch or tech in unknown:
             continue
         entry, exit_day = _staff_periods()[tech]
         if (entry is not None and entry > day) or (
@@ -404,8 +436,8 @@ def candidates(s: State, job: Job) -> list[dict[str, Any]]:
             and roster_row.get("astreinte", "").strip().lower() != "oui"
         ):
             continue
-        if not _skill_matches(staff, required_skill):
-            continue
+        matching = _skill_matches(staff, required_skill)
+        senior = staff.get("niveau_technique") == "senior"
 
         assigned_here = bool(
             target_id
@@ -421,6 +453,7 @@ def candidates(s: State, job: Job) -> list[dict[str, Any]]:
             now,
             target_priority,
             assigned_here,
+            job,
         )
         if slot is None:
             continue
@@ -437,34 +470,20 @@ def candidates(s: State, job: Job) -> list[dict[str, Any]]:
                 timing += f" après {previous_id}"
         else:
             timing = "Disponible sur le créneau"
-        if required_skill:
-            qualification = "compétence confirmée"
-            assumptions = ["trajet"] if travel_label == "trajet estimé" else []
-        else:
-            qualification = "compétence supposée confirmée"
-            assumptions = ["compétence"]
-            if travel_label == "trajet estimé" or pickup:
-                assumptions.append("trajet")
-        assumption_text = (
-            f" (hypothèse de replay · {', '.join(assumptions)})" if assumptions else ""
-        )
+        assumption_text = " (hypothèse de replay)" if "travel_minutes" not in job else ""
         reason = (
-            f"{timing} · {travel_label} {travel_detail}, "
-            f"{qualification}{assumption_text}."
+            f"{staff['poste']} · {staff['niveau_technique']} · {timing} · "
+            f"{travel_label} {travel_detail}{assumption_text}."
         )
-        ranked.append(
-            (
-                arrival,
-                minutes,
-                part_ready,
-                disruption,
-                tech,
-                {"tech": tech, "minutes": minutes, "reason": reason},
-            )
-        )
+        ranked.append({
+            "tech": tech, "minutes": minutes, "reason": reason, "arrival": arrival,
+            "senior": senior, "matching": matching, "disruption": disruption,
+        })
 
-    ranked.sort(key=lambda item: item[:5])
-    return [item[5] for item in ranked]
+    return sorted(ranked, key=lambda c: (
+        not c["matching"], not c["senior"], c["arrival"], c["minutes"],
+        c["disruption"], c["tech"],
+    ))
 
 
 def allocate(s: State, ref: str, quantity: int, available: datetime) -> list[str]:
@@ -496,7 +515,7 @@ def allocate(s: State, ref: str, quantity: int, available: datetime) -> list[str
     eligible: list[tuple[int, datetime, str, Job, datetime]] = []
     for key, raw in jobs_map.items():
         job = cast(Job, raw)
-        if not _active(job) or job.get("held") or job.get("picked"):
+        if not _active(job) or job.get("held") or job.get("picked") or job.get("reservation"):
             continue
         if str(job.get("piece_attendue") or "").strip() != ref:
             continue

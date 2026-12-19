@@ -1,0 +1,142 @@
+"""End-to-end checks for navigation, cross-role changes and offline reports."""
+
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+from e2e.flows import advance, finish_visit, morel
+
+
+@pytest.mark.parametrize("width", [320, 390, 768, 1024, 1366])
+def test_navigation(page, base, width):
+    page.set_viewport_size({"width": width, "height": 844})
+    page.goto(base + "/")
+    for route, title in [
+        ("tech", "Terrain"),
+        ("booking", "Rendez-vous"),
+        ("finance", "Finance"),
+        ("office", "Suivi financier"),
+        ("access", "Demandes"),
+        ("leaks", "Étanchéité"),
+        ("pilot", "Pilote"),
+        ("", "À traiter"),
+    ]:
+        if width <= 600:
+            page.locator("button.menu").click()
+        elif route in ("office", "access", "leaks", "pilot"):
+            page.locator(".more summary").click()
+        page.locator(
+            f'nav a[href^="/{route}"]' if route else 'nav a[href="/"]'
+        ).first.click()
+        expect(page).to_have_title(title + " · Pilo")
+        expect(page.locator("main")).not_to_be_empty()
+        assert page.evaluate("document.documentElement.scrollWidth") <= width + 1, route
+        for button in page.get_by_role("button").all():
+            if button.is_visible():
+                expect(button).to_have_accessible_name(re.compile(r"\S"))
+                assert button.bounding_box()["height"] >= 43.9, button.inner_text()
+    page.locator(".clock summary").press("Enter")
+    expect(page.locator(".clock input[name=when]").first).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.locator(".clock .popover")).to_be_hidden()
+    page.locator(".clock summary").press("Enter")
+    page.locator(".clock button[value=reset_replay]").press("Tab")
+    expect(page.locator(".clock .popover")).to_be_hidden()
+    page.locator(".clock summary").press("Enter")
+    page.locator(".clock a").first.click()
+    expect(page.locator(".stop.active")).to_contain_text("PLAN-2026-0009")
+    page.go_back()
+    expect(page.locator(".stop.active")).to_contain_text("Maison Morel")
+
+
+def test_tracking_to_invoice(page, phone, base):
+    morel(page, base)
+    page.locator("button[value=send]").click()
+    link = page.get_by_text("Suivre mon intervention", exact=True).first.get_attribute(
+        "href"
+    )
+    phone.goto(base + link)
+    expect(phone.locator(".map")).to_have_count(0)
+    page.goto(base + "/tech")
+    page.locator("button[value=pickup]").click()
+    expect(phone.locator("main")).to_contain_text("15 h 36 – 15 h 46")
+    page.locator("summary", has_text="Retard").click()
+    page.locator("button", has_text="Encore 15").click()
+    expect(phone.locator("main")).to_contain_text("15 h 51 – 16 h 01")
+    page.locator("button[value=depart]").first.click()
+    expect(phone.locator(".marker")).to_be_visible()
+    page.locator("button[value=arrive]").click()
+    expect(phone.locator(".marker")).to_have_count(0)
+    finish_visit(page)
+    page.locator("a[href*='/finance?focus=BRO']").click()
+    page.set_viewport_size({"width": 1366, "height": 920})
+    page.locator("select[name=branch]").select_option(label="Lyon · EBP")
+    page.locator("button[value=approve_batch]").click()
+    page.locator("button[value=send_batch]").click()
+    page.goto(base + "/?job=PLAN-2026-0031")
+    page.locator("select[name=scope]").select_option("documents")
+    page.locator("button[value=send]").click()
+    docs = (
+        page.locator(".row")
+        .filter(has_text="SMS simulé · Documents")
+        .locator("a")
+        .first.get_attribute("href")
+    )
+    phone.goto(base + docs)
+    for category, label in [("invoice", "Facture"), ("report", "Rapport")]:
+        phone.locator(f"form:has(input[value={category}]) button[value=code]").click()
+        page.reload()
+        code = re.search(
+            label + r".*?Code à usage unique (\d+)", page.locator("body").inner_text()
+        )
+        assert code
+        phone.locator("input[name=code]").fill(code[1])
+        with phone.expect_download() as download:
+            phone.locator("button[value=download]").click()
+        assert download.value.path().read_bytes().startswith(b"%PDF")
+        phone.reload()
+    # The final download consumes a code. Wait for the staff view to catch up.
+    expect(page.get_by_text("SMS simulés · codes de vérification")).to_have_count(0)
+    page.locator(".clock summary").click()
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.locator("button[value=reset_replay]").click()
+    assert phone.reload().status == 200
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator("button[value=reset_replay]").click()
+    expect(page.locator(".clock summary")).to_contain_text("01/12")
+    assert phone.reload().status == 410
+
+
+def test_inspection_recovers_after_two_disconnects(phone, base):
+    page = phone
+    page.goto(base + "/leaks?equipment=EQ-100009")
+    page.locator("[name=confirmed]").check()
+    page.locator("button[value=schedule]").click()
+    page.get_by_text("Ouvrir la visite", exact=False).click()
+    page.get_by_text("Ouvrir la mission", exact=False).click()
+    for action in ["accept", "depart", "arrive"]:
+        page.locator("button[value=" + action + "]").first.click()
+    page.locator("a[href*='/field?job=']").first.click()
+    page.locator("button[value=start_labor]").click()
+    advance(page, "2026-12-01T08:17")
+    page.locator("button[value=end_labor]").click()
+    page.locator("[name=note]").fill("À vérifier")
+    page.context.set_offline(True)
+    page.locator("button[value=save_offline]").click()
+    page.locator("#pending").wait_for(state="visible")
+    page.context.set_offline(False)
+    page.get_by_text("Brouillon enregistré.", exact=False).wait_for()
+    assert page.locator("[name=note]").input_value() == "À vérifier"
+    assert not page.locator("button[value=sync_offline]").count()
+    page.locator("[name=leak_result]").select_option("clear")
+    page.locator("[name=tech_signature]").fill("Technicien")
+    page.context.set_offline(True)
+    page.locator("button[value=sign_technician]").click()
+    page.locator("#pending").wait_for(state="visible")
+    page.context.set_offline(False)
+    page.locator("button[value=sync_offline]").click()
+    page.locator("[name=customer_signature]").fill("Client")
+    page.locator("button[value=sign_customer]").click()
+    page.goto(base + "/leaks")
+    assert "EQ-100009" in page.locator("#registre").inner_text()

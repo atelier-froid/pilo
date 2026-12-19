@@ -1,0 +1,25 @@
+{% if link.scope == 'documents' and (documents or not customer or not customer.quote) %}
+<hr>
+<h2>Mes documents</h2>
+{% for kind, title in documents.items() %}
+<section class="stack">
+  <h3>{{ title }} · PDF</h3>
+  {% if pending == kind %}
+  <form method="post" class="stack">
+    <input type="hidden" name="document" value="{{ kind }}">
+    <label>Code reçu par SMS
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+    </label>
+    <small>Code valable 10 minutes · boîte de réception simulée.</small>
+    <button class="primary" name="action" value="download">Télécharger le PDF</button>
+  </form>
+  {% endif %}
+  <form method="post" class="stack">
+    <input type="hidden" name="document" value="{{ kind }}">
+    <button name="action" value="code">{{ 'Recevoir un nouveau code' if pending == kind else 'Recevoir un code par SMS' }}</button>
+  </form>
+</section>
+{% else %}
+<p>Vos documents apparaîtront ici dès leur disponibilité.</p>
+{% endfor %}
+{% endif %}

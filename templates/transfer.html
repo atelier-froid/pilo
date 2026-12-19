@@ -1,0 +1,21 @@
+{% set hold=job.get("reservation") %}
+{% if hold %}
+<p class="notice {{'ok' if hold.confirmed else 'warn'}}">Réservation {{'provisoire' if hold.provisional else 'ferme'}} · {{hold.ref}} · {{hold.location}}</p>
+{% if not hold.confirmed and page=="dispatch" and planned %}
+<form method="post" class="stack">{{guard()}}
+<input type="hidden" name="key" value="{{hold.key}}"><input type="hidden" name="job" value="{{jid}}">
+<button class="primary" name="action" value="confirm_transfer">Confirmer la réception · {{hold.ref}} · {{hold.location}}</button>
+</form>
+{% elif not hold.confirmed and page=="tech" %}
+<a href="/?job={{jid}}">Transfert à confirmer au planning</a>
+{% elif hold.confirmed and hold.provisional and page=="tech" %}
+<form method="post">{{guard()}}<input type="hidden" name="job" value="{{jid}}">
+<button name="action" value="collect_optional">Retirer la pièce suggérée · {{hold.ref}}</button></form>
+{% endif %}
+{% elif job.held and job.available>s.now %}
+<p class="notice warn">Retrait possible le {{job.available.strftime('%d/%m à %H h %M')}}</p>
+{% elif job.collected and job.collected.provisional %}
+<p class="notice ok">Pièce récupérée · {{job.collected.ref}}</p>
+{% elif info.suggestions %}
+<details><summary>Pièces suggérées</summary>{% for part in info.suggestions %}<p>{{part.ref}} · {{part.location}}</p>{% endfor %}</details>
+{% endif %}

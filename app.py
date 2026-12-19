@@ -24,11 +24,20 @@ from flask import (
     url_for,
 )
 
+import access
+import customer
 import dispatch
+import documents
+import finance
+import leaks
 import operations
+import predictions
+import roads
+import warranty
 from evidence import read_csv
 
 app = Flask(__name__)
+app.jinja_env.globals["map_view"] = roads.map_view
 app.config.update(
     SECRET_KEY=token_urlsafe(32),
     SESSION_COOKIE_SAMESITE="Lax",
@@ -37,6 +46,8 @@ app.config.update(
 pages = {"dispatch": "À traiter", "tech": "Terrain"}
 pages["booking"] = "Rendez-vous"
 modules: dict[str, str] = {"booking": "booking"}
+pages["field"] = "Bons"
+modules["field"] = "field"
 PROFILES = (
     ("premium@example.invalid", "Premium", "411LY1886"),
     ("morel@example.invalid", "Maison Morel", "411LY1704"),
@@ -44,7 +55,13 @@ PROFILES = (
     ("devis@example.invalid", "Devis DLY-260388", "411LY2132"),
     ("gerance@fournilmorandparis-20e.fr", "Contact partagé", "CLI-10106"),
 )
+pages["finance"] = "Finance"
+modules["finance"] = "finance"
 guests: OrderedDict[str, dict] = OrderedDict()
+pages.update(
+    office="Suivi financier", access="Demandes", leaks="Étanchéité", pilot="Pilote"
+)
+modules.update(office="followup", access="access", leaks="leaks", pilot="pilot")
 lock = RLock()
 MOREL = "PLAN-2026-0031"
 CONFLICT = "PLAN-2026-0009"
@@ -115,7 +132,9 @@ def guest() -> dict:
 def private(response: Response) -> Response:
     response.headers.update(
         {
-            "Cache-Control": "no-store",
+            "Cache-Control": "public, max-age=3600"
+            if request.endpoint == "static" and request.path.endswith(".webp")
+            else "no-store",
             "Referrer-Policy": "no-referrer",
             "X-Content-Type-Options": "nosniff",
         }
@@ -140,11 +159,13 @@ def issue(s: dict, job: dict, scope: str) -> None:
     job["mobile"] = mobile
     s["alerts"].pop("callback:" + jid, None)
     key = jid + ":" + scope
+    s["inbox"].pop(key, None)
     s["links"][key] = {
         "token": token_urlsafe(),
         "job": jid,
         "assignment": job.get("assignment", 0),
         "scope": scope,
+        "client": job["client_ref"],
         "expires": s["now"] + timedelta(days=7),
     }
     s["outbox"][key] = (
@@ -159,8 +180,23 @@ def update(s: dict, page: str, f: dict) -> None:
         if when.tzinfo or when < s["now"] or when > datetime(2027, 4, 1):
             raise ValueError("Avancez l’horloge ou réinitialisez la démonstration.")
         s["now"] = when
+    elif page == "pilot":
+        abort(400)
     elif page in modules:
+        if page == "field":
+            job = s["jobs"][f["job"]]
+            if action == "arrive" or job.get("phase") not in ("arrived", "signed"):
+                raise ValueError("Confirmez votre arrivée depuis la mission.")
         importlib.import_module(modules[page]).handle(s, f)
+        if page == "field" and action in {
+            "sign_technician",
+            "sign_customer",
+            "submit_report",
+            "save_offline",
+            "sync_offline",
+            "reopen_report",
+        }:
+            leaks.record(s, job, s["reports"][f["job"]], f)
         if page == "booking" and action == "book" and s.get("booked"):
             jid = s["booked"]
             key = jid + ":tracking"
@@ -170,6 +206,7 @@ def update(s: dict, page: str, f: dict) -> None:
                     "job": jid,
                     "scope": "tracking",
                     "assignment": 0,
+                    "client": s["jobs"][jid]["client_ref"],
                     "expires": s["now"] + timedelta(days=7),
                 }
                 s["outbox"][key] = f"Confirmation simulée · {jid}"
@@ -190,8 +227,21 @@ def update(s: dict, page: str, f: dict) -> None:
             issue(s, job, f["scope"])
         elif action == "revoke":
             s["links"].pop(f["job"] + ":" + f["scope"], None)
+            s["inbox"].pop(f["job"] + ":" + f["scope"], None)
             if not any(x["job"] == f["job"] for x in s["links"].values()):
                 job.pop("mobile", None)
+        elif action == "confirm_transfer":
+            hold = job.get("reservation")
+            if not hold or hold["confirmed"] or f.get("key") != hold["key"]:
+                raise ValueError("Transfert remplacé ou déjà confirmé.")
+            hold["confirmed"] = True
+        elif action == "collect_optional":
+            if (
+                not job.get("reservation", {}).get("provisional")
+                or job.get("phase", "planned") != "planned"
+            ):
+                raise ValueError("Cette pièce n’est plus réservée.")
+            predictions.collect(s, job)
         elif action == "supply":
             ref = job["piece_attendue"]
             if (
@@ -207,14 +257,17 @@ def update(s: dict, page: str, f: dict) -> None:
         elif action == "cancel" and not f.get("reason", "").strip():
             raise ValueError("Motif d’annulation requis.")
         else:
+            previous = job.get("technicien")
             operations.handle(s, f)
-            if action == "accept":
+            if action == "accept" and previous:
                 job["assignment"] = job.get("assignment", 0) + 1
             if action == "cancel":
                 s["links"] = {
                     k: v for k, v in s["links"].items() if v["job"] != f["job"]
                 }
     operations.tick(s)
+    if action == "clock" or page == "finance":
+        finance.tick(s)
     for jid, job in s["jobs"].items():
         if job.get("held") or job.get("picked") or job.get("phase") == "cancelled":
             s["alerts"].pop("purchase:" + jid, None)
@@ -225,7 +278,6 @@ def board(s: dict, args: dict) -> dict:
     jid = args.get("job", MOREL)
     if jid not in jobs:
         abort(404)
-    job = jobs[jid]
     scan = dispatch.scan(jobs)
     conflicts = {i for group in scan["overlaps"] for i in group}
     query = args.get("q", "").casefold()
@@ -262,6 +314,10 @@ def board(s: dict, args: dict) -> dict:
             j["creneau_prevu"],
         )
 
+    ids.sort(key=rank)
+    if ids and jid not in ids:
+        jid = ids[0]
+    job = jobs[jid]
     part = job["piece_attendue"]
     return {
         "job": job,
@@ -269,9 +325,11 @@ def board(s: dict, args: dict) -> dict:
         "scan": scan,
         "conflicts": conflicts,
         "staff": staff,
-        "ids": sorted(ids, key=rank),
+        "ids": ids,
         "candidates": [
-            c for c in dispatch.candidates(s, job) if c["tech"] != job["technicien"]
+            c
+            for c in (dispatch.candidates(s, job) if job.get("date_prevue") else [])
+            if c["tech"] != job["technicien"]
         ],
         "purchase": catalog.get(part),
         "info": operations.info(s, job),
@@ -299,6 +357,15 @@ def workspace(page: str):
             if f.get("guard") != s["guard"]:
                 abort(403)
             if f.get("version") != str(s["version"]):
+                task = s["jobs"].get(f.get("job"), {})
+                if (
+                    f.get("action") == "accept"
+                    and task.get("accepted_by")
+                    and not task.get("offer")
+                ):
+                    return render_template(
+                        "error.html", message="Mission déjà prise"
+                    ), 409
                 return render_template(
                     "error.html",
                     message="Le planning a changé. Rechargez la page pour continuer.",
@@ -327,12 +394,22 @@ def workspace(page: str):
                 )
                 guests[session["guest"]] = trial
             return redirect("/booking" if page == "booking" else request.full_path)
+        if page == "finance" and "finance" not in s:
+            finance.tick(s)
         args = request.args.to_dict()
+        if page == "field":
+            jid = args.get("job", MOREL)
+            if jid not in s["jobs"]:
+                abort(404)
+            if s["jobs"][jid].get("phase") not in ("arrived", "signed"):
+                return redirect(url_for("workspace", page="tech", job=jid))
         ctx = (
             importlib.import_module(modules[page]).context(s, args)
             if page in modules
             else board(s, args)
         )
+        if page == "finance":
+            ctx["live_claims"] = warranty.claims(s)
         if page == "booking":
             ctx.update(
                 profiles=PROFILES,
@@ -341,6 +418,48 @@ def workspace(page: str):
         return render_template(
             "base.html", **{**ctx, "page": page, "pages": pages, "s": s}
         )
+
+
+@app.route("/demande/<token>", methods=["GET", "POST"])
+def requested_visit(token: str):
+    """Show only the verified request, with no access to the staff workspace."""
+    with lock:
+        for workspace_state in guests.values():
+            link = access.lookup(workspace_state, token)
+            if not link:
+                continue
+            error = ""
+            if request.method == "POST":
+                trial = deepcopy(workspace_state)
+                try:
+                    access.request_handle(
+                        trial, access.lookup(trial, token), request.form.to_dict()
+                    )
+                except ValueError as exc:
+                    error = str(exc)
+                else:
+                    workspace_state.clear()
+                    workspace_state.update(trial)
+                    return redirect(request.path)
+            return render_template(
+                "request.html",
+                error=error,
+                **access.request_context(workspace_state, link),
+            )
+        if request.method == "POST" and request.form.get("action") == "renew":
+            for workspace_state in guests.values():
+                if access.renew(workspace_state, token):
+                    break
+            # The replacement is delivered to the verified contact only.
+            return render_template(
+                "error.html",
+                message="Demande de renouvellement reçue",
+                renew=False,
+                detail="Si vos coordonnées sont confirmées, consultez votre boîte de réception pour le nouveau lien.",
+            ), 410
+        return render_template(
+            "error.html", message="Lien indisponible", renew=True
+        ), 410
 
 
 @app.get("/illustration")
@@ -386,10 +505,42 @@ def track(token: str):
         info = operations.info(s, j)
         if link["assignment"] != j.get("assignment", 0):
             info["marker"] = False
+        error = ""
         if request.method == "POST":
-            abort(403)
+            form = request.form.to_dict()
+            if form.get("action", "").startswith("customer_"):
+                trial = deepcopy(s)
+                key = link["job"] + ":" + link["scope"]
+                try:
+                    customer.handle(trial, trial["links"][key], form)
+                    if form["action"] == "customer_sign":
+                        jid = link["job"]
+                        leaks.record(
+                            trial, trial["jobs"][jid], trial["reports"][jid], {}
+                        )
+                except ValueError as exc:
+                    if "customer_challenge" not in trial["links"][key]:
+                        link.pop("customer_challenge", None)
+                        s["inbox"].pop(key, None)
+                    error = str(exc)
+                else:
+                    s.clear()
+                    s.update(trial)
+                    return redirect(request.path)
+            elif link["scope"] != "documents":
+                abort(403)
+            else:
+                try:
+                    result = documents.handle(s, link, form)
+                    return result if result is not None else redirect(request.path)
+                except ValueError as exc:
+                    error = str(exc)
         return render_template(
             "track.html",
+            link=link,
+            error=error,
+            **documents.context(s, link),
+            **customer.context(s, link),
             job=j,
             info=info,
             now=s["now"],

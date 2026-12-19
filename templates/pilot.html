@@ -1,0 +1,107 @@
+{% set n = risk.counts %}
+<div class="toolbar">
+  <h1>Du bon signé à la facture</h1>
+  <small>Pilote de 30 jours · Paris et Lyon</small>
+</div>
+
+<section class="card stack">
+  <h2>Délai médian entre la visite et la facture</h2>
+  {% for city, cohort, color in [('Lyon',lyon,'var(--orange)'),('Paris',paris,'var(--ink)')] %}
+    <div class="stack">
+      <div class="toolbar"><b>{{city}} · {{cohort.count}} dossiers</b><strong>{{cohort.days|int}} jours</strong></div>
+      <div style="background:{{color}};height:1.25rem;width:{{100 * cohort.days / lyon.days}}%"></div>
+    </div>
+  {% endfor %}
+  <small>Du 1ᵉʳ décembre 2025 au 30 novembre 2026 · jours calendaires</small>
+</section>
+<div class="grid">
+  <article class="metric">
+    <span>Estimation sans facture identifiée</span>
+    <strong>{{ risk.totals.unmatched|money }} HT</strong>
+    <small>{{ n.unmatched }} visites à Lyon · délai de facturation dépassé</small>
+  </article>
+  <article class="metric">
+    <span>Pilote de 30 jours</span>
+    <strong>{{ monthly|money }} HT</strong>
+    <small>Deux agences · mise en place, formation et assistance incluses</small>
+  </article>
+</div>
+
+<div class="grid">
+  <details class="card">
+    <summary>Pourquoi agir dès la signature ?</summary>
+    <p>À Lyon, {{ n.entered }} des {{ n.unmatched }} visites sans facture identifiée
+      avaient déjà été saisies. Le bureau doit suivre le bon jusqu’à la confirmation EBP.</p>
+    <p class="muted">Du 20 octobre 2025 au 19 octobre 2026 · {{ n.billable }} visites
+      estimées facturables, dont {{ n.linked }} avec une référence directe.</p>
+    {% for key, label in [('unmatched', 'Sans facture identifiée'), ('possible', 'Facture possible sans référence'),
+                         ('late', 'Facture liée après six semaines'), ('covered', 'Prestation apparemment couverte et facturée')] %}
+      <div class="toolbar">
+        <div>{{ risk.counts[key] }} · {{ label }}<br><small class="muted">{{ risk.samples[key] }}</small></div>
+        <b>{{ risk.totals[key]|money }} HT</b>
+      </div>
+    {% endfor %}
+    <details>
+      <summary>Comment lire ces estimations ?</summary>
+      <p>Le calcul utilise les durées sur site déclarées, le tarif lyonnais, les pièces
+        enregistrées et le contrat de la machine à la date du service. Pour les machines
+        en texte libre, le contrat du client sert uniquement à l’estimation.</p>
+      <p>Sur tout l’export, {{ n.exact }} des {{ n.references }} factures référencées
+        correspondent au centime près. Chaque facture sans référence est rapprochée
+        une seule fois du plus ancien bon disponible du même client dans les 60 jours précédents.</p>
+      <p>Ces rapprochements sont des hypothèses. Les montants ne sont ni recouvrables
+        à ce stade ni comptés dans les gains du pilote. Vérifier la machine et les
+        prestations avant tout ajustement.</p>
+    </details>
+  </details>
+  <details class="card">
+    <summary>Délais avant le pilote</summary>
+    <p class="muted">Du 1ᵉʳ décembre 2025 au 30 novembre 2026 · jours calendaires</p>
+    {% for label, days, count in [('Visite → saisie à Lyon', reporting.days, reporting.entries),
+                                  ('Saisie → facture à Lyon', lyon.after_entry, lyon.entries),
+                                  ('Visite → facture à Lyon', lyon.days, lyon.count),
+                                  ('Visite → facture à Paris', paris.days, paris.count)] %}
+      <div class="toolbar">
+        <span>{{ label }}<br><small class="muted">{{ count }} dossiers</small></span>
+        <strong>{{ days|int }} jours</strong>
+      </div>
+    {% endfor %}
+    <p>Sur {{ reporting.count }} visites terminées à Lyon, {{ reporting.returns }}
+      étaient des retours. Les médianes de saisie et de facturation portent sur des groupes
+      distincts et ne s’additionnent pas.</p>
+    <details>
+      <summary>Effet possible sur la trésorerie</summary>
+      <p>{{ lyon.gross|money }} TTC de factures lyonnaises émises sur la période
+        ont un bon unique, le même client et une date cohérente. Avancer l’émission
+        de sept jours au maximum, sans facturer avant J+2, libérerait environ
+        {{ lyon.capital|money }} de trésorerie si le paiement avançait d’autant.</p>
+      <p>Ce décalage n’augmente pas la marge.</p>
+    </details>
+  </details>
+</div>
+
+<section class="card">
+  <h2>Décider après 30 jours</h2>
+  <p>À tournées et journées comparables, viser au plus sept jours de délai médian
+    à Lyon et 25 % d’appels de suivi en moins pour 100 visites, sans hausse des litiges.
+    Vérifier aussi les arrivées dans la fenêtre annoncée et les bons transmis le jour même.</p>
+  <p>Après validation du budget, la poursuite nécessite un accord explicite à
+    {{ monthly|money }} HT par mois, soit {{ annual|money }} HT par an. Au-delà de 10 000 €,
+    l’engagement annuel nécessite l’accord préalable de Maître Claire Dorval, administratrice judiciaire.
+  </p>
+  <details><summary>Scénarios de productivité à Paris</summary>
+  <p>Les montants incluent l’abonnement des deux agences.</p>
+  <div class="grid">
+    {% for name, repairs, returns, net in forecast %}
+      <div>
+        <h3>{{ name }}</h3>
+        <strong>{{ net|money }} par an</strong>
+        <p>{{ repairs }} réparations supplémentaires payées et {{ returns }} retours évités</p>
+      </div>
+    {% endfor %}
+  </div>
+  <p class="muted">Hypothèses sans garantie de gain · 100 € de marge par réparation et 20 €
+    de main-d’œuvre facturée en moins par retour évité. Vérifier aussi les surcoûts
+    logistiques et les heures supplémentaires avant de renouveler.</p>
+  </details>
+</section>

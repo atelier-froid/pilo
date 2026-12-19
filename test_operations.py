@@ -95,7 +95,8 @@ class OperationsTest(TestCase):
         self.act("hold", CONFLICT, quantity="2", available="2026-12-06T09:00")
         self.assertFalse(self.held())
 
-    def test_morel(self) -> None:
+    def test_morel_with_spec_sample_drive_time(self) -> None:
+        self.morel["travel_minutes"] = 14
         self.s["now"] = datetime(2026, 12, 4, 15, 10)
         self.morel["mobile"] = True
         self.assertFalse(info(self.s, self.morel)["ready"])
@@ -175,6 +176,9 @@ class OperationsTest(TestCase):
             with self.assertRaises(ValueError):
                 self.act("accept", tech="E101")
             self.assertEqual(self.morel["technicien"], "E099")
+            self.assertNotIn("offer", self.morel)
+            self.assertIn("offer:" + MOREL, self.s["alerts"])
+            self.act("offer")
             self.act("accept", tech="E104")
             self.assertNotIn("fix", self.morel)
             self.assertIn(MOREL + ":tracking", self.s["links"])
@@ -188,7 +192,7 @@ class OperationsTest(TestCase):
             self.act("offer", tech="E101")
             self.assertEqual(self.morel["offer"]["expires"], self.s["now"] + 6 * MIN)
             self.act("decline", tech="E101")
-            self.assertEqual(self.morel["offer"]["tech"], "E104")
+            self.assertEqual(self.morel["offer"]["techs"], ["E104"])
             self.act("decline", tech="E104")
             self.assertIsNone(self.morel.get("offer"))
             self.assertIn("offer:" + MOREL, self.s["alerts"])

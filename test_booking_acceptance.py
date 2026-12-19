@@ -183,14 +183,7 @@ def test_saturday_surcharge_only_applies_to_labor() -> None:
         and row["statut"] == "travail"
         and row["astreinte"] == "oui"
     }
-    cold = {
-        row["matricule"]
-        for row in read_csv("rh/salaries")
-        if "frigoriste" in row["poste"]
-    }
-    assert view["slots"] and all(
-        slot["tech"] in on_call & cold for slot in view["slots"]
-    )
+    assert view["slots"] and all(slot["tech"] in on_call for slot in view["slots"])
 
 
 def test_changed_service_requires_accepting_the_new_price() -> None:

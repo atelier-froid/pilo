@@ -43,11 +43,11 @@ def test_replay(browser):
     phone = app.test_client()
     assert browser.get("/qr/" + token).mimetype == "image/png"
     assert phone.get("/qr/" + token).status_code == 404
-    assert "15 h 30" in phone.get(url).text
+    assert "15 h 36 – 15 h 46" in phone.get(url).text
     post(browser, "delay", minutes=15)
     page = phone.get(url).text
-    assert "15 h 45" in page and "PLAN-2026-0048" not in page
-    assert "15 h 45" in browser.get("/").text
+    assert "15 h 51 – 16 h 01" in page and "PLAN-2026-0048" not in page
+    assert "15 h 51 – 16 h 01" in browser.get("/").text
     assert not state(phone)["links"]
     assert phone.post(url, data={"action": "accept"}).status_code == 403
     post(browser, "depart", location="simulated")
@@ -123,3 +123,51 @@ def test_premium_guest(browser):
     assert "EQ-275562" not in phone.get("/booking").text
     send("reset")
     assert len(state(browser)["jobs"]) == 191
+
+
+def test_approved_work_reaches_lyon_batch_and_private_invoice(browser):
+    post(browser, "clock", when="2026-12-04T15:10")
+    post(browser, "pickup")
+    post(browser, "depart", location="manual")
+    post(browser, "arrive")
+    path = "/field?job=" + MOREL
+    post(browser, "prepare_quote", path)
+    post(browser, "send", scope="documents")
+    key = MOREL + ":documents"
+    phone = app.test_client()
+    url = "/suivi/" + state(browser)["links"][key]["token"]
+    assert "Mon devis" in phone.get(url).text
+
+    def decide(action, **data):
+        return phone.post(url, data={"action": action, **data})
+
+    assert decide("customer_code", target="customer_approve_quote").status_code == 302
+    buyer_code = state(browser)["inbox"][key][-6:]
+    assert decide("customer_approve_quote", code=buyer_code).status_code == 302
+    post(browser, "start_labor", path)
+    post(browser, "clock", when="2026-12-04T16:05")
+    post(browser, "end_labor", path)
+    post(
+        browser,
+        "sign_technician",
+        path,
+        tech_signature="Sébastien",
+        **{"qty_REGUL-KAL-100": "1"},
+    )
+    post(browser, "sign_customer", path, customer_signature="Morel")
+    draft_id = "BRO-" + MOREL
+    assert state(browser)["drafts"][draft_id]["status"] == "ready"
+    for action in ("approve_batch", "approve_batch", "send_batch", "send_batch"):
+        post(browser, action, "/finance", branch="Lyon")
+    end = state(browser)
+    draft = end["drafts"][draft_id]
+    assert draft["status"] == "sent" and draft["total"] == 35722
+    assert [k for k in end["outbox"] if k.startswith("invoice:")] == [
+        "invoice:" + draft["number"]
+    ]
+    assert "Facture · PDF" in phone.get(url).text
+    assert decide("code", document="invoice").status_code == 302
+    code = state(browser)["inbox"][key][-6:]
+    pdf = decide("download", document="invoice", code=code)
+    assert pdf.mimetype == "application/pdf" and pdf.data.startswith(b"%PDF")
+    assert decide("download", document="invoice", code=code).mimetype == "text/html"

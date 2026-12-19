@@ -5,12 +5,12 @@
 <button class="{{kind}}" name="action" value="{{action}}">{{label}}</button></form>
 {% endmacro %}
 {% macro route() %}
-<div class="map">{% if info.marker %}<span class="marker"></span>{% endif %}
-<span class="maplabel">Trajet illustratif · {{info.source}}</span></div>
+{% with shared=false %}{% include 'road.html' %}{% endwith %}
 {% endmacro %}
 {% macro delays() %}
-{% if info.previous and job.phase not in ('driving','arrived','signed','cancelled') %}
-<details><summary>Retard sur l’arrêt précédent · {{info.previous}}</summary>
+{% if info.ready and info.previous and s.jobs[info.previous].phase!='signed' %}
+<details><summary>Retard sur l’arrêt précédent</summary>
+<small>{{info.previous}} · {{s.jobs[info.previous].client_nom}}</small>
 <div class="row">{{act('delay','Encore 15 min',minutes=15)}}{{act('delay','Encore 30 min',minutes=30)}}</div></details>
 {% endif %}
 {% endmacro %}

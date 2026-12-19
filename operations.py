@@ -5,11 +5,14 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import dispatch
+import predictions
+import roads
 
 Row = dict[str, Any]
 Form = Mapping[str, str]
 MIN = timedelta(minutes=1)
 LIMIT = {"P1": 5, "P2": 30, "P3": 720}
+CIRCLE_DELAY = {"P1": 2, "P2": 10, "P3": 120}
 
 
 def _slot(job: Row) -> tuple[datetime, datetime]:
@@ -19,6 +22,8 @@ def _slot(job: Row) -> tuple[datetime, datetime]:
 
 
 def _route(s: Row, job: Row) -> list[Row]:
+    if not job["technicien"]:
+        return []
     return sorted(
         (
             other
@@ -36,7 +41,7 @@ def _window(now: datetime, job: Row, prior: list[Row]) -> tuple[datetime, dateti
     # A recorded departure replaces the whole approach to the previous stop.
     start, _ = _slot(job)
     if job.get("phase") == "driving":
-        leave = job.get("earliest_departure", job["departed"])
+        leave: datetime = job.get("earliest_departure") or job["departed"]
     else:
         leave = now
         # Carry overruns through consecutive visits, consuming any gap first.
@@ -51,7 +56,7 @@ def _window(now: datetime, job: Row, prior: list[Row]) -> tuple[datetime, dateti
             finish = work_end + slip + (12 + stop.get("delay", 0)) * MIN
         if finish:
             leave = max(now, finish - 12 * MIN) + 3 * MIN
-    center = max(start, leave + job.get("minutes", 14) * MIN)
+    center = max(start, leave + roads.minutes(job, prior) * MIN)
     return max(start, center - 5 * MIN), center + 5 * MIN
 
 
@@ -69,6 +74,18 @@ def _predecessors(route: list[Row], job: Row) -> list[Row]:
 def info(s: Row, job: Row) -> Row:
     """Derive both views from the same clock, without mutating on a read."""
     now = s["now"]
+    if not job.get("creneau_prevu"):
+        return {
+            "status": "À planifier",
+            "eta": "Horaire à confirmer",
+            "marker": False,
+            "source": "Retour non planifié",
+            "ready": False,
+            "previous": "",
+            "offer": None,
+            "risk": True,
+            "minutes": 0,
+        }
     phase = job.get("phase", "planned")
     route = _route(s, job)
     prior = _predecessors(route, job) if phase != "cancelled" else []
@@ -86,16 +103,20 @@ def info(s: Row, job: Row) -> Row:
         "signed": "Rapport signé",
         "cancelled": "Annulée",
     }.get(phase, "Planifiée")
+    reservation = job.get("reservation") or {}
+    firm = bool(reservation and not reservation["provisional"])
     waiting = job["statut"] == "en_attente_piece" and not (
-        job.get("held") or job.get("picked")
+        job.get("held") or job.get("picked") or firm
     )
     if phase == "planned":
-        if conflict:
+        if not job["technicien"]:
+            status = "En attente d’acceptation" if job.get("offer") else "À attribuer"
+        elif conflict:
             status = "À replanifier"
         elif waiting:
             status = "En attente de pièce"
         elif job.get("piece_attendue") and not job.get("picked"):
-            status = "Pièce réservée" if job.get("held") else "Retrait à confirmer"
+            status = "Pièce réservée" if job.get("held") or firm else "Retrait à confirmer"
     ready = status == "Planifiée"
     eta = "En attente de pièce" if waiting and phase == "planned" else status
     source = "Départ estimé depuis " + ("la visite précédente" if prior else "le dépôt")
@@ -121,7 +142,12 @@ def info(s: Row, job: Row) -> Row:
         "ready": ready,
         "previous": prior[-1]["planif_id"] if prior else "",
         "offer": job.get("offer"),
-        "minutes": job.get("minutes", 14),
+        "difficult": predictions.difficult(job),
+        "suggestions": predictions.suggestions(job),
+        "duration": dispatch.duration(job),
+        "firm": firm,
+        "minutes": roads.minutes(job, prior),
+        "leg": roads.leg(job, prior),
         "risk": risk,
     }
 
@@ -138,14 +164,22 @@ def _notify(s: Row, job: Row, event: str, message: str) -> None:
 
 def _allocate(s: Row, ref: str, quantity: int, available: datetime) -> None:
     """A picked unit stays consumed even on cancellation or reassignment."""
+    remaining = quantity - s.get("consumed", {}).get(ref, 0)
+    if remaining < 0:
+        raise ValueError("Quantité inférieure aux retraits déjà confirmés.")
+    for job in s["jobs"].values():
+        hold = job.get("reservation", {})
+        if hold.get("ref") == ref:
+            predictions.release(s, job)
+            if hold["provisional"]:
+                s["alerts"]["suggestion:" + job["planif_id"]] = f"{ref} · Réservation provisoire libérée après inventaire."
+            else:
+                job["statut"] = "en_attente_piece"
     claims = [
         j
         for j in s["jobs"].values()
         if j.get("piece_attendue") == ref and j["statut"] == "en_attente_piece"
     ]
-    remaining = quantity - s.get("consumed", {}).get(ref, 0)
-    if remaining < 0:
-        raise ValueError("Quantité inférieure aux retraits déjà confirmés.")
     # Rebuild uncollected holds against the latest delivery and the current routes.
     for claim in claims:
         if claim.get("held"):
@@ -169,7 +203,7 @@ def _allocate(s: Row, ref: str, quantity: int, available: datetime) -> None:
     for job in claims:
         key = job["planif_id"]
         alert = f"part:{key}"
-        if job.get("held") or job.get("picked") or job.get("phase") == "cancelled":
+        if job.get("held") or job.get("picked") or job.get("reservation") or job.get("phase") == "cancelled":
             s["alerts"].pop(alert, None)
         else:
             s["alerts"][alert] = (
@@ -196,36 +230,57 @@ def _hold(s: Row, job: Row, f: Form) -> None:
     _allocate(s, ref, quantity, available)
 
 
-def _options(s: Row, job: Row) -> dict[str, datetime]:
-    now = s["now"]
-    _, end = _slot(job)
-    deadline = min(end, job.get("deadline") or end)
-    timeout = now + LIMIT[job["priorite"]] * MIN
-    options = {}
-    for candidate in dispatch.candidates(s, job):
-        tech = candidate["tech"]
-        expires = min(timeout, deadline - candidate["minutes"] * MIN)
-        if (
-            expires > now
-            and tech != job["technicien"]
-            and tech not in job.get("refused", [])
-        ):
-            options[tech] = expires
-    return options
-
-
-def _retry(s: Row, job: Row, reason: str) -> None:
-    old = job.pop("offer")["tech"]
-    job.setdefault("refused", []).append(old)
+def _escalate(s: Row, job: Row, reason: str) -> None:
+    job.pop("offer", None)
     key = job["planif_id"]
-    message = f"{key} · Offre {reason} pour {old}."
-    for tech, expires in _options(s, job).items():
-        job["offer"] = {"tech": tech, "expires": expires}
-        message += f" Nouvelle proposition à {tech}."
-        break
-    else:
-        message += " Aucune alternative, arbitrage requis."
-    s["alerts"][f"offer:{key}"] = message
+    s.setdefault("alerts", {})[f"offer:{key}"] = f"{key} · {reason}. Arbitrage requis."
+
+
+def _update_offer(s: Row, job: Row) -> None:
+    offer = job["offer"]
+    now = s["now"]
+    if now >= offer["expires"]:
+        _escalate(s, job, "Offre expirée")
+        return
+    options = [
+        c for c in dispatch.candidates(s, job)
+        if c["tech"] != job["technicien"] and c["tech"] not in offer["refused"]
+    ]
+    if not options:
+        _escalate(s, job, "Aucun technicien disponible dans le délai")
+        return
+    latest = _slot(job)[1]
+    deadline = min(latest, job.get("deadline") or latest)
+    offer["expires"] = min(offer["expires"], deadline - min(c["minutes"] for c in options) * MIN)
+    if now >= offer["expires"]:
+        _escalate(s, job, "Trajet devenu impossible")
+        return
+    expanded = now >= offer["opens"]
+    offer["circle"] = 2 if expanded and offer["priority"] else 1
+    offer["techs"] = [
+        c["tech"] for c in options
+        if expanded or not offer["priority"] or (c.get("senior") and c.get("matching"))
+    ]
+    if not offer["techs"] and offer["opens"] >= offer["expires"]:
+        _escalate(s, job, "Aucun technicien confirmé avant la fin du délai")
+
+
+def propose(s: Row, job: Row) -> None:
+    """Offer the slot to the eligible circle, keeping existing commitments intact."""
+    if job.get("offer"):
+        raise ValueError("Offre en cours.")
+    priority = job["priorite"]
+    delay = s.get("circle_delay", {}).get(priority, CIRCLE_DELAY[priority])
+    if not 0 < delay < LIMIT[priority]:
+        raise ValueError("Le délai du second cercle doit précéder l’expiration.")
+    job["offer"] = {
+        "priority": predictions.difficult(job) or bool(job.get("blocking")),
+        "opens": s["now"] + delay * MIN,
+        "expires": s["now"] + LIMIT[priority] * MIN,
+        "refused": [],
+    }
+    s.setdefault("alerts", {}).pop("offer:" + job["planif_id"], None)
+    _update_offer(s, job)
 
 
 def tick(s: Row) -> None:
@@ -239,11 +294,8 @@ def tick(s: Row) -> None:
             if 0 < remaining.total_seconds() <= 15 * 60 and not job.get("nearby"):
                 _notify(s, job, "nearby", "Arrivée prévue d’ici environ 15 minutes.")
                 job["nearby"] = True
-        offer = job.get("offer")
-        if offer and offer["expires"] <= s["now"]:
-            _retry(s, job, "expirée")
-        elif offer and offer["tech"] not in _options(s, job):
-            _retry(s, job, "devenue impossible")
+        if job.get("offer"):
+            _update_offer(s, job)
 
 
 def _delay(s: Row, job: Row, minutes: str) -> None:
@@ -281,50 +333,57 @@ def handle(s: Row, f: Form) -> None:
     job = s["jobs"].get(f.get("job", ""))
     if not job or job.get("phase") in ("arrived", "signed", "cancelled"):
         raise ValueError("Cette visite est introuvable ou déjà terminée.")
+    if not job.get("creneau_prevu"):
+        raise ValueError("Confirmez le créneau du retour au préalable.")
     action, tech = f.get("action"), f.get("tech")
     now, offer = s["now"], job.get("offer")
     driving = job.get("phase") == "driving"
     ref = job.get("piece_attendue")
     if (
         action in ("pickup", "delay", "depart", "arrive", "stop")
-        and tech != job["technicien"]
+        and (not tech or tech != job["technicien"])
     ):
         raise ValueError("Seul le technicien affecté peut agir.")
     if action == "hold":
         _hold(s, job, f)
     elif action == "offer":
-        options = _options(s, job)
-        if offer or not tech or tech not in options:
-            raise ValueError(
-                "Offre en cours ou technicien indisponible pour ce créneau."
-            )
-        job["offer"] = {"tech": tech, "expires": options[tech]}
+        propose(s, job)
     elif action in ("accept", "decline", "cancel"):
         if action != "cancel":
-            if (
-                not offer
-                or offer["expires"] <= now
-                or offer["tech"] != tech
-                or tech not in _options(s, job)
-            ):
+            if not offer and job.get("accepted_by"):
+                raise ValueError("Mission déjà prise")
+            if offer:
+                _update_offer(s, job)
+            if not job.get("offer") or tech not in job["offer"]["techs"]:
                 raise ValueError("Offre expirée ou remplacée, actualisez la tournée.")
             if action == "decline":
-                _retry(s, job, "refusée")
+                job["offer"]["refused"].append(tech)
+                _update_offer(s, job)
                 return
-            job.update(phase="planned", technicien=tech)
+            predictions.release(s, job)
+            job.update(phase="planned", technicien=tech, accepted_by=tech)
+            job["minutes"] = job.get("travel_minutes", dispatch.TRAVEL_MINUTES)
         else:
+            predictions.release(s, job)
             job.update(phase="cancelled")
         s["alerts"].pop("offer:" + job["planif_id"], None)
-        for field in ("fix", "offer", "available", "refused", "nearby"):
+        for field in ("fix", "offer", "available", "capacity_tech", "nearby", "departed", "earliest_departure", "drive_origin", "drive_depot", "drive_minutes"):
             job.pop(field, None)
         job.update(held=False, picked=False)
         if ref in s.get("supply", {}):
             _allocate(s, ref, *s["supply"][ref])
+        if action == "accept":
+            predictions.reserve(s, job)
+            if job.get("reservation"):
+                s["alerts"].pop("part:" + job["planif_id"], None)
+                s["alerts"].pop("purchase:" + job["planif_id"], None)
+            _notify(s, job, f"assigned:{tech}", "Un technicien a accepté votre intervention.")
     elif action == "pickup" and not driving:
+        firm = job.get("reservation") and not job["reservation"]["provisional"]
         if (
             not ref
             or job.get("picked")
-            or (job["statut"] == "en_attente_piece" and not job.get("held"))
+            or (job["statut"] == "en_attente_piece" and not job.get("held") and not firm)
         ):
             raise ValueError("Aucune pièce confirmée à retirer.")
         if job.get("held"):
@@ -332,6 +391,8 @@ def handle(s: Row, f: Form) -> None:
                 raise ValueError("Le transfert n’est pas encore arrivé.")
             consumed = s.setdefault("consumed", {})
             consumed[ref] = consumed.get(ref, 0) + 1
+        elif firm:
+            predictions.collect(s, job)
         job.update(held=False, picked=True)
     elif action == "delay" and not driving:
         _delay(s, job, f.get("minutes", ""))
@@ -339,11 +400,14 @@ def handle(s: Row, f: Form) -> None:
         if f.get("location") not in ("manual", "simulated"):
             raise ValueError("Choisir le mode de localisation.")
         prior = _predecessors(_route(s, job), job)
+        leg = roads.leg(job, prior)
+        duration = roads.minutes(job, prior)
         earliest = now
         if any(j.get("delay") and j.get("phase") != "signed" for j in prior):
             _, high = _window(now, job, prior)
-            earliest = max(now, high - (5 + job.get("minutes", 14)) * MIN)
-        job.update(phase="driving", departed=now, earliest_departure=earliest)
+            earliest = max(now, high - (5 + duration) * MIN)
+        job.update(phase="driving", departed=now, earliest_departure=earliest,
+                   drive_minutes=duration, drive_origin=leg["origin"], drive_depot=leg["depot"])
         if f["location"] == "simulated":
             job["fix"] = now
         view = info(s, job)
