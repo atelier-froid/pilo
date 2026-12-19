@@ -40,3 +40,17 @@ def test_phone_sharing_omits_start_and_expires(page, phone, base):
     form.locator("button[value=clock]").click()
     expect(phone.locator(".map")).to_have_count(0)
     expect(page.locator(".marker")).to_have_count(0)
+
+
+def test_same_district_uses_area_without_a_made_up_route(page, phone, base):
+    page.goto(base + "/?job=PLAN-2026-0184")
+    page.locator("button[value=send]").click()
+    phone.goto(base + page.locator("a[href*='/suivi/']").first.get_attribute("href"))
+    page.goto(base + "/tech?job=PLAN-2026-0184")
+    page.locator("button[value=depart]").first.click()
+    expect(phone.locator(".marker")).to_be_visible()
+    expect(phone.locator("figcaption")).to_contain_text("Position simulée à 07 h 30")
+    expect(phone.locator("figcaption")).to_contain_text("secteur approximatif")
+    expect(phone.locator("polyline")).to_have_count(0)
+    page.locator("button[value=arrive]").click()
+    expect(phone.locator(".map")).to_have_count(0)

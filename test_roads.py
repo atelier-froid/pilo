@@ -52,3 +52,7 @@ def test_route_frozen_after_departure():
     after = operations.info(s, job)
     assert before["leg"] == after["leg"]
     assert before["eta"] == after["eta"]
+    operations.handle(s, {"job": MOREL, "action": "arrive", "tech": "E099"})
+    arrived = operations.info(s, job)
+    assert arrived["leg"] == before["leg"]
+    assert arrived["minutes"] == before["minutes"]

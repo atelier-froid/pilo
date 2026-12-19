@@ -328,6 +328,30 @@ def test_tracking_link_renewal(page: Page, base: str) -> None:
     expect(customer.locator("main")).to_contain_text("Créneau prévu")
 
 
+def test_switch_explicitly_authorized_sites(page, base, monkeypatch):
+    import app
+
+    original = app.fresh
+
+    def multi_site():
+        workspace = original()
+        workspace["booking_rights"]["premium@example.invalid"].append("411LY1704")
+        return workspace
+
+    monkeypatch.setattr(app, "fresh", multi_site)
+    page.goto(base + "/booking")
+    page.locator("#contact").fill("premium@example.invalid")
+    click(page, "send_code")
+    verify(page)
+    page.locator("form:has(input[value='411LY1886']) button").click()
+    page.locator("#machine").select_option("EQ-275562")
+    click(page, "clear_site")
+    expect(page.locator("button[value=select_site]")).to_have_count(2)
+    page.locator("form:has(input[value='411LY1704']) button").click()
+    expect(page.locator("#machine option[value=EQ-275562]")).to_have_count(0)
+    expect(page.locator("#machine option[value=EQ-272478]")).to_have_count(1)
+
+
 def test_shared_contact_and_expired_contract(page: Page, base: str) -> None:
     page.goto(base + "/booking")
     page.locator("summary", has_text="Choisir un profil").click()

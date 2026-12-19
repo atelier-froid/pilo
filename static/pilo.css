@@ -389,6 +389,7 @@ a.metric[aria-current] { background: var(--cream); border-color: var(--orange) }
   .toolbar > form:has(button[value="clock"]), .toolbar button[value="clock"] { width: 100% }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px }
   .metrics:has(article) { grid-template-columns: minmax(0, 1fr) }
+  .metrics > a:nth-child(3):last-child { grid-column: 1 / -1 }
   .metric { padding: 10px 12px; font-size: .8rem }
   .metric strong { font-size: 1.35rem }
   .row { gap: 8px }
