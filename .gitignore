@@ -1,0 +1,13 @@
+.local/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.m4a
+*.wav
+*.srt
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/

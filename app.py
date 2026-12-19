@@ -1,0 +1,382 @@
+"""Single-process, isolated Pilo replay."""
+
+import importlib
+from collections import OrderedDict
+from copy import deepcopy
+from datetime import datetime, timedelta
+from decimal import Decimal
+from functools import cache
+from io import BytesIO
+from secrets import token_urlsafe
+from threading import RLock
+
+import qrcode
+from flask import (
+    Flask,
+    Response,
+    abort,
+    flash,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    session,
+    url_for,
+)
+
+import dispatch
+import operations
+from evidence import read_csv
+
+app = Flask(__name__)
+app.config.update(
+    SECRET_KEY=token_urlsafe(32),
+    SESSION_COOKIE_SAMESITE="Lax",
+    MAX_CONTENT_LENGTH=2_000_000,
+)
+pages = {"dispatch": "À traiter", "tech": "Terrain"}
+modules: dict[str, str] = {}
+guests: OrderedDict[str, dict] = OrderedDict()
+lock = RLock()
+MOREL = "PLAN-2026-0031"
+CONFLICT = "PLAN-2026-0009"
+
+
+@app.template_filter()
+def money(cents: int) -> str:
+    units, remainder = divmod(abs(cents), 100)
+    formatted = f"{units:,}".replace(",", " ")
+    return ("−" if cents < 0 else "") + f"{formatted},{remainder:02d} €"
+
+
+@cache
+def directory() -> dict:
+    return {
+        **{
+            r["Code"]: (r["Adresse 1"], r["Ville"], r["Tél"])
+            for r in read_csv("crm/clients_lyon_ebp")
+        },
+        **{
+            r["id_client"]: (r["adresse"], r["ville"], r["telephone"])
+            for r in read_csv("crm/clients_idf_sellsy")
+        },
+    }
+
+
+staff = {r["matricule"]: r["prenom"] + " " + r["nom"] for r in read_csv("rh/salaries")}
+
+
+catalog = {
+    row["ref"]: int(Decimal(row["prix_achat_ht"]) * 100)
+    for row in read_csv("stock/catalogue_pieces")
+}
+
+
+def fresh() -> dict:
+    return {
+        "now": datetime(2026, 12, 1, 7, 30),
+        "jobs": {
+            j["planif_id"]: j
+            for j in read_csv("interventions/interventions_planifiees")
+        },
+        "version": 0,
+        "guard": token_urlsafe(),
+        "outbox": {},
+        "alerts": {},
+        "drafts": {},
+        "reports": {},
+        "links": {},
+        "audit": [],
+        "inbox": {},
+    }
+
+
+def guest() -> dict:
+    key = str(session.get("guest", ""))
+    if key not in guests:
+        session["guest"] = key = token_urlsafe()
+        guests[key] = fresh()
+        if len(guests) > 128:
+            guests.popitem(last=False)
+    guests.move_to_end(key)
+    return guests[key]
+
+
+@app.after_request
+def private(response: Response) -> Response:
+    response.headers.update(
+        {
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer",
+            "X-Content-Type-Options": "nosniff",
+        }
+    )
+    return response
+
+
+def contact(job: dict) -> str:
+    number = job.get("mobile") or directory().get(job["client_ref"], ("", "", ""))[2]
+    digits = "".join(c for c in number if c.isdigit())
+    return digits if len(digits) == 10 and digits.startswith(("06", "07")) else ""
+
+
+def issue(s: dict, job: dict, scope: str) -> None:
+    jid = job["planif_id"]
+    mobile = contact(job)
+    if not mobile:
+        s["alerts"]["callback:" + jid] = (
+            f"{jid} · Rappeler le client, mobile à vérifier."
+        )
+        return
+    job["mobile"] = mobile
+    s["alerts"].pop("callback:" + jid, None)
+    key = jid + ":" + scope
+    s["links"][key] = {
+        "token": token_urlsafe(),
+        "job": jid,
+        "assignment": job.get("assignment", 0),
+        "scope": scope,
+        "expires": s["now"] + timedelta(days=7),
+    }
+    s["outbox"][key] = (
+        f"SMS simulé · •••• {mobile[-2:]} · Suivre mon intervention · {jid}"
+    )
+
+
+def update(s: dict, page: str, f: dict) -> None:
+    action = f["action"]
+    if action == "clock":
+        when = datetime.fromisoformat(f["when"])
+        if when.tzinfo or when < s["now"] or when > datetime(2027, 4, 1):
+            raise ValueError("Avancez l’horloge ou réinitialisez la démonstration.")
+        s["now"] = when
+    elif page in modules:
+        importlib.import_module(modules[page]).handle(s, f)
+    else:
+        job = s["jobs"][f["job"]]
+        if action == "send":
+            if f["scope"] not in ("tracking", "documents"):
+                abort(400)
+            if f.get("mobile"):
+                mobile = f["mobile"]
+                if not contact({"mobile": mobile}) or not f.get("verified"):
+                    raise ValueError("Vérifiez le mobile avant l’envoi.")
+                if contact(job) != contact({"mobile": mobile}):
+                    s["links"] = {
+                        k: v for k, v in s["links"].items() if v["job"] != f["job"]
+                    }
+                job["mobile"] = mobile
+            issue(s, job, f["scope"])
+        elif action == "revoke":
+            s["links"].pop(f["job"] + ":" + f["scope"], None)
+            if not any(x["job"] == f["job"] for x in s["links"].values()):
+                job.pop("mobile", None)
+        elif action == "supply":
+            ref = job["piece_attendue"]
+            if (
+                not ref
+                or job["statut"] != "en_attente_piece"
+                or job.get("picked")
+                or job.get("held")
+            ):
+                raise ValueError("Aucune demande nécessaire.")
+            s["alerts"]["purchase:" + f["job"]] = (
+                f"{f['job']} · {ref} · Vérifier le transfert ou autoriser l’achat de 1 unité à {money(catalog[ref])} HT. Délai fournisseur inconnu."
+            )
+        elif action == "cancel" and not f.get("reason", "").strip():
+            raise ValueError("Motif d’annulation requis.")
+        else:
+            operations.handle(s, f)
+            if action == "accept":
+                job["assignment"] = job.get("assignment", 0) + 1
+            if action == "cancel":
+                s["links"] = {
+                    k: v for k, v in s["links"].items() if v["job"] != f["job"]
+                }
+    operations.tick(s)
+    for jid, job in s["jobs"].items():
+        if job.get("held") or job.get("picked") or job.get("phase") == "cancelled":
+            s["alerts"].pop("purchase:" + jid, None)
+
+
+def board(s: dict, args: dict) -> dict:
+    jobs = s["jobs"]
+    jid = args.get("job", MOREL)
+    if jid not in jobs:
+        abort(404)
+    job = jobs[jid]
+    scan = dispatch.scan(jobs)
+    conflicts = {i for group in scan["overlaps"] for i in group}
+    query = args.get("q", "").casefold()
+    mode = args.get("show", "")
+    ids = [
+        i
+        for i, j in jobs.items()
+        if (
+            not query
+            or query
+            in " ".join(
+                str(j.get(k, ""))
+                for k in (
+                    "planif_id",
+                    "client_nom",
+                    "technicien",
+                    "piece_attendue",
+                    "equipement_id",
+                )
+            ).casefold()
+        )
+        and (mode != "stock" or i in scan["waiting"])
+        and (mode != "overlap" or i in conflicts)
+        and (not args.get("branch") or j["agence"] == args["branch"])
+    ]
+
+    def rank(i: str) -> tuple:
+        j = jobs[i]
+        return (
+            i != jid,
+            i not in (MOREL, "PLAN-2026-0001", CONFLICT, "PLAN-2026-0173"),
+            j["date_prevue"],
+            j["priorite"],
+            j["creneau_prevu"],
+        )
+
+    part = job["piece_attendue"]
+    return {
+        "job": job,
+        "jid": jid,
+        "scan": scan,
+        "conflicts": conflicts,
+        "staff": staff,
+        "ids": sorted(ids, key=rank),
+        "candidates": [
+            c for c in dispatch.candidates(s, job) if c["tech"] != job["technicien"]
+        ],
+        "purchase": catalog.get(part),
+        "info": operations.info(s, job),
+        "address": directory().get(job["client_ref"], ("", "", "")),
+        "claims": [
+            j
+            for j in jobs.values()
+            if part
+            and j["piece_attendue"] == part
+            and j["statut"] == "en_attente_piece"
+        ],
+        "mobile": contact(job),
+    }
+
+
+@app.route("/", defaults={"page": "dispatch"}, methods=["GET", "POST"])
+@app.route("/<page>", methods=["GET", "POST"])
+def workspace(page: str):
+    if page not in pages:
+        abort(404)
+    with lock:
+        s = guest()
+        if request.method == "POST":
+            f = request.form.to_dict()
+            if f.get("guard") != s["guard"]:
+                abort(403)
+            if f.get("version") != str(s["version"]):
+                return render_template(
+                    "error.html",
+                    message="Le planning a changé. Rechargez la page pour continuer.",
+                ), 409
+            if f.get("action") == "reset_replay":
+                guests.pop(session.pop("guest"))
+                return redirect("/")
+            trial = deepcopy(s)
+            try:
+                update(trial, page, f)
+            except ValueError as exc:
+                flash(str(exc))
+            except (KeyError, TypeError, OverflowError):
+                abort(400)
+            else:
+                trial["version"] += 1
+                trial["audit"].append(
+                    (
+                        trial["now"],
+                        page,
+                        f["action"],
+                        f.get("job", ""),
+                        trial["version"],
+                        f.get("reason", "")[:160] if f["action"] == "cancel" else "",
+                    )
+                )
+                guests[session["guest"]] = trial
+            return redirect(request.full_path)
+        args = request.args.to_dict()
+        ctx = (
+            importlib.import_module(modules[page]).context(s, args)
+            if page in modules
+            else board(s, args)
+        )
+        return render_template(
+            "base.html", **{**ctx, "page": page, "pages": pages, "s": s}
+        )
+
+
+@app.get("/illustration")
+def illustration():
+    return send_file("outputs/pilo-design/03-client.png")
+
+
+@app.get("/qr/<token>")
+def qr(token: str):
+    with lock:
+        if not any(x["token"] == token for x in guest()["links"].values()):
+            abort(404)
+        image = BytesIO()
+        qrcode.make(url_for("track", token=token, _external=True)).save(image)
+        image.seek(0)
+        return send_file(image, mimetype="image/png")
+
+
+def lookup(token: str):
+    for s in guests.values():
+        for link in s["links"].values():
+            if link["token"] == token:
+                return s, link
+    return None, None
+
+
+@app.route("/suivi/<token>", methods=["GET", "POST"])
+def track(token: str):
+    with lock:
+        s, link = lookup(token)
+        if not link or s["now"] >= link["expires"]:
+            if (
+                link
+                and request.method == "POST"
+                and request.form.get("action") == "renew"
+            ):
+                issue(s, s["jobs"][link["job"]], link["scope"])
+                s["version"] += 1
+            return render_template(
+                "error.html", message="Lien indisponible", renew=bool(link)
+            ), 410
+        j = s["jobs"][link["job"]]
+        info = operations.info(s, j)
+        if link["assignment"] != j.get("assignment", 0):
+            info["marker"] = False
+        if request.method == "POST":
+            abort(403)
+        return render_template(
+            "track.html",
+            job=j,
+            info=info,
+            now=s["now"],
+            version=s["version"],
+            name=staff.get(j["technicien"], "").split(" ")[0],
+            address=directory().get(j["client_ref"], ("", "")),
+        )
+
+
+@app.get("/version/<token>")
+def version(token: str):
+    with lock:
+        if token == "workspace":
+            return str(guest()["version"])
+        s, link = lookup(token)
+        return str(s["version"]) if link and s["now"] < link["expires"] else "expired"

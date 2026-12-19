@@ -1,0 +1,16 @@
+{% macro act(action,label,tech='',kind='',minutes='',location='') %}
+<form method="post">{{guard()}}<input type="hidden" name="job" value="{{jid}}">
+<input type="hidden" name="tech" value="{{tech or job.technicien}}">
+<input type="hidden" name="minutes" value="{{minutes}}"><input type="hidden" name="location" value="{{location}}">
+<button class="{{kind}}" name="action" value="{{action}}">{{label}}</button></form>
+{% endmacro %}
+{% macro route() %}
+<div class="map">{% if info.marker %}<span class="marker"></span>{% endif %}
+<span class="maplabel">Trajet illustratif · {{info.source}}</span></div>
+{% endmacro %}
+{% macro delays() %}
+{% if info.previous and job.phase not in ('driving','arrived','signed','cancelled') %}
+<details><summary>Retard sur l’arrêt précédent · {{info.previous}}</summary>
+<div class="row">{{act('delay','Encore 15 min',minutes=15)}}{{act('delay','Encore 30 min',minutes=30)}}</div></details>
+{% endif %}
+{% endmacro %}

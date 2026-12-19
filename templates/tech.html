@@ -1,0 +1,23 @@
+{% from 'actions.html' import act,route,delays with context %}
+<section class="phone stack">
+<strong>{{staff.get(job.technicien)}} · {{job.technicien}}</strong>
+<h2>{{'Nouvelle mission' if info.offer else info.status}}</h2>
+<h1>{{job.client_nom}}</h1><strong>{{address[0]}} · {{address[1]}}</strong>
+{% if job.phase not in ('arrived','signed','cancelled') %}{{route()}}{% endif %}
+<strong>{{job.date_prevue[8:]}} déc. · {{job.creneau_prevu}}</strong>
+<small>{{job.equipement_id}} · {{jid}} · {{job.intervention_origine}}</small>
+{% if job.piece_attendue %}<div class="notice {{'ok' if job.picked else 'warn'}}">{{'Pièce récupérée' if job.picked else 'Pièce à retirer' if job.held or jid not in scan.waiting else 'Pièce attendue'}} · {{job.piece_attendue}}</div>{% endif %}
+{% if info.offer %}
+<strong>{{staff.get(info.offer.tech)}} · avant {{info.offer.expires.strftime('%H:%M')}}</strong>
+{{act('accept','Accepter la mission',info.offer.tech,'primary')}}{{act('decline','Indisponible',info.offer.tech)}}
+{% elif job.phase=='driving' %}
+{{act('arrive','Sur place',kind='primary')}}{% if info.marker %}{{act('stop','Arrêter le partage')}}{% endif %}
+{% elif job.phase=='arrived' or job.phase=='signed' %}
+{% if 'field' in pages %}<a class="primary" href="/field?job={{jid}}">Bon d’intervention →</a>{% endif %}
+{% elif job.phase!='cancelled' %}
+{{delays()}}
+{% if info.ready %}{{act('depart','Je pars · position simulée',kind='primary',location='simulated')}}{{act('depart','Partir sans localisation',location='manual')}}
+{% elif job.piece_attendue and not job.picked and (job.held or jid not in scan.waiting) %}{{act('pickup','Confirmer le retrait',kind='primary')}}
+{% else %}<a href="/?job={{jid}}">Vérifier avec le planning</a>{% endif %}
+{% endif %}
+</section>
