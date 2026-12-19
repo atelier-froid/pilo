@@ -175,6 +175,9 @@ class OperationsTest(TestCase):
             with self.assertRaises(ValueError):
                 self.act("accept", tech="E101")
             self.assertEqual(self.morel["technicien"], "E099")
+            self.assertNotIn("offer", self.morel)
+            self.assertIn("offer:" + MOREL, self.s["alerts"])
+            self.act("offer")
             self.act("accept", tech="E104")
             self.assertNotIn("fix", self.morel)
             self.assertIn(MOREL + ":tracking", self.s["links"])
@@ -188,7 +191,7 @@ class OperationsTest(TestCase):
             self.act("offer", tech="E101")
             self.assertEqual(self.morel["offer"]["expires"], self.s["now"] + 6 * MIN)
             self.act("decline", tech="E101")
-            self.assertEqual(self.morel["offer"]["tech"], "E104")
+            self.assertEqual(self.morel["offer"]["techs"], ["E104"])
             self.act("decline", tech="E104")
             self.assertIsNone(self.morel.get("offer"))
             self.assertIn("offer:" + MOREL, self.s["alerts"])

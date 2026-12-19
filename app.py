@@ -26,6 +26,7 @@ from flask import (
 
 import dispatch
 import operations
+import predictions
 from evidence import read_csv
 
 app = Flask(__name__)
@@ -192,6 +193,18 @@ def update(s: dict, page: str, f: dict) -> None:
             s["links"].pop(f["job"] + ":" + f["scope"], None)
             if not any(x["job"] == f["job"] for x in s["links"].values()):
                 job.pop("mobile", None)
+        elif action == "confirm_transfer":
+            hold = job.get("reservation")
+            if not hold or hold["confirmed"] or f.get("key") != hold["key"]:
+                raise ValueError("Transfert remplacé ou déjà confirmé.")
+            hold["confirmed"] = True
+        elif action == "collect_optional":
+            if (
+                not job.get("reservation", {}).get("provisional")
+                or job.get("phase", "planned") != "planned"
+            ):
+                raise ValueError("Cette pièce n’est plus réservée.")
+            predictions.collect(s, job)
         elif action == "supply":
             ref = job["piece_attendue"]
             if (
@@ -207,8 +220,9 @@ def update(s: dict, page: str, f: dict) -> None:
         elif action == "cancel" and not f.get("reason", "").strip():
             raise ValueError("Motif d’annulation requis.")
         else:
+            previous = job.get("technicien")
             operations.handle(s, f)
-            if action == "accept":
+            if action == "accept" and previous:
                 job["assignment"] = job.get("assignment", 0) + 1
             if action == "cancel":
                 s["links"] = {
@@ -299,6 +313,15 @@ def workspace(page: str):
             if f.get("guard") != s["guard"]:
                 abort(403)
             if f.get("version") != str(s["version"]):
+                task = s["jobs"].get(f.get("job"), {})
+                if (
+                    f.get("action") == "accept"
+                    and task.get("accepted_by")
+                    and not task.get("offer")
+                ):
+                    return render_template(
+                        "error.html", message="Mission déjà prise"
+                    ), 409
                 return render_template(
                     "error.html",
                     message="Le planning a changé. Rechargez la page pour continuer.",

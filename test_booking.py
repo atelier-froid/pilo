@@ -146,7 +146,8 @@ def test_premium_p1_same_day_four_hours_slots(available: None) -> None:
     assert job["priorite"] == "P1"
     assert job["date_prevue"] == "2026-12-01"
     assert job["creneau_prevu"] == "08:00-10:00"
-    assert job["technicien"] == "E092"
+    assert job["technicien"] == "" and job["capacity_tech"] == "E092"
+    assert job["offer"]["circle"] == 1
     assert job["approved"] is True
     assert job["price"]["kind"] == "contrat"
     assert job["contrat_id"] == "CT-LY-1501"

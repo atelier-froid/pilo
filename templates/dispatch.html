@@ -22,7 +22,7 @@
 {% for i in ids %}{% set j=s.jobs[i] %}
 <a class="stop {{'active' if jid==i}}" href="/?job={{i}}&amp;q={{request.args.get('q','')|urlencode}}&amp;branch={{request.args.get('branch','')|urlencode}}&amp;show={{request.args.get('show','')|urlencode}}">
 <strong>{{j.client_nom}}</strong>
-<small>{{j.date_prevue[8:]}} déc. · {{j.creneau_prevu}} · {{j.technicien}}</small>
+<small>{{j.date_prevue[8:]}} déc. · {{j.creneau_prevu}} · {{j.technicien or 'À attribuer'}}</small>
 <span class="badge {{'warn' if i in conflicts or i in scan.waiting else 'ok' if j.phase in ('signed','arrived') or j.picked else ''}}">{{j.priorite}} · {% if j.phase=='signed' %}Bon signé{% elif j.phase=='arrived' %}Sur place{% elif j.phase=='driving' %}En route{% elif j.phase=='cancelled' %}Annulée{% elif j.held %}Réservée{% elif i in scan.waiting %}Pièce attendue{% elif i in conflicts %}Conflit{% else %}Planifiée{% endif %}</span>
 <small>{{i}}</small></a>
 {% else %}<p>Aucun résultat</p>{% endfor %}</aside>
@@ -33,6 +33,11 @@
 <strong>{{address[0]}} · {{address[1]}}</strong><small>{{jid}} · {{job.equipement_id}} · {{job.intervention_origine}}</small>
 <div class="row"><h2>{{info.eta}}</h2><span>Prévu le {{job.date_prevue[8:]}} déc. · {{job.creneau_prevu}}</span></div>
 <strong>{{staff.get(job.technicien,'À attribuer')}} · {{job.technicien}} · {{job.priorite}}</strong>
+{% if info.difficult %}<div><span class="badge warn">Intervention délicate</span></div>{% endif %}
+{% if job.symptom %}<p>{{job.machine_type}} · {{job.symptom}}</p>{% endif %}
+{% if job.reservation %}<p class="notice ok">Réservation {{'provisoire' if job.reservation.provisional else 'ferme'}} · {{job.reservation.ref}} · {{job.reservation.location}}</p>{% endif %}
+{% include 'transfer.html' %}
+{% if info.suggestions %}<details><summary>Pièces suggérées</summary>{% for part in info.suggestions %}<p>{{part.ref}} · {{part.location}}</p>{% endfor %}</details>{% endif %}
 {% if jid in conflicts %}<div class="notice warn">
 {% for g in scan.overlaps if jid in g %}Conflit {{job.technicien}} · {% for i in g %}<a href="/?job={{i}}">{{i}} ({{s.jobs[i].priorite}})</a> {% endfor %}{% endfor %}
 {% if jid in scan.waiting %}À replanifier · engagement confirmé conservé{% endif %}</div>{% endif %}
@@ -55,12 +60,22 @@
 <label>Réception confirmée à partir du<input name="available" type="datetime-local" required value="{{s.now.strftime('%Y-%m-%dT%H:%M')}}"></label>
 <button name="action" value="hold">Confirmer le transfert simulé</button></form>
 {% endif %}</section>{% endif %}
-<details class="card"><summary>Qui envoyer ? · {{candidates|length}} possibilités</summary>
-<p>Simulation · trajets estimés, compétences et disponibilités à vérifier avant validation.</p>
-{% for c in candidates[:5] %}<div class="row"><strong>{{staff.get(c.tech,c.tech)}} · {{c.minutes}} min</strong><small>{{c.reason}}</small>{{act('offer','Proposer à '~c.tech,c.tech)}}</div>
-{% else %}<p>Aucun trajet réalisable. Vérifier les horaires et les compétences.</p>{% endfor %}
-{% if info.offer %}Offre en cours · {{info.offer.tech}} · {{info.offer.expires}}{% endif %}
+{% if job.phase not in ('arrived','signed','cancelled') %}
+<details class="card" {{'open' if info.offer or not job.technicien}}><summary>Qui envoyer ? · {{candidates|length}} possibilités</summary>
+<p>Durée médiane sur place · {{info.duration}} min. Trajet estimé à 44 min si aucun itinéraire n’est calculé.</p>
+{% if info.offer %}
+<div class="row"><span class="badge ok">Cercle {{info.offer.circle}} · {{info.offer.techs|length}} destinataires</span>
+<strong>Réponse avant {{info.offer.expires.strftime('%H h %M')}}</strong></div>
+{% if info.offer.priority and info.offer.circle==1 %}<p>Priorité aux seniors du métier. Ouverture aux autres techniciens à {{info.offer.opens.strftime('%H h %M')}}.</p>{% endif %}
+{% elif candidates %}
+{{act('offer','Proposer la mission aux techniciens disponibles',kind='primary')}}
+{% else %}<p>Aucun trajet réalisable. Vérifier la disponibilité et les horaires.</p>{% endif %}
+{% for c in candidates if not info.offer or c.tech in info.offer.techs %}<div class="row">
+<strong>{{staff.get(c.tech,c.tech)}} · {{c.tech}}</strong>
+{% if info.offer %}<a href="/tech?job={{jid}}&amp;tech={{c.tech}}">Voir la proposition</a>{% endif %}
+<small>{{c.reason}}</small></div>{% endfor %}
 </details>
+{% endif %}
 <section class="card stack"><h2>Suivi client</h2>
 <form method="post" class="stack">{{guard()}}<input type="hidden" name="job" value="{{jid}}">
 {% if mobile %}<strong>Mobile · •••• {{mobile[-2:]}}</strong>{% else %}<p>Fixe ou mobile inconnu · prévoir un rappel</p>{% endif %}

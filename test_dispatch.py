@@ -92,7 +92,10 @@ def test_candidates_protect_priority_and_respect_skill_and_clock() -> None:
     cuisine = candidates(state, cuisine_job)
     assert cuisine
     staff = {row["matricule"]: row for row in read_csv("rh/salaries")}
-    assert all("cuisine" in staff[item["tech"]]["poste"].lower() for item in cuisine)
+    assert "cuisine" in staff[cuisine[0]["tech"]]["poste"].lower()
+    assert any("frigoriste" in staff[item["tech"]]["poste"] for item in cuisine)
+    unrestricted = candidates(state, {**cuisine_job, "competence": ""})
+    assert {item["tech"] for item in cuisine} == {item["tech"] for item in unrestricted}
 
     late_state = {"now": datetime(2026, 12, 5, 9, 50), "jobs": jobs}
     late_job = {

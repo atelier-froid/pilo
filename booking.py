@@ -10,7 +10,8 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from functools import lru_cache
 from typing import Any
 
-from dispatch import candidates
+import operations
+from dispatch import candidates, trade
 from evidence import parse_day, read_csv
 
 State = dict[str, Any]
@@ -607,30 +608,10 @@ def _raw_job(
     notes: str = "",
     machine_type: str = "",
 ) -> Row:
-    family = (
-        _equipments().get(equipment_id, {}).get("type") or machine_type
-    ).casefold()
-    kitchen = {
-        "four mixte",
-        "fourneau / plaque",
-        "hotte d'extraction",
-        "lave-vaisselle à capot",
-    }
-    refrigeration = {
-        "armoire réfrigérée",
-        "vitrine réfrigérée",
-        "chambre froide positive",
-        "chambre froide négative",
-        "saladette / table réfrigérée",
-        "machine à glaçons",
-        "groupe de condensation",
-        "cellule de refroidissement",
-    }
-    skill = (
-        "cuisine" if family in kitchen else "froid" if family in refrigeration else ""
-    )
+    family = _equipments().get(equipment_id, {}).get("type") or machine_type
     return {
-        "competence": skill,
+        "competence": trade({"machine_type": family}),
+        "machine_type": family,
         "planif_id": planif_id,
         "date_prevue": day.isoformat(),
         "creneau_prevu": slot,
@@ -681,8 +662,6 @@ def _find_slots(
                     "",
                     machine_type=booking.get("machine_type", ""),
                 )
-                if not trial["competence"]:
-                    return []
                 eligible = candidates(s, trial) or []
                 if not eligible:
                     continue
@@ -1624,14 +1603,17 @@ def _handle_book(s: State, b: dict[str, Any], f: dict[str, str]) -> None:
             machine if machine != "autre" else "",
             reason,
             priority,
-            str(matched.get("tech", "")),
+            "",
             notes,
             machine_type,
         )
     )
     job["requested_at"] = b["requested_at"]
     job["deadline"] = _deadline_for(b["requested_at"], priority, reason, formula)
-    job["picked"] = True
+    job["capacity_tech"] = str(matched.get("tech", ""))
+    job["symptom"] = str(b.get("symptom", ""))
+    job["blocking"] = reason == "depannage" and _is_blocking(job["symptom"])
+    job["machine_brand"] = equipment.get("marque", "") if equipment else machine_brand
     job["phase"] = "planned"
     job["price"] = price
     if price["kind"] == "hors_contrat":
@@ -1655,6 +1637,7 @@ def _handle_book(s: State, b: dict[str, Any], f: dict[str, str]) -> None:
         job["photo"] = str(b["photo"])
 
     s.setdefault("jobs", {})[planif_id] = job
+    operations.propose(s, job)
     s["booked"] = planif_id
     b["booked_planif_id"] = planif_id
     b["step"] = "booked"

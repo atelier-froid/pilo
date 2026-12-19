@@ -1,0 +1,10 @@
+{% set hold=job.get("reservation") %}
+{% if hold and not hold.confirmed and page=="dispatch" %}
+<form method="post" class="stack">{{guard()}}
+<input type="hidden" name="key" value="{{hold.key}}"><input type="hidden" name="job" value="{{jid}}">
+<button name="action" value="confirm_transfer">Confirmer la réception · {{hold.ref}} · {{hold.location}}</button>
+</form>
+{% elif hold and hold.confirmed and hold.provisional and page=="tech" %}
+<form method="post">{{guard()}}<input type="hidden" name="job" value="{{jid}}">
+<button name="action" value="collect_optional">Retirer la pièce suggérée · {{hold.ref}}</button></form>
+{% endif %}
