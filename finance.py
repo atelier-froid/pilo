@@ -694,7 +694,7 @@ def _build_draft(s: dict[str, Any], job_id: str, job: dict[str, Any], report: di
         reasons.append("Délai de 6 semaines dépassé — facturation bloquée")
     status = "review" if reasons else "ready"
     draft = {
-        "id": job_id,
+        "id": report.get("draft_id") or job_id,
         "branch": branch,
         "client": client,
         "lines": lines,

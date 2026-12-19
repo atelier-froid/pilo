@@ -98,6 +98,21 @@ def signed_visits() -> dict:
     return state
 
 
+def test_rebuilt_draft_keeps_report_reference_and_issued_status(signed_visits: dict) -> None:
+    state = signed_visits
+    jid = "PLAN-2026-0031"
+    key = state["reports"][jid]["draft_id"]
+    del state["drafts"][key]
+    finance.tick(state)
+    draft = state["drafts"][key]
+    assert draft["id"] == key
+    draft.update(status="issued", number="LY-F2026-00001")
+    finance.tick(state)
+    assert jid not in state["drafts"]
+    assert state["drafts"][key] is draft
+    assert draft["status"] == "issued" and draft["number"] == "LY-F2026-00001"
+
+
 def test_branch_batch_uses_existing_field_draft_and_rounds_vat(signed_visits: dict) -> None:
     state = signed_visits
     key = "BRO-PLAN-2026-0031"
