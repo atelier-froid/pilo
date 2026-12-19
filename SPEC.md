@@ -8,6 +8,8 @@ Pilo gives the dispatcher, technician and customer one answer that changes as th
 
 **Pilot objective.** Give the customer a reliable arrival window, prevent avoidable trips and get completed work to billing the same day. Use the existing 44 Paris and 18 Lyon technicians, phones and business systems. All user-facing copy is in French. The following describes the proposed build and its acceptance criteria.
 
+**First action for dispatch.** Open *À traiter* to see which visits cannot go ahead, what Pilo has already protected and the decisions that need a person. A confirmed stock change or a technician delay should update the plan without anyone rebuilding the schedule.
+
 ## What goes wrong today
 
 The [Paris dispatcher](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/06_planificateur_idf.md) estimates 90 minutes a day answering arrival questions and another hour rescheduling visits when parts arrive. The [Lyon dispatcher](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/entretiens/07_planificatrice_lyon.md) collects paper reports and sometimes cannot see contract coverage. Paris already has a [mobile reporting app](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/deploiement_app_terrain_2025-10.md). Reuse its reports when available.
@@ -32,7 +34,7 @@ Start with the Lyon technician who sometimes [leaves paper reports in the van](h
 | Office coordination | [Dispatcher map and work list](outputs/pilo-design/04-dispatch.png) | Show the delayed visit, outstanding part and signed job awaiting billing together. |
 | Closeout | [Two signatures and an invoice draft](outputs/pilo-parcours/04-signatures-facture.png) | Reconcile the installed part, minimum labor and return travel against the approved quote. |
 
-These are illustrative screen states. Travel times, signatures, offers and stock confirmations shown in them are example inputs. The hosted demo must calculate each decision from the selected records and actions.
+These are illustrative screen states. Travel times, signatures, offers and stock confirmations shown in them are example inputs. The hosted demo must calculate each decision from the selected records and actions. In particular, the two technicians in the assignment mockup already have 15:30 slots. Replay their actual visits. To explore a reassignment, explicitly release the original slot in a labeled scenario and recheck all constraints.
 
 ## One work order, three views
 
@@ -49,6 +51,10 @@ Use the board for coordination. The technician opens directly on the next action
 ```mermaid
 flowchart TD
   A[Request or existing job] --> B{Approval required?}
+  M[Schedule, stock or delay event] --> N[Recheck affected visits and competing claims]
+  N --> O{Plan still feasible?}
+  O -->|No| D
+  O -->|Yes| P[Refresh arrival windows and outbox]
   B -->|Yes| C[Draft quote and collect approval]
   C -->|Accepted| D[Plan visit]
   C -->|Declined| X[Close or revise quote]
@@ -82,7 +88,44 @@ For an emergency or unclear fault, allow an authorized diagnostic visit first. A
 4. Notify the selected technician in the app. Proposed acceptance limits are 5 minutes for P1, 30 minutes for P2 and 12 hours for planned P3 visits. Shorten them when needed to preserve the latest feasible departure. Escalate immediately if no plan meets the deadline. Premium P1 has a four-hour response commitment.
 5. On rejection or expiry, invalidate the offer and propose the next eligible technician. Revalidate inventory on reassignment. Never let a late acceptance create two assignments. Retain the original deadline.
 
-### 3. Arrival estimates and location sharing
+### 3. Autonomous operations
+
+Run a full check at import and at the start of each shift. On a new request, stock receipt, delay, refusal, cancellation or roster change, recheck the affected technician’s route, all visits competing for that part and any displaced appointments. Show the previous plan, proposed change, reason, source records and latest safe decision time. Sort unresolved cases by deadline risk, priority and promised start time.
+
+#### What the first scan should find
+
+Replay [the 1–5 December schedule](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/interventions/interventions_planifiees.csv) with the [employee roster](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/rh/salaries.csv), [depot inventory](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/stock/stock_magasins.csv) and [van inventory](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/stock/stock_vehicules.csv). Recompute counts from these records for each replay.
+
+- **190 appointments, 20 overlapping slots, 42 visits involved.** Group by employee ID, day and identical time window. Eighteen groups contain two visits and two contain three. Flag them for review because a slot can include a tentative visit. For new bookings also check partial overlaps and travel time.
+- **43 visits await a part.** Match the exact reference to positive quantities and assign each visit to the first matching row below. Identify a van’s branch from its employee ID. The 31 matches are leads to check. Several visits may claim the same unit.
+
+| First potential source | Visits | Next action |
+|---|---:|---|
+| Local depot | 15 | Verify free quantity and pickup time. |
+| Local van | 8 | Check the donor’s later jobs and propose a handoff. |
+| Other branch’s depot | 7 | Compare transfer time and cost with the service deadline. |
+| Other branch’s van | 1 | Ask the owning branch to verify availability. |
+| No recorded stock | 12 | Prepare a purchase request and flag missing supplier lead times. |
+
+#### Decision boundaries
+
+| Trigger | Pilo acts immediately | Who decides the exception |
+|---|---|---|
+| Two visits compete for one technician | Protect confirmed commitments, block new conflicting offers and calculate alternatives including pickup time. | Dispatch approves a reassignment or change to a promised slot. The technician accepts the offer. |
+| A required part is missing | Suppress the departure prompt and ETA, compare sources and open one supply task per visit and reference. | The depot confirms free stock. Purchasing authorizes transfers or spending. |
+| A unit becomes available | Reserve confirmed free stock atomically for the highest-ranked feasible visit. Recompute the other claims and appointment options. | The technician confirms physical pickup. Dispatch resolves overdue or equally urgent claims. |
+| Work overruns or an offer expires | Recalculate later windows, invalidate obsolete offers and queue one update per affected customer. | Dispatch intervenes if no feasible option remains or a commitment must move. |
+| A signed report arrives | Reconcile actual usage, check coverage and existing invoices, then prepare a draft or an exception. | Finance checks disputed, incomplete or unusual charges and approves issuance. |
+
+Apply actions only to the current plan version. Keep an audit entry for the trigger, inputs, outcome and any override. Replaying an event must leave one reservation, offer or notification per intended action. Release obsolete holds on cancellation or reassignment. Without verified quantity, travel time or qualifications, show *À confirmer* and identify the missing fact.
+
+#### A decision a judge can verify in 60 seconds
+
+1. **Open the conflict.** On 5 December from 08:00 to 10:00, employee `E054` has confirmed P1 visit `PLAN-2026-0173` and P2 return `PLAN-2026-0009`, which awaits `REGUL-GLA-100`. Keep the P1 slot and mark the return *À replanifier*. Preserve the original appointment until a replacement is approved.
+2. **Inspect competing demand.** Paris lists zero units and Lyon two. The same part is pending for `PLAN-2026-0024` and `PLAN-2026-0089` (both P1) and `PLAN-2026-0040` (P2) on 4 December. Evaluate from the export date, before those appointments. Do not promise a transfer from a stock count alone.
+3. **Change one input.** In the replay, confirm two free units, one per repair, and a transfer that can reach both P1 jobs in time. Hold the units for those two jobs. Show both P2 visits still waiting and prepare alternatives. Reset and confirm only one unit. Show one unresolved P1 decision, escalate the shortage and never allocate more than one unit. No supplier order or customer message leaves the demo.
+
+### 4. Arrival estimates and location sharing
 
 **Before departure.** Show the booked slot and an estimated window once the technician accepts and prerequisites are confirmed. If a part is outstanding, show *En attente de pièce* and the next update instead of a countdown. A technician can tap *Encore 15 min* or *Encore 30 min* on the current job. Recalculate affected stops immediately.
 
@@ -98,11 +141,11 @@ For an emergency or unclear fault, allow an authorized diagnostic visit first. A
 | No signal | After two minutes without a fresh fix, hide the moving marker and show *Dernière estimation à …*. On routing failure use the last valid window with its timestamp, or show *Horaire à confirmer*. Manual status updates still work. |
 | Customer updates | Show confirmation, departure, roughly 15 minutes away, delay, arrival, signed report and invoice availability. Notify once per milestone or material change. Alert dispatch if the promised latest arrival is at risk. |
 
-**Calculation.** Start at the current time. Add remaining work and closeout at the previous stop, any wait for access or pickup, pickup handling and driving time on the remaining legs. Respect the earliest agreed access time. Never count a completed leg twice. Keep the booked slot visible separately. The pilot displays a ten-minute range around the estimate and flags a delay when the range exceeds the slot or moves later by at least ten minutes. These are adjustable product assumptions.
+**Calculation.** Start at the current time. Add remaining work and closeout at the previous stop, any wait for access or pickup, pickup handling and driving time on the remaining legs. Respect the earliest agreed access time. Never count a completed leg twice. Keep the booked slot visible separately. While the previous job is open, use the booked slot or a wider range based on observed uncertainty. Narrow it with a technician update or fresh final-leg routing. Flag a delay when the range exceeds the slot or moves later by at least ten minutes. The ten-minute example below assumes a technician update. Measure actual arrival coverage before adopting that width in production.
 
 **Worked example.** At 15:10 the previous job has 18 minutes left, plus three minutes to sign and 14 minutes to drive. Show *Arrivée estimée entre 15 h 30 et 15 h 40*. Adding 15 minutes to the current job shifts the window to 15 h 45–15 h 55. Send one delay update. These sample durations are test inputs. The app must compute its own result.
 
-### 4. Mobile report and signatures
+### 5. Mobile report and signatures
 
 Prefill the work order, machine, technician, timestamps and reserved part. Let the technician correct elapsed work time, confirm parts actually used and quantities, add an optional photo or short note, and select an outcome. No dictation required.
 
@@ -116,7 +159,7 @@ Prefill the work order, machine, technician, timestamps and reserved part. Let t
 
 The technician signs the visit report. The customer reviews the work, parts and time before signing on the device or private link. Missing or disputed signatures create a follow-up for the office. Keep the signed version immutable. A corrected report requires renewed acknowledgement. Save an offline draft if connectivity drops and retry once connected without duplicating stock consumption or invoices.
 
-### 5. Billing handoff
+### 6. Billing handoff
 
 Apply the [contract terms](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/conditions_contrats_2026.md) and [rate card](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/context-en/documents/grille_tarifaire_2026.md) to verified work. Show each calculation and its source. Use integer cents, display HT and TTC separately and check existing invoices before creating a draft.
 
@@ -140,13 +183,35 @@ One work order has many visits. Each visit owns its offers, assignment, reservat
 
 The export contains no live GPS feed, supplier confirmations or actual signature events. Run a labeled replay with a controllable clock in Europe/Paris. Keep imported rows untouched. Isolate each judge’s session and share only its role links. Use a consenting test phone or clearly labeled simulated locations. Show live routing, cached estimates and manual inputs distinctly. Never send messages to dataset contacts, buy parts, post invoices or process payments.
 
+## Prediction benchmarks and rollout
+
+Start with visit-type medians and deterministic scheduling. On [Paris service reports](https://github.com/abhinxx/kaoly-hackathon-2026/blob/main/data/interventions/interventions_idf.csv), keep one row per visit ID, completed visits and numeric on-site minutes. Fit on 33,773 visits before 1 September 2026 and evaluate on 4,987 visits from September through November. For groups with fewer than 20 training visits, use the overall training median.
+
+| Estimate of total time on site | Mean absolute error |
+|---|---:|
+| Overall median | 45.15 min |
+| Median by visit type | 30.32 min |
+| Median by visit type and technician | 30.10 min |
+
+Visit type reduces error by about 33%. The technician split adds little. This test measures total visit duration. Evaluate time remaining during a job and actual arrival accuracy separately. Give the technician’s latest explicit estimate precedence. Validate Lyon independently before using Paris estimates there.
+
+| Experiment | Inputs available at decision time | Test before release |
+|---|---|---|
+| Duration | Visit type, machine, reported symptoms, previous repairs and available schedule context | Compare a small tabular model with the type median on later visits. Track absolute error and the share of arrivals inside the displayed range. |
+| Part shortlist | Customer’s original French description, machine model and earlier fault history | Compare the top three suggestions with confirmed parts used on future repairs and a simple frequency baseline. Require confirmation before reserving a predicted part. |
+| First-visit resolution | Initial fault, equipment, technician experience and verified inventory at dispatch | Check predicted probabilities against actual first-visit outcomes. Use only as a tie-breaker among feasible plans. Collect historical stock snapshots before testing inventory effects. |
+
+Use completion notes, installed parts and repair outcomes as labels only for the visit being predicted. Keep linked visits from the same repair together across evaluation splits. Publish a candidate only if it improves on the baseline without increasing missed commitments. Record model version and fall back to rules when predictions are unavailable.
+
+**Optional infrastructure.** Run tabular experiments on CPU. The Spark can evaluate French text features offline. The 128 GB VM can host the database, scheduling service and validated models. Keep training and private network access outside the judge’s path. The public guest experience must keep working with the baseline if the Spark is offline.
+
 ## Three-minute live demo
 
 | Time | Show on the hosted app |
 |---|---|
-| 0–30 s | Open the 4 December Lyon board. Two 15:30 return jobs require the same controller. One has a receipt and one still needs a part. |
-| 30–65 s | Inspect the part and previous stop. Confirm pickup for the ready job, accept on the phone and open the customer link. |
-| 65–105 s | Extend the previous visit by 15 minutes. Watch both ETAs change. Start the final trip and show the tracking state and timestamp. |
+| 0–60 s | Open the E054 conflict. Change available stock and show which visits Pilo protects, which remain blocked and why. |
+| 60–80 s | Switch to the Lyon replay on 4 December. Compare two 15:30 jobs requiring the same controller. Confirm pickup for Maison Morel and open the customer link. |
+| 80–105 s | Extend the preceding visit by 15 minutes. Watch the office and customer windows update. Start the final trip and show the location source and timestamp. |
 | 105–150 s | Arrive, confirm the part, sign twice and show the invoice draft. Contrast the Paris contract case. |
 | 150–180 s | Show the delayed job still awaiting its own part, the reporting baseline and the pilot offer. |
 
@@ -154,6 +219,10 @@ The export contains no live GPS feed, supplier confirmations or actual signature
 
 | Action | Required result |
 |---|---|
+| Reset the schedule and run the scan twice | 190 appointments, 20 overlapping slots involving 42 visits, 43 awaiting parts. No duplicate tasks. |
+| Open the E054 conflict and confirm two transferable units | The confirmed P1 stays assigned. Only two feasible priority jobs receive holds. Neither P2 return gets an unsupported ETA. |
+| Retry a receipt event or use a stale offer | No second allocation. The newest plan wins. A superseded action explains why it cannot run. |
+| Disconnect the prediction service | Scheduling, manual time updates, customer tracking and billing still work. Dispatch can see the fallback source. |
 | Open Lyon `PLAN-2026-0031` | Maison Morel Nord 54, `EQ-272478`, original `LY26-5545`. Technician `E099` has `PLAN-2026-0048` immediately before this 15:30–17:30 visit. The prior stop is an estimated origin. |
 | Compare `PLAN-2026-0001` | Both jobs require `REGUL-KAL-100`. The latter awaits delivery. Depot snapshot shows 0 in Lyon and 3 in Paris. Verify transfer availability and timing. Never reuse the first job’s received unit. |
 | Accept a generated quote twice | Only one new visit exists. Pending or declined proposals cannot start ordinary billable work. |
@@ -165,7 +234,7 @@ The export contains no live GPS feed, supplier confirmations or actual signature
 
 ## Delivery and business case
 
-**Hackathon priority.** Ship the Lyon sequence above, the Paris pricing check, one simple quote approval and a working guest reset. Use a single hosted app with three views. Keep external notifications in an in-app outbox. Supplier ordering, accounting writeback, background GPS, traffic feeds, predictive maintenance and payment collection come after the pilot.
+**Build order.** First ship the conflict scan, inventory reconciliation, feasible assignments and ETA updates. Connect the Lyon form and signatures, Paris pricing check, one quote approval and guest reset in the same hosted app. Keep external notifications in an in-app outbox. Next evaluate duration and parts predictions, then first-visit resolution. Supplier ordering, accounting writeback, background GPS, traffic feeds, predictive maintenance and payment collection come after the pilot.
 
 **Offer to Marion.** Proposed 30-day pilot for both branches at **€990 HT**, including setup, training and support. Offer continuation at €990 HT per month by explicit agreement, or €11,880 HT over 12 months. Confirm required spending approvals before commitment. No staffing change or guaranteed savings. The earlier €690 Paris-only model does not establish a two-branch return.
 
